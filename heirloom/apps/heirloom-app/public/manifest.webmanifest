@@ -1,0 +1,20 @@
+{
+  "name": "Heritage",
+  "short_name": "Heritage",
+  "description": "Explore your family trees in Heritage.",
+  "id": "/",
+  "start_url": "/trees",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#f8f5ef",
+  "theme_color": "#243b5a",
+  "lang": "en",
+  "dir": "ltr",
+  "categories": ["genealogy", "productivity", "lifestyle"],
+  "icons": [
+    { "src": "/favicon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" },
+    { "src": "/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

@@ -1,0 +1,7 @@
+{
+  "Trees": "query Trees{trees{id name description icon color createdAt persons{id __typename}__typename}}",
+  "TreeCanvas": "query TreeCanvas($id:ID!){tree(id:$id){id name mySelfPersonId persons{id firstName lastName sex photoMediaId birthDate deceased __typename}unions{id type dissolved date partners{id __typename}children{person{id __typename}__typename}__typename}__typename}}",
+  "PersonDetail": "query PersonDetail($id:ID!){person(id:$id){id treeId firstName lastName birthName namePrefix nameSuffix nickname sex notes address email phone photoMediaId events{id type description dateValue dateSort place notes citations{id page quality source{id title __typename}__typename}__typename}media{id type filePath mimeType title links{id personId __typename}__typename}unions{id type notes partners{id firstName lastName __typename}children{personId pedigree person{id firstName lastName __typename}__typename}events{id type dateValue dateSort __typename}__typename}parentUnions{id partners{id firstName lastName __typename}__typename}__typename}}",
+  "UnionDetail": "query UnionDetail($id:ID!){union(id:$id){id treeId type notes partners{id firstName lastName __typename}children{personId pedigree person{id firstName lastName __typename}__typename}events{id type description dateValue dateSort place notes citations{id page quality source{id title __typename}__typename}__typename}__typename}}",
+  "TreeSources": "query TreeSources($id:ID!){tree(id:$id){id sources{id title author publication repository notes __typename}__typename}}"
+}

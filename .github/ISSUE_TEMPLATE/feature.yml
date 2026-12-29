@@ -1,0 +1,23 @@
+name: Feature request
+description: Suggest a change that would help you use Heritage.
+assignees:
+  - qbattersby
+body:
+  - type: markdown
+    attributes:
+      value: |
+        This issue is public. Use fictional examples and keep family records, photos, private URLs, and credentials out of the issue and attachments. Use the [security policy](https://github.com/qbattersby/heritage/security/policy) to report a vulnerability privately.
+  - type: textarea
+    id: goal
+    attributes:
+      label: What are you trying to do?
+      description: Tell us about the task and where you get stuck today.
+    validations:
+      required: true
+  - type: textarea
+    id: change
+    attributes:
+      label: What would help?
+      description: Describe the behavior you’d like to see. A fictional example is welcome.
+    validations:
+      required: true

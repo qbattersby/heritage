@@ -1,0 +1,10 @@
+# Only the web container joins a reverse proxy's existing Docker network.
+services:
+  app:
+    networks:
+      proxy:
+        aliases: ["${HERITAGE_PROJECT:?}-web"]
+networks:
+  proxy:
+    external: true
+    name: ${HERITAGE_NETWORK:?}

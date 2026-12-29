@@ -1,0 +1,28 @@
+{
+  "name": "heritage-research-mcp",
+  "version": "1.2.0",
+  "private": true,
+  "type": "module",
+  "description": "Local Heritage research and evidence-backed editing with reviewed changes, history and recovery.",
+  "license": "AGPL-3.0-only",
+  "engines": {
+    "node": ">=22.23.1"
+  },
+  "scripts": {
+    "test": "node --test",
+    "demo": "node demo.mjs",
+    "config": "node config.mjs",
+    "schema": "node schema.mjs",
+    "validate": "node validate.mjs",
+    "refresh-demo": "node refresh-demo.mjs",
+    "demo:write": "node demo-write.mjs",
+    "workspace": "node workspace.mjs"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/server": "2.6.0",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@modelcontextprotocol/client": "2.6.0"
+  }
+}

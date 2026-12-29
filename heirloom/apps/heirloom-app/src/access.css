@@ -1,0 +1,66 @@
+/* Heritage. Modified 2026-12-29. AGPL-3.0-only. */
+.heritage-entry,
+.heritage-profile {
+  color:var(--ink);
+  margin-inline:auto;
+  width:min(calc(100% - 48px), 920px);
+  margin-block:clamp(32px,7vh,92px);
+}
+.heritage-entry {
+  max-width:862px;
+  background:var(--panel);
+  display:grid;
+  grid-template-columns:minmax(0, .92fr) minmax(370px, 1fr);
+  border:1px solid var(--line);
+  border-radius:21px;
+  box-shadow:var(--shadow);
+}
+.heritage-cover { position:relative; overflow:hidden; border-radius:20px 0 0 20px; background:var(--soft); }
+.heritage-cover img { position:absolute; inset:0; height:100%; width:100%; object-fit:cover; object-position:42% 50%; }
+.heritage-cover::after { content:""; position:absolute; inset:15px; border:1px solid #fffefa70; border-radius:10px; }
+.heritage-form { min-width:0; padding:clamp(30px,3.4vw,47px); align-self:center; overflow-wrap:anywhere; }
+.heritage-entry h1,
+.heritage-profile h1 { font:500 clamp(35px,3.1vw,45px)/1.09 var(--display-face); letter-spacing:-.045em; }
+.heritage-entry .entry-intro,
+.heritage-profile p { color:var(--muted); font-size:15px; line-height:1.5; }
+.heritage-entry .entry-intro {margin-block:9px 25px;}
+.heritage-entry form { row-gap:15px; }
+.heritage-entry form label, .heritage-profile form label { font-weight:560; }
+.heritage-entry :is(input,button), .heritage-profile :is(input,button) { min-height:44px; border-radius:10px; }
+.heritage-entry input,.heritage-profile input { font-size:16px; border-color:var(--field); background:var(--panel); color:var(--ink); }
+.heritage-entry :is(input,button,a):focus-visible,
+.heritage-profile :is(input,button,a):focus-visible { outline:2px solid var(--focus); outline-offset:3px; }
+.heritage-entry code { display:inline-block; background:var(--soft); color:var(--teal); font-size:13px; border-radius:4px; padding:0 4px; }
+.heritage-entry button[type=submit], .heritage-profile button[type=submit] { font-weight:580; color:var(--on-action); background:var(--teal); }
+.heritage-entry button[type=submit]:hover, .heritage-profile button[type=submit]:hover { background:var(--hover-action); }
+.heritage-entry .passkey-entry { margin-top:16px; padding-top:16px; border-top:1px solid var(--line); }
+.heritage-profile .profile-intro {display:flex; justify-content:space-between; align-items:end; flex-wrap:wrap; gap:12px; margin-bottom:26px;}
+.heritage-profile .profile-intro > div { min-width:0; overflow-wrap:anywhere; }
+.heritage-profile .profile-intro p { margin-top:7px; }
+.heritage-profile .profile-intro a { display:inline-flex;align-items:center;min-height:42px;color:var(--teal);text-decoration:underline;text-underline-offset:4px; }
+.heritage-profile .account-security { display:grid; align-items:start; grid-template-columns:repeat(2,minmax(0,1fr)); gap:20px; }
+.heritage-profile .account-security section { padding:clamp(20px,2vw,29px); background:var(--panel); border:1px solid var(--line); border-radius:18px; min-width:0; overflow-wrap:anywhere; }
+.heritage-profile h2 { font:500 27px/1.18 var(--display-face); letter-spacing:-.03em; }
+.heritage-profile .account-buttons { display:flex;gap:9px;align-items:start;flex-wrap:wrap; }
+.heritage-profile button:hover:not(:disabled,:is([type=submit])) { background:var(--soft); }
+.heirloom:has(.heritage-entry) .family-footer,
+.heirloom:has(.heritage-profile) .family-footer { padding-block:19px; }
+.heirloom:has(.heritage-entry) .edition-credit,
+.heirloom:has(.heritage-profile) .edition-credit { display:flex;align-items:baseline;justify-content:center;gap:16px; }
+@media (max-width:760px) {
+  .heritage-entry,.heritage-profile { margin-block:25px; width:min(calc(100% - 30px),475px); }
+  .heritage-entry { display:block; }
+  .heritage-cover { height:clamp(82px,17vh,148px); border-radius:19px 19px 0 0; }
+  .heritage-cover::after { inset:9px; }
+  .heritage-cover img { object-position:50% 48%; }
+  .heritage-form { padding:clamp(20px,5.8vw,30px); }
+  .heritage-entry h1, .heritage-profile h1 { font-size:34px; }
+  .heritage-profile .account-security { grid-template-columns:minmax(0,1fr); gap:12px; }
+  .heritage-profile .profile-intro {margin-bottom:14px; gap:4px;}
+  .heritage-profile .account-buttons { flex-direction:column; align-items:stretch; }
+}
+@media (max-width:520px) and (max-height:740px) {
+  .heritage-entry { margin-block:16px; }
+  .heritage-cover { height:72px; }
+  .heritage-form { padding:18px; }
+}

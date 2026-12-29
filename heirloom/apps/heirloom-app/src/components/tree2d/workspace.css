@@ -1,0 +1,317 @@
+/* Heirloom Family workspace. AGPL-3.0-only. */
+.heirloom[data-tree] .family-header > div { gap: 20px; }
+.family-header .family-crumb { gap: 18px; }
+.family-header .family-crumb .family-brand {
+  background: transparent;
+  border: none;
+  border-radius: 0;
+  color: var(--ink);
+  padding-right: 18px;
+  border-right: 1px solid var(--line);
+  font-size: 20px;
+  font-weight: 690;
+  gap: 8px;
+}
+.family-header .family-brand .family-icon { color: var(--teal); }
+.family-header .family-crumb h1 { font-size: 18px; margin-bottom: 1px; }
+.family-header .tree-actions-bar {
+  gap: 4px;
+  padding-right: 16px;
+  border-right: 1px solid var(--line);
+}
+.family-header .tree-actions-bar button { height: 44px; min-height: 44px; }
+.family-header :is(.family-more, .family-screen) { border-color: transparent; }
+.family-header .family-find { background: var(--page); }
+.heirloom[data-tree] .family-header nav { flex: none; }
+.family-header .tree-identity {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-size: 12px;
+  gap: 6px;
+}
+.family-header .tree-identity > span { text-overflow: ellipsis; overflow: hidden; }
+.family-browser:not([data-fullscreen]) {
+  display: grid;
+  container-type: inline-size;
+  max-width: none;
+  grid-template: auto minmax(0, 1fr) / auto minmax(0, 1fr);
+  padding: 0;
+  background: var(--panel);
+  min-height: 0;
+}
+.family-browser:not([data-fullscreen]) .family-heading {
+  padding: 5px 0 5px max(var(--inset), (100cqw - var(--measure)) / 2, env(safe-area-inset-left));
+  flex-wrap: nowrap;
+  gap: 0;
+}
+.family-browser:not([data-fullscreen]) .family-switch {
+  gap: 2px;
+  border: 0;
+  padding: 0;
+  background: transparent;
+  order: 0;
+}
+.family-browser:not([data-fullscreen]) .family-switch button { padding-inline: 12px; }
+.family-browser:not([data-fullscreen]) .family-switch button[aria-pressed="true"] {
+  background: var(--soft);
+  border-color: transparent;
+  box-shadow: none;
+  color: var(--teal);
+}
+.family-browser:not([data-fullscreen]) .family-switch button:focus-visible { outline-offset: -2px; }
+.family-browser:not([data-fullscreen]) .family-current {
+  min-width: 0;
+  min-height: 58px;
+  padding: 6px max(var(--inset), (100cqw - var(--measure)) / 2, env(safe-area-inset-right)) 6px 14px;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+.family-browser:not([data-fullscreen]) .family-history {
+  padding-left: 12px;
+  border-left: 1px solid var(--line);
+  padding-right: 6px;
+  margin-right: 4px;
+}
+.family-browser:not([data-fullscreen]) .person-heading { gap: 9px; }
+.family-browser:not([data-fullscreen]) .person-heading strong { font-size: 16px; }
+.family-browser:not([data-fullscreen]) .person-heading small { font-size: 13px; }
+.family-browser:not([data-fullscreen]) .family-stage {
+  grid-row: 2;
+  grid-column: 1 / -1;
+  border: 0;
+  border-top: 1px solid var(--edge);
+  border-radius: 0;
+}
+.family-browser:not([data-fullscreen])[data-empty] .family-heading,
+.inspect-label, .inspect-relatives { display: none; }
+.family-browser:not([data-fullscreen])[data-empty] .family-stage { grid-row: 1 / -1; }
+.family-row.family-current button:focus-visible { outline-offset: -3px; }
+.family-row.family-current .family-primary:focus-visible { outline-color: var(--on-action); }
+.family-current .family-history button:disabled { opacity: .63; }
+@media (hover: hover) {
+  .family-header .tree-actions-bar button:hover,
+  .family-header .family-crumb .family-brand:hover { color: var(--teal); }
+  .family-header .tree-actions-bar button:hover { background: var(--soft); }
+  .family-current .family-primary:hover { background: color-mix(in srgb, var(--teal) 85%, var(--ink)); }
+}
+@media (max-width: 1310px) {
+  .family-browser .person-connect span { display: none; }
+  .family-browser .person-connect { padding-inline: 6px; }
+  .family-browser:not([data-fullscreen]) .family-switch button { padding-inline: 9px; gap: 4px; }
+}
+@media (max-width: 1150px) {
+  .family-header .family-crumb, .heirloom[data-tree] .family-header > div { gap: 12px; }
+  .family-header .family-crumb .family-brand { padding-right: 12px; }
+  .family-header .tree-actions-bar { padding-right: 10px; }
+  .family-header .family-mode { min-width: 44px; }
+  .heirloom[data-tree] .family-mode :is(span, svg:last-of-type) { display: none; }
+  .heirloom[data-tree] .family-header nav { gap: 9px; }
+  .family-browser:not([data-fullscreen]) .family-history { padding-left: 6px; }
+  .family-history button span { display: none; }
+  .family-browser:not([data-fullscreen]) .family-switch button { padding-inline: 6px; }
+}
+@media (max-width: 990px) {
+  .family-header .family-crumb .family-brand span { display: none; }
+  .family-header .tree-actions-bar { gap: 0; }
+  .heirloom[data-tree] .family-header nav { gap: 5px; }
+}
+/* Selecting a relative docks their preview beside the canvas, keeping the
+   focused person in place until Center is explicitly chosen. */
+@media (min-width: 976px) and (min-height: 501px) {
+  .family-browser:not([data-fullscreen])[data-inspecting] {
+    grid-template-columns: minmax(0, 1fr) clamp(300px, 24vw, 360px);
+  }
+  .family-browser:not([data-fullscreen])[data-inspecting] .family-stage { grid-column: 1; }
+  .family-browser:not([data-fullscreen])[data-inspecting] .family-current {
+    grid-column: 2;
+    grid-row: 1 / -1;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    grid-template-areas: 'top top' 'name name' 'profile center' 'path path' 'links links';
+    align-content: start;
+    align-items: stretch;
+    gap: 8px;
+    padding: 8px 20px 24px;
+    background: var(--panel);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    border-left: 1px solid var(--edge);
+  }
+  .family-browser:not([data-fullscreen])[data-inspecting] .family-history {
+    grid-area: top;
+    border: 0;
+    border-bottom: 1px solid var(--line);
+    padding: 0 0 6px;
+    margin: 0;
+  }
+  .family-browser:not([data-fullscreen]) .inspect-label {
+    display: block;
+    font-weight: 620;
+    color: var(--muted);
+    font-size: 14px;
+    margin-right: auto;
+  }
+  .family-browser:not([data-fullscreen])[data-inspecting] .family-history button:first-of-type { order: 1; padding: 0; }
+  .family-browser:not([data-fullscreen])[data-inspecting] .person-heading {
+    grid-area: name;
+    flex-direction: column;
+    text-align: center;
+    padding-block: 14px 10px;
+  }
+  .family-browser:not([data-fullscreen])[data-inspecting] .person-heading .family-avatar {
+    width: 114px;
+    height: 114px;
+    box-shadow: 0 0 0 4px var(--panel), 0 0 0 5px var(--line);
+  }
+  .family-browser:not([data-fullscreen])[data-inspecting] .person-heading strong {
+    white-space: normal;
+    font-size: 23px;
+    letter-spacing: -.035em;
+    margin: 6px 0 3px;
+  }
+  .family-browser:not([data-fullscreen])[data-inspecting] .person-heading small {
+    white-space: normal; font-size: 14px; text-wrap: balance;
+  }
+  .family-browser:not([data-fullscreen])[data-inspecting] .person-center { grid-area: center; }
+  .family-browser:not([data-fullscreen])[data-inspecting] .family-current > .family-primary { grid-area: profile; }
+  .family-browser:not([data-fullscreen])[data-inspecting] .person-connect { grid-area: path; }
+  .family-browser:not([data-fullscreen])[data-inspecting] .person-connect span { display: inline; }
+  .family-browser:not([data-fullscreen]) .inspect-relatives { display: block; grid-area: links; min-width: 0; }
+  .inspect-relatives > div { padding: 14px 0; border-top: 1px solid var(--line); }
+  .inspect-relatives h3 { font-weight: 640; font-size: 15px; margin-bottom: 4px; }
+  .inspect-relatives h3 span, .inspect-relatives small, .inspect-relatives p { color: var(--muted); font-size: 13px; font-weight: 480; }
+  .inspect-relatives h3 span { margin-left: 4px; }
+  /* Hang the hit area in the panel gutter. The portrait and chevron stay
+     on the same columns, even for a wrapped name or a missing date. */
+  .family-current .inspect-relatives button {
+    display: grid;
+    grid-template-columns: 40px minmax(0, 1fr) 16px;
+    gap: 10px;
+    align-items: center;
+    margin-inline: -8px;
+    width: calc(100% + 16px);
+    padding: 8px;
+    text-align: left;
+    color: var(--ink);
+    text-decoration: none;
+  }
+  .inspect-relatives .inspect-identity {
+    display: grid;
+    gap: 2px;
+    min-width: 0;
+    line-height: 1.32;
+    font-size: 15px;
+    font-weight: 600;
+    letter-spacing: -.015em;
+    overflow-wrap: anywhere;
+    text-wrap: pretty;
+  }
+  .inspect-identity small { letter-spacing: normal; }
+  .inspect-relatives button .family-avatar { width: 40px; height: 40px; }
+  .inspect-relatives button .family-icon { width: 16px; height: 16px; color: var(--muted); }
+  .family-current .inspect-relatives button:focus-visible { outline: 2px solid var(--focus); outline-offset: 0; }
+  @media (hover: hover) {
+    .family-current .inspect-relatives button:enabled:hover {
+      background: color-mix(in srgb, var(--soft) 80%, var(--panel));
+      color: var(--teal);
+    }
+  }
+  .family-current .inspect-relatives button:enabled:active {
+    background: color-mix(in srgb, var(--teal) 16%, var(--panel));
+  }
+}
+/* Compact displays reserve a single line below the tree for person actions. */
+@media (max-width: 975px), (max-height: 500px) {
+  .heirloom { --nav-height: 58px; }
+  .family-browser:not([data-fullscreen]) {
+    grid-template: auto minmax(0, 1fr) auto / minmax(0, 1fr);
+  }
+  .family-browser:not([data-fullscreen]) .family-heading { padding: 4px max(8px, env(safe-area-inset-right)) 4px max(8px, env(safe-area-inset-left)); }
+  .family-browser:not([data-fullscreen]) .family-switch { width: 100%; }
+  .family-browser:not([data-fullscreen]) .family-switch button { flex: 1 1 0; flex-direction: row; gap: 6px; padding-inline: 2px; font-size: 14px; }
+  .family-browser:not([data-fullscreen]) .family-current {
+    grid-row: 3;
+    padding: 5px max(10px, env(safe-area-inset-right)) max(5px, env(safe-area-inset-bottom)) max(6px, env(safe-area-inset-left));
+    border-top: 1px solid var(--edge);
+  }
+  .family-browser:not([data-fullscreen]) .family-history { border-left: 0; padding-left: 0; }
+  .family-browser:not([data-fullscreen]) .person-heading .family-avatar { display: inline-flex; }
+  .family-browser:not([data-fullscreen]) .person-connect span { display: inline; }
+  .family-browser:not([data-fullscreen]) .family-history button { padding: 4px; }
+}
+@media (max-width: 840px) {
+  .family-header .tree-actions-bar { padding-right: 0; border: 0; }
+  .heirloom[data-tree] .family-header > div { gap: 2px; }
+  .heirloom[data-tree] .family-header nav { gap: 0; }
+  .heirloom[data-tree] .family-header nav > a { padding-inline: 4px; }
+  .family-header .family-crumb { gap: 7px; }
+  .family-header .family-crumb .family-brand { gap: 4px; border: 0; padding: 0; }
+}
+@media (max-width: 700px) {
+  .family-browser:not([data-fullscreen]) .person-connect span { display: none; }
+  .family-header .family-crumb h1 { font-size: 16px; }
+  .family-header .family-crumb .family-brand { margin-left: 0; }
+  .family-browser:not([data-fullscreen]) .family-switch button { font-size: 13px; flex-flow: column; gap: 2px; }
+  .family-browser:not([data-fullscreen]) .person-heading { gap: 6px; }
+  .family-browser:not([data-fullscreen]) .family-history { margin-right: 0; padding-right: 2px; }
+}
+@media (max-width: 495px), (min-width: 701px) and (max-width: 840px) {
+  .family-header .tree-reference { display: none; }
+}
+@media (max-width: 495px) {
+  .family-header .tree-actions-bar .family-screen {
+    position: absolute;
+    top: calc(var(--nav-height) + 4px);
+    right: max(6px, env(safe-area-inset-right));
+    z-index: 2;
+    border-radius: 8px;
+  }
+  .heirloom:has(.profile-page) .family-header .tree-actions-bar .family-screen { visibility: hidden; }
+  .family-browser:not([data-fullscreen]) .family-heading { padding-right: calc(54px + env(safe-area-inset-right)); }
+  .family-browser:not([data-fullscreen]) .family-switch button { font-size: 12px; }
+  .family-browser:not([data-fullscreen]) .family-history { padding-right: 0; border: 0; }
+  .family-browser:not([data-fullscreen]) .person-heading .family-avatar { width: 34px; height: 34px; }
+  .family-browser:not([data-fullscreen]) .person-heading small { font-size: 12px; }
+  .family-browser:not([data-fullscreen]) .person-heading strong { font-size: 15px; }
+}
+@media (max-width: 370px) {
+  .family-browser:not([data-fullscreen]) .family-switch button[aria-pressed="false"] { font-size: 0; gap: 0; }
+  .family-browser:not([data-fullscreen]) .family-switch button[aria-pressed="true"] { flex-grow: 1.4; }
+  .family-header .family-crumb .family-brand { margin-left: 0; }
+  .family-header .family-crumb .family-brand .family-icon { display: none; }
+  .family-header .family-crumb { gap: 4px; }
+  .heirloom[data-tree] .family-header > div { gap: 0; }
+  .family-header .tree-actions-bar { gap: 0; }
+}
+@media (max-height: 500px) {
+  .heirloom { --nav-height: 48px; }
+  .family-browser:not([data-fullscreen]) .family-heading { padding-block: 2px; }
+  .family-browser:not([data-fullscreen]) .family-current { min-height: 46px; padding-block: 0; }
+  .family-browser:not([data-fullscreen]) .family-switch button { flex-direction: row; }
+}
+
+/* A single tool row in wide full screen keeps the chart edge to edge. */
+@media (min-width: 976px) {
+  .family-browser[data-fullscreen] {
+    display: grid;
+    grid-template: auto minmax(0, 1fr) / minmax(0, 3fr) minmax(0, 2fr);
+    background: var(--panel);
+  }
+  .family-browser[data-fullscreen] .family-heading { min-width: 0; gap: 8px; border-bottom: 1px solid var(--line); }
+  .family-browser[data-fullscreen] .family-switch { padding: 2px; }
+  .family-browser[data-fullscreen] .family-switch button { padding-inline: 8px; gap: 5px; }
+  .family-browser[data-fullscreen] .tree-actions-bar { gap: 2px; }
+  .family-browser[data-fullscreen] .tree-actions-bar button { padding-inline: 0; border-color: transparent; }
+  .family-browser[data-fullscreen] .tree-actions-bar span, .family-browser[data-fullscreen] .person-connect span,
+  .family-browser[data-fullscreen] .family-history button span { display: none; }
+  .family-browser[data-fullscreen] .family-current { min-width: 0; border-top: 0; padding-inline-start: 4px; }
+  .family-browser[data-fullscreen] .family-stage { grid-column: 1 / -1; grid-row: 2; }
+  .family-browser[data-fullscreen] .person-connect { padding-inline: 4px; }
+  .family-browser[data-fullscreen] .family-crumb h1 { font-size: 16px; }
+  .family-browser[data-fullscreen] .tree-identity { font-size: 12px; }
+}
+@media (min-width: 976px) and (max-width: 1250px) {
+  .family-browser[data-fullscreen] { grid-template-columns: 1fr 1fr; }
+}

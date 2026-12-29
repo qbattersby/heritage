@@ -1,0 +1,639 @@
+/* Heirloom Family · Indigo album. Modified 2026-12-28, AGPL-3.0-only.
+   The canvas and SVG layers use the same tokens as the DOM controls. */
+:root:not(.dark) {
+  --ink:#201f1c; --muted:#5a564f; --line:#dfd9cf; --edge:#cec7ba; --field:#898379;
+  --page:#f8f5ef; --paper:#f8f5ef; --panel:#fffefa;
+  --teal:#243b5a; --soft:#e9eef5; --on-action:#fffefa; --focus:#255b9e;
+  --brass:#865c1f; --brass-light:#f2e9d8; --hover-action:#192e49; --pressed-action:#10243e;
+  --canvas:#f6f3ec; --grain:#6c5a4011; --node:#817e72; --marriage:#9c703a;
+  --sage:#426454; --sage-bg:#e2ebe4; --purple:#495979; --indigo-bg:#e5e9f1;
+  --clay:#8a4d35; --clay-bg:#f4e5da; --shadow:0 1px 2px #35271405, 0 5px 18px #35271408;
+  --mount:#fffefa; --mount-line:#d3caba; --veil:rgba(37,30,19,.1);
+}
+:root.dark {
+  --ink:#f7f3ed; --muted:#c1c7ce; --line:#354151; --edge:#485667; --field:#8692a2;
+  --page:#111a26; --paper:#121c29; --panel:#192433;
+  --teal:#b6d3fc; --soft:#293b55; --on-action:#11243e; --focus:#a6cffd;
+  --brass:#ecc382; --brass-light:#3a3329; --hover-action:#d0e4ff; --pressed-action:#e6f0fe;
+  --canvas:#111b28; --grain:#d6dce310; --node:#8594a9; --marriage:#cfaa76;
+  --sage:#afd0bc; --sage-bg:#233931; --purple:#c7cdf2; --indigo-bg:#303954;
+  --clay:#edbea2; --clay-bg:#412e26; --shadow:0 6px 24px #060c140d;
+  --mount:#293546; --mount-line:#4f5c6d; --veil:rgba(0,0,0,.23);
+}
+:root {
+  --display-face:"Iowan Old Style",Baskerville,Georgia,serif;
+  --color-stone-50:#f9f7f2; --color-stone-100:#f3efe8; --color-stone-200:#e3ded4; --color-stone-300:#d0c9bd;
+  --color-stone-700:#3d4755; --color-stone-800:#273445; --color-stone-900:#192433; --color-stone-950:#111a26;
+  --color-amber-50:#f2f5fa; --color-amber-100:#e1e8f2; --color-amber-200:#cfdef3; --color-amber-300:#b6d3fc;
+  --color-amber-400:#83addf; --color-amber-500:#365b87; --color-amber-600:#243b5a; --color-amber-700:#1b314d;
+  --color-amber-800:#172c45; --color-amber-900:#122339; --color-amber-950:#101e31;
+}
+.heirloom :is(.family-header,.family-browser) { background-color:var(--panel); }
+.heirloom .family-header .family-brand { font:500 25px/1.2 var(--display-face); letter-spacing:-.045em; }
+.heirloom .family-header nav,.heirloom .family-header nav>button,.heirloom .family-header .tree-actions-bar button,
+.heirloom .family-browser .family-switch button,.heirloom .family-browser .family-current button:not(.family-primary),
+.heirloom .family-drawer.profile-page>.family-row button,.heirloom .family-drawer.profile-page>.family-row .profile-trail {font-weight:500}
+.heirloom .family-header .family-crumb h1 { font-weight:590; letter-spacing:-.015em; }
+.heirloom .family-header .family-find { background:var(--panel); border-color:var(--edge); }
+.heirloom .family-header .family-find:hover { background:var(--soft); border-color:var(--teal); }
+.heirloom :is(.family-header nav,.tree-actions-bar,.family-row,.family-switch,.family-library,.tree-toolbar) button:not(.person-card),
+.heirloom .record-profile :is(button:not(.record-portrait),summary,.record-file) {border-radius:6px}
+.heirloom .family-browser:not([data-fullscreen]) .family-switch button[aria-pressed=true] {
+  background:none; border-color:transparent; box-shadow:inset 0 -2px var(--teal); border-radius:0;
+}
+.heirloom .family-switch button:not([aria-pressed=true]) {color:var(--muted)}
+.heirloom :is(.family-primary,.profile-page .record-actions [data-action="tree"]) {
+  color:var(--on-action);background:var(--teal);border-color:transparent;font-weight:600;letter-spacing:0;
+}
+.heirloom :is(.family-primary,.profile-page .record-actions [data-action="tree"]):not(:disabled):hover {background:var(--hover-action); color:var(--on-action); filter:none}
+.heirloom :is(.family-primary,.profile-page .record-actions [data-action="tree"]):not(:disabled):active {background:var(--pressed-action)}
+@media (prefers-reduced-motion:no-preference) {
+  .heirloom :is(.family-row,.family-header,.family-library,.record-actions,.profile-index) button:not(.record-portrait) {
+    transition:background-color .16s, color .16s, border-color .16s, box-shadow .16s, scale .16s;
+  }
+  .heirloom :is(.family-primary,.record-actions button,.library-practice .guide-open):not(:disabled):active { scale:.985; transition-duration:90ms; }
+}
+@media (max-width:975px) { .heirloom .family-header .family-crumb .family-brand {font-size:20px} }
+
+.heirloom .family-library {padding-top:clamp(21px,3.4vw,44px);padding-bottom:clamp(20px,2.8vw,36px)}
+.heirloom .library-intro h1 {font:500 clamp(34px,3.25vw,48px)/1.12 var(--display-face);letter-spacing:-.04em;color:var(--ink)}
+.heirloom .library-intro p {color:var(--muted);font-size:15px;margin-top:8px}
+.heirloom .library-actions .family-status {font-weight:450}
+.heirloom .library-actions .family-primary {padding-inline:19px;min-height:46px;font-size:15px}
+.heirloom .library-actions .guide-open {color:var(--teal);border:0;background:transparent;min-height:46px}
+.heirloom .library-actions .guide-open:hover {background:var(--soft)}
+.heirloom .tree-collection {margin-top:clamp(20px,2.1vw,30px);gap:clamp(18px,2vw,28px)}
+.heirloom .tree-tile {
+  --tile-gutter:clamp(22px,2.28vw,34px);
+  border-radius:12px; color:#fffdf8; border:0;
+  background:#182535;box-shadow:0 1px 3px #201c1421,0 8px 20px #201c140c;
+  min-height:clamp(378px,31vw,466px);padding-top:clamp(65px,7vw,100px);
+}
+.heirloom .tree-tile .tree-cover {position:absolute;inset:0;z-index:-2; height:100%;margin:0;border-radius:inherit}
+.heirloom .tree-tile .tree-cover::after {
+  content:"";position:absolute;inset:0;border-radius:inherit;
+
+  box-shadow:inset 0 0 0 1px #2a1b1014;
+}
+.heirloom .tree-tile .tree-cover img {object-position:50% 49%}
+/* Start the dark backing from the text, so it moves with long names and descriptions. */
+.heirloom .tree-caption {
+  --fade:clamp(78px,8vw,115px);
+  margin:auto calc(-1 * var(--tile-gutter)) 0;
+  padding:var(--fade) var(--tile-gutter) 0;
+  background:linear-gradient(to bottom,transparent,#0b162322 calc(var(--fade) * .32),
+    #07121fa6 var(--fade),#081320e6 100%);
+  border-radius:0 0 12px 12px;
+}
+.heirloom .tree-caption .tree-title h2 {color:#fffdfa}
+.heirloom .tree-caption .tree-identity {text-shadow:0 1px 2px #09121d40}
+.heirloom .tree-tile .tree-identity-row {margin:auto 0 9px;display:grid;grid-template-columns:auto minmax(0,1fr);gap:8px;align-items:center}
+.heirloom .tree-tile .tree-title {display:contents}
+.heirloom .tree-tile .tree-title h2 {grid-column:1/-1;margin:0}
+.heirloom .tree-tile .tree-identity-row > :first-child {width:21px;height:21px;margin:0;border-radius:4px;font-size:11px;box-shadow:none}
+.heirloom .tree-tile .tree-identity {font-size:13px;color:#fff9ee;letter-spacing:.025em;font-weight:560}
+.heirloom .tree-tile .tree-identity::before {display:none}
+.heirloom .tree-tile .tree-title h2 {font:500 clamp(30px,2.8vw,42px)/1.15 var(--display-face);letter-spacing:-.036em;text-wrap:pretty}
+.heirloom .tree-tile h2 a,.heirloom .tree-tile h2 a:hover {color:inherit}
+.heirloom .tree-tile h2 a::after {border-radius:12px}
+.heirloom .tree-tile h2 a:focus-visible {outline:0}
+.heirloom .tree-tile h2 a:focus-visible::after {outline-offset:4px}
+.heirloom .tree-tile .tree-description {font-size:15px;line-height:1.45;color:#f5f3ec;margin:0 0 17px;max-width:52ch}
+.heirloom .tree-tile .tree-actions {position:absolute;inset:14px 14px auto auto}
+.heirloom .family-library .tree-tile .tree-actions button {color:white;background:#13213599;border:1px solid #ffffff54;backdrop-filter:blur(12px);border-radius:50%}
+.heirloom .family-library .tree-tile .tree-actions button:hover {color:#142335;background:#fffefa}
+.heirloom .tree-tile .tree-actions button:focus-visible {outline:3px solid white;outline-offset:2px}
+.heirloom .tree-tile .tree-stats {margin:0;border-color:#fff5;color:#f3ece1;padding-block:16px 20px}
+.heirloom .tree-tile .tree-stats :is(span,svg) {color:inherit}
+.heirloom .tree-tile .tree-stats .tree-enter {color:#fff;font-size:15px;font-weight:600}
+.heirloom .tree-tile:has(h2 a:hover) {box-shadow:0 2px 4px #121a2522,0 12px 28px #121a251e}
+.heirloom .library-practice {border-color:var(--line);border-radius:11px;background:var(--panel);margin-top:clamp(18px,2vw,26px)}
+.heirloom .library-archive {border-radius:10px 0 0 10px;max-height:144px;min-height:128px}
+.heirloom .library-practice h2 {font:500 27px/1.18 var(--display-face);letter-spacing:-.025em;margin-bottom:6px}
+.heirloom .library-practice .guide-open {background:transparent;border-color:var(--edge);min-height:46px}
+.heirloom .library-practice .guide-open:hover {background:var(--soft);border-color:var(--teal)}
+@media(max-width:850px) {
+ .heirloom .tree-tile {min-height:356px;padding-top:60px}
+}
+@media(max-width:640px) {
+ .heirloom .library-intro h1 {font-size:33px}
+ .heirloom .library-intro p {font-size:14px;margin-top:5px}
+ .heirloom .library-actions {row-gap:3px}
+ .heirloom .tree-tile {--tile-gutter:19px;min-height:334px;padding-top:54px}
+ .heirloom .tree-tile .tree-title h2 {font-size:29px}
+ .heirloom .tree-tile .tree-description {font-size:14px;margin-bottom:12px}
+ .heirloom .tree-tile .tree-stats {padding-block:10px 13px}
+ .heirloom .tree-tile .tree-actions {inset:10px 10px auto auto}
+ .heirloom .tree-tile .tree-actions button {width:44px;height:44px}
+ .heirloom .tree-tile .tree-identity-row {gap:10px}
+ .heirloom .tree-tile .tree-stats span.tree-enter {font-size:14px}
+ .heirloom .library-practice h2 {font-size:24px}
+}
+
+/* Global controls live in the same frame as the library and person page.
+   The account panel is anchored to its button, never to the canvas. */
+.heirloom .family-header .family-brand { gap: 9px; justify-content: flex-start; margin-left: 0; }
+.heirloom .family-header .family-crumb h1 { font-size: 17px; }
+.heirloom .family-header .tree-identity { font-weight: 500; }
+.heirloom .family-header nav > button.family-menu {
+  display: inline-flex; min-width: 44px; justify-content: flex-end; gap: 5px;
+  border-radius: 24px; margin: 0; color: var(--teal);
+}
+.heirloom .family-header .family-menu svg:first-child {
+  width: 36px; height: 36px; padding: 8px; background: var(--soft); border-radius: 50%;
+}
+.heirloom .family-header .family-menu svg:last-child { width: 15px; }
+.heirloom .family-header .family-menu .family-avatar,
+.heirloom .family-header .my-profile .family-avatar {
+  display: inline-flex; width: 36px; height: 36px; flex: none; overflow: hidden; border-radius: 50%;
+  box-shadow: 0 0 0 1px var(--line);
+}
+.heirloom .family-header .family-menu:active > :first-child,
+.heirloom .family-header:has(.family-account[open]) .family-menu > :first-child {
+  box-shadow: 0 0 0 2px var(--panel), 0 0 0 4px var(--teal);
+}
+.heirloom .family-account .family-results .my-profile {
+  justify-content: flex-start; gap: 12px; padding: 12px; margin-bottom: 6px; border-radius: 8px; border: 0;
+}
+.heirloom .my-profile .family-icon { margin-left: auto; }
+.heirloom .my-profile strong, .heirloom .my-profile small { display: block; }
+.heirloom .my-profile strong { font-size: 16px; font-weight: 600; }
+.heirloom .my-profile small { margin-top: 2px; font-size: 13px; font-weight: 460; }
+.heirloom .family-header .tree-actions-bar button {
+  display: inline-flex; align-items: center; justify-content: center; gap: 7px;
+  min-width: 44px; font-size: 14px; color: var(--teal); padding-inline: 12px;
+  border-radius: 8px; background: transparent; border: 0;
+}
+.heirloom .family-header .tree-actions-bar .family-find {
+  border: 1px solid var(--line); color: var(--muted); justify-content: flex-start;
+  width: clamp(175px, 18vw, 265px); border-radius: 22px; background: var(--page);
+  gap: 10px; padding-inline: 16px; margin-right: 10px;
+}
+.heirloom .family-header .tree-actions-bar .family-screen { padding: 0; }
+.heirloom .family-header .tree-actions-bar .family-screen span,
+.family-browser[data-fullscreen] .family-more span { display: none; }
+.heirloom .family-hints svg, .heirloom .profile-hints svg { color: var(--brass); width: 19px; height: 19px; }
+.heirloom .family-account {
+  position: fixed;
+  inset: calc(var(--nav-height) - 3px) max(var(--inset), (100vw - var(--measure)) / 2) auto auto;
+  width: min(310px, 100% - 24px);
+  max-height: calc(100dvh - var(--nav-height) - 12px);
+  margin: 0; border-radius: 14px; box-shadow: 0 14px 45px #0d182520;
+}
+.heirloom .family-account::backdrop { background: #111d2e29; }
+.heirloom .family-account > div { padding: 10px 12px; }
+.heirloom .family-account .family-row { justify-content: space-between; padding-left: 10px; }
+.heirloom .family-account .family-row h2 { font: 500 24px/1.2 var(--display-face); letter-spacing: -.03em; }
+.heirloom .family-account .family-results { max-height: none; overflow: visible; }
+.heirloom .family-account .family-results :is(a,.family-mode) {
+  display: flex; justify-content: flex-start; gap: 12px; min-height: 48px; font-weight: 500; font-size: 15px;
+  padding: 0 12px; width: 100%; border: 0; border-radius: 7px;
+}
+.heirloom .family-account .family-mode span { display: inline; margin-left: auto; color: var(--muted); }
+.heirloom .family-account .family-mode svg:last-of-type { display: inline; }
+.heirloom .family-account .heirloom-signout { color: var(--muted); border-top: 1px solid var(--line); margin-top: 5px; border-radius: 0; }
+.heirloom .family-account .family-mode select { opacity: 0; }
+.heirloom .profile-page .record-more .profile-hints {
+  display: inline-flex; align-items: center; color: var(--teal); gap: 6px; font-size: 14px; font-weight: 550;
+}
+.heirloom .family-header :is(button, a):focus-visible {
+  outline: 2px solid var(--focus); outline-offset: 2px;
+}
+.heirloom .family-account .family-results :is(button,a):focus-visible { outline-offset: -2px; }
+@media (hover: hover) {
+  .heirloom .family-header .family-menu:hover:where(:not(:active)) > :first-child {
+    box-shadow: 0 0 0 2px var(--panel), 0 0 0 3px var(--teal);
+  }
+  .heirloom .family-account .family-results :is(button,a,.family-mode):hover,
+  .heirloom .family-header .tree-actions-bar button:not(:disabled):hover,
+  .heirloom .profile-page .record-more .profile-hints:hover {
+    background-color: var(--soft);
+    color: var(--teal);
+    text-decoration: none;
+  }
+}
+.heirloom .family-account .family-results :is(button,a,.family-mode):active,
+.heirloom .family-header .tree-actions-bar button:not(:disabled):active,
+.heirloom .family-browser .family-switch button:not(:disabled):active,
+.heirloom .profile-page .record-more .profile-hints:active {
+  background-color: color-mix(in srgb, var(--teal) 16%, var(--panel));
+}
+@media (prefers-reduced-motion: no-preference) {
+  .heirloom .family-header .family-menu > :first-child { transition: box-shadow .16s; }
+  .heirloom .family-header .family-menu svg:last-child { transition: transform .16s var(--settle); }
+  .heirloom .family-header:has(.family-account[open]) .family-menu svg:last-child { transform: rotate(180deg); }
+  .heirloom .family-account .family-results :is(button,a,.family-mode) { transition: background-color .14s, color .14s; }
+}
+@media (min-width: 976px) and (min-height: 501px) {
+  .heirloom .family-browser:not([data-fullscreen]) .family-heading { align-items: stretch; padding-block: 0; }
+  .heirloom .family-browser:not([data-fullscreen]) .family-switch { align-items: stretch; min-height: 56px; gap: 4px; }
+  .heirloom .family-browser:not([data-fullscreen]) .family-switch button {
+    border: 0; border-radius: 0; font-weight: 500;
+  }
+  .heirloom .family-browser:not([data-fullscreen]) .family-switch button[aria-pressed=true] {
+    box-shadow: inset 0 -3px var(--teal); color: var(--teal); font-weight: 610;
+  }
+}
+@media (max-width: 975px) {
+  .heirloom .family-header .tree-actions-bar button { padding-inline: 7px; }
+  .heirloom .family-header .tree-actions-bar .family-find { width: auto; margin: 0; }
+}
+@media (max-width: 840px) {
+  .heirloom .family-header .family-crumb .family-brand { min-width: 44px; gap: 0; }
+  .heirloom .family-header .tree-actions-bar .family-find,
+  .heirloom .family-header .tree-actions-bar .family-hints,
+  .heirloom .family-header .tree-actions-bar .family-more { justify-content: center; width: 44px; padding: 0; border: 0; background: none; }
+  .heirloom .family-header .tree-actions-bar span,
+  .heirloom .family-header .family-menu svg:last-child { display: none; }
+}
+.heirloom .family-results .compact-hints { display: none; }
+@media (min-width: 561px) and (max-width: 840px) {
+  .heirloom .family-header .tree-actions-bar .family-hints {
+    width: auto;
+    padding-inline: 10px;
+  }
+  .heirloom .family-header .tree-actions-bar .family-hints span { display: inline; }
+}
+@media (max-width: 560px) {
+  .heirloom .family-results .compact-hints { display: flex; }
+}
+@media (max-width: 700px) {
+  .heirloom .family-header .family-crumb h1 {
+    font-size: 15px;
+    line-height: 1.12;
+    white-space: normal;
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    overflow-wrap: anywhere;
+    text-wrap: balance;
+  }
+  .heirloom .family-header .family-crumb { gap: 3px; }
+  .heirloom .family-header .family-menu svg:first-child { width: 32px; height: 32px; padding: 7px; }
+  .heirloom .family-header .family-menu .family-avatar { width: 32px; height: 32px; }
+  .heirloom .profile-page .record-more { width: 100%; }
+  .heirloom .profile-page .record-more .profile-hints { min-height: 44px; padding-inline: 4px; font-size: 13px; }
+}
+@media (max-width: 375px) {
+  .heirloom { --inset: 10px; }
+  .heirloom .family-header .family-crumb { gap: 0; }
+  .heirloom .family-header .family-crumb h1 { font-size: 14px; }
+  .heirloom .family-header .tree-identity { font-size: 11px; gap: 4px; }
+}
+
+/* The camera and branch layout own the card hit boxes. Style inside them. */
+.heirloom .person-card,
+.heirloom .person-card[aria-current] {
+  border-radius:10px; border:1px solid var(--line); background:var(--panel);color:var(--ink);
+  box-shadow:0 1px 2px var(--veil),0 4px 9px #362e1e08;
+}
+.heirloom .person-card .family-avatar,
+.heirloom .family-unit .person-card .family-avatar,
+.heirloom .family-relatives .person-card .family-avatar,
+.heirloom .family-relatives .person-card .family-avatar::after {border-radius:5px}
+.heirloom .person-card[aria-current] {border-color:var(--node)}
+.heirloom .person-card[aria-current] .card-date {color:var(--muted)}
+.heirloom .person-card .card-caption strong {font-weight:600;letter-spacing:-.017em}
+.heirloom .person-card .card-caption small {color:var(--teal);font-weight:500}
+.heirloom .person-card .card-caption small:is([title="Me"],[title="Moi"]) {
+  margin-inline:auto;background:var(--brass-light);color:var(--brass);width:fit-content;max-width:100%;border-radius:4px;
+  padding-inline:8px;font-weight:650;
+}
+.heirloom .person-card:hover:not([aria-pressed=true]) {
+  border-color:var(--teal);box-shadow:0 2px 4px #15233312,0 5px 13px #15233310;
+}
+.heirloom .person-card[aria-pressed=true] {
+  border-color:var(--teal);box-shadow:0 0 0 1.5px var(--teal),0 4px 10px var(--veil);
+}
+.heirloom .person-card[data-multi] {box-shadow:0 0 0 3px var(--focus)}
+.heirloom .tree-toolbar {background:var(--panel);border-color:var(--line);border-radius:10px}
+.heirloom .tree-junction .union-date {color:var(--muted);font-variant-numeric:tabular-nums}
+.heirloom .tree-junction .tree-collapse span {background:var(--panel)}
+.heirloom .person-center {color:var(--teal)}
+.heirloom :is(.person-heading,.inspect-relatives button,.profile-family,.family-results) .family-avatar {border-radius:5px}
+.heirloom :is(.person-heading,.inspect-relatives button,.profile-family) .portrait-monogram {font-family:var(--display-face);font-weight:500}
+@media(min-width:976px) and (min-height:501px) {
+  .heirloom .family-browser:not([data-fullscreen])[data-inspecting] .person-heading {padding-block:10px 6px;gap:10px}
+  .heirloom .family-browser:not([data-fullscreen])[data-inspecting] .person-heading .family-avatar {
+    width:clamp(108px,18vh,178px);height:clamp(108px,18vh,178px);border-radius:2px;
+    border:6px solid var(--mount);box-shadow:0 0 0 1px var(--mount-line),0 4px 14px var(--veil);
+  }
+  .heirloom .family-browser:not([data-fullscreen])[data-inspecting] .person-heading strong {font:500 clamp(25px,2vw,31px)/1.12 var(--display-face);margin-block:4px}
+  .heirloom .family-browser:not([data-fullscreen])[data-inspecting] .family-history {padding-bottom:3px;border:0}
+  .heirloom .family-current .person-center {background:transparent}
+  .heirloom .family-current .person-center:hover {background:var(--soft)}
+  .heirloom .family-current .person-connect {font-weight:500}
+  .heirloom .inspect-relatives h3 {font-weight:600;font-size:15px}
+  .heirloom .inspect-relatives>div {padding-block:12px}
+  .heirloom .inspect-relatives button:hover {background:var(--paper)}
+}
+
+/* Person page. The original section IDs, relative links and actions stay in place. */
+.heirloom .family-browser .profile-page.family-drawer {background:var(--panel)}
+/* Keep navigation consistent across routes. Only the portrait and its
+   compact return controls use the dark album ground. */
+.heirloom .profile-page .profile-hero,
+.heirloom .family-drawer.profile-page > .family-row {
+  --ink: #fffdf7;
+  --muted: #d5ddeb;
+  --line: #ffffff36;
+  --soft: #ffffff19;
+  --teal: #fffbf2;
+  --on-action: #1d2b44;
+  --hover-action: #fff;
+  --pressed-action: #efe7da;
+  --brass: #f3cf8f;
+  --focus: #ffdc9b;
+  background: #1b2841;
+  color: var(--ink);
+}
+.heirloom .family-drawer.profile-page:focus-visible {
+  outline-offset: -3px;
+  outline-color: transparent;
+}
+.heirloom .family-drawer.profile-page:focus-visible > .family-row {
+  box-shadow: inset 3px 0 #eac68a;
+}
+.heirloom .profile-page .profile-byline {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 17px;
+  align-items: baseline;
+  min-width: 0;
+}
+.heirloom .profile-byline .profile-name { margin: 0; min-width: 0; }
+.heirloom .profile-page .profile-hero .map-lookup { color: var(--muted); }
+.heirloom .profile-page .profile-hero .map-lookup:hover { color: var(--ink); }
+.heirloom .family-drawer.profile-page > .family-row {
+  border-bottom: 0;
+}
+.heirloom .profile-page:not([data-past-name]) > .family-row .profile-trail { visibility: hidden; }
+.heirloom .profile-page[data-past-name] > .family-row { box-shadow: 0 1px 0 #ffffff30; }
+@media (prefers-reduced-motion: no-preference) {
+  .heirloom .profile-page[data-past-name] > .family-row .profile-trail {
+    animation: heirloom-arrive 170ms var(--settle);
+  }
+}
+.heirloom .family-drawer.profile-page > .family-row button { color: var(--ink); }
+.heirloom .family-drawer.profile-page > .family-row button:hover { background: var(--soft); }
+.heirloom .profile-page .record-intro .record-portrait {
+  border-radius: 2px;
+  border: clamp(4px, .46vw, 7px) solid #fffdf7;
+  box-shadow: 0 1px 3px #050b1840, 0 5px 15px #050b1824;
+}
+.heirloom .profile-page .record-intro button.record-portrait:hover { outline-color: #f3cf8f; }
+.heirloom .profile-page .record-intro .record-portrait .portrait-monogram {
+  background: #344c6c;
+  color: #fffdf7;
+}
+.heirloom .profile-page .record-portrait .portrait-monogram {font:500 clamp(30px,4vw,58px)/1.1 var(--display-face)}
+.heirloom .profile-page .record-summary .profile-name {font:500 clamp(36px,3.7vw,58px)/1.12 var(--display-face);letter-spacing:-.044em}
+.heirloom .profile-page .record-summary strong {font-size:12px;line-height:1.4;font-weight:650;letter-spacing:.13em;color:var(--brass);text-transform:uppercase;margin-bottom:8px}
+.heirloom .profile-page .profile-nickname {font:italic clamp(19px,1.9vw,27px)/1.25 var(--display-face);color:var(--brass)}
+.heirloom .profile-page .record-actions button:not([data-action=tree]) {
+  background:none;border-color:transparent;color:var(--teal);font-weight:500;
+}
+.heirloom .profile-page .record-actions button:not([data-action=tree]):hover {background:var(--soft)}
+.heirloom .profile-page .record-actions :is(.record-edit,[data-action="tree"]) svg {display:none}
+.heirloom .profile-page .record-actions button:first-child:focus-visible {outline-color:var(--focus);outline-offset:3px}
+.heirloom .profile-page .record-actions button {font-size:15px;min-height:46px}
+.heirloom .profile-page .profile-parts {background:var(--panel);padding-block:0}
+.heirloom .profile-page .profile-index button {
+  background:transparent;color:var(--muted);font-weight:500;border-radius:0;
+  font-size:15px;min-height:56px;
+}
+.heirloom .profile-page .profile-index button[aria-current] {color:var(--teal);box-shadow:inset 0 -3px var(--brass);font-weight:620}
+.heirloom .profile-page .profile-index button:hover {box-shadow:inset 0 -2px var(--brass);color:var(--teal)}
+.heirloom .profile-parts small {background:transparent;min-width:auto;padding-inline:0;color:var(--muted);font-size:13px;font-weight:460}
+.heirloom .profile-page .profile-columns h3 {font:500 clamp(25px,2vw,31px)/1.2 var(--display-face);color:var(--ink);padding-bottom:15px}
+.heirloom .profile-page .profile-columns>section,.heirloom .profile-archive>section {background:var(--panel);box-shadow:none;border:0;border-radius:0}
+.heirloom .profile-page .profile-columns [data-part]:has(>h3:focus) {box-shadow:none}
+.heirloom .profile-page .record-event-head h4 {font:500 clamp(23px,1.7vw,27px)/1.2 var(--display-face);letter-spacing:-.025em}
+.heirloom .profile-page .record-event-head span {color:var(--brass);font-size:15px;font-weight:510}
+.heirloom .profile-page .record-event>p {line-height:1.5;margin-top:6px;font-size:16px}
+.heirloom .profile-page .record-event-notes {line-height:1.55}
+.heirloom .profile-page .record-event::after {background:var(--teal);border-width:0;width:9px;height:9px;top:10px;left:-4px;box-shadow:0 0 0 5px var(--panel)}
+.heirloom .profile-page .record-event:not(:last-child)::before {width:1px;background:var(--edge)}
+.heirloom .profile-page .record-event[aria-current]::after {background:var(--brass);box-shadow:0 0 0 5px var(--brass-light)}
+.heirloom .profile-page .record-event .record-reference:has(.record-citation) {background:var(--paper);border-left:2px solid var(--brass);border-radius:0 5px 5px 0}
+.heirloom .profile-page .record-citation {font-weight:550}
+.heirloom .profile-page .record-citation:hover {background:var(--soft)}
+.heirloom .profile-page .record-reference .record-page {color:var(--muted)}
+.heirloom .profile-page .profile-relative {font-weight:550}
+.heirloom .profile-page .profile-relative:hover {background:var(--soft)}
+.heirloom .profile-archive {gap:24px}
+.record-year {display:none}
+@media(min-width:976px) {
+  .heirloom .profile-page .profile-columns {
+    grid-template-columns:minmax(0,13fr) minmax(0,7fr);grid-template-rows:min-content 1fr;
+    gap:0; padding-block-start:0;
+  }
+  .heirloom .profile-page .profile-family {grid-area:1/2/span 2/3}
+  .heirloom .profile-page .profile-archive {grid-column:1;grid-row:2}
+  .heirloom .profile-page .record-citation {padding:10px 14px}
+  .heirloom .profile-page .record-citation small {display:inline;font-size:13.5px;margin-left:8px}
+  .heirloom .profile-page .record-citation small::before {content:'·';margin-right:8px}
+  .heirloom .profile-page .record-citation~.record-page {padding:0 14px 11px 38px;margin-top:2px}
+  .heirloom .profile-page .profile-family h4 {font-size:14px;letter-spacing:.01em;font-weight:500}
+  .heirloom .profile-page .profile-columns>.record-timeline,
+  .heirloom .profile-page .profile-columns .profile-archive>section {padding:30px clamp(30px,4vw,64px) 6px 0}
+  .heirloom .profile-page .profile-columns>.profile-family {
+    padding:30px 0 30px clamp(30px,3.6vw,58px);
+    border-left:1px solid var(--line);align-self:stretch;
+  }
+  .heirloom .profile-page .profile-family .profile-relative {padding:8px;gap:14px;font-size:16px}
+  .heirloom .profile-page .profile-family .profile-relative small {font-size:14px}
+  .heirloom .profile-page .profile-family .profile-relative .family-avatar {width:46px;height:46px}
+  .heirloom .profile-page .record-actions {gap:4px}
+}
+@media(min-width:1200px) {
+  .heirloom .profile-page .record-actions button {padding-inline:12px}
+  .heirloom .profile-page .record-actions [data-action=tree] {padding-inline:20px;margin-right:8px}
+}
+@media(min-width:976px),(min-width:540px) and (max-width:700px) {
+  .heirloom .profile-page .record-timeline ol {padding-left:clamp(68px,6.3vw,96px);padding-top:7px}
+  .heirloom .profile-page .record-event {padding-left:clamp(22px,2.2vw,36px)}
+  .heirloom .profile-page .record-event-head {flex-direction:column;gap:6px}
+  .record-year {display:block;position:absolute;width:max-content;white-space:nowrap;overflow-wrap:normal;right:calc(100% + clamp(17px,1.8vw,27px));top:1px;color:var(--brass);font:500 clamp(19px,1.65vw,25px)/1.2 var(--display-face);letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+  .heirloom .profile-page .record-event-head [data-year-only] {position:absolute;clip-path:inset(50%);height:1px;width:1px;overflow:hidden;white-space:nowrap}
+  .heirloom .profile-page .record-event-head span {font-size:16px;color:var(--muted);font-weight:450}
+}
+@media(max-width:1199px) {
+  .heirloom .profile-page .record-actions {gap:2px}
+  .heirloom .profile-page .record-actions button {padding-inline:8px;font-size:14px}
+}
+@media(max-width:975px) {
+  .heirloom .profile-page .profile-columns,.heirloom .profile-page .profile-archive {gap:22px}
+  .heirloom .profile-page .profile-columns>section,.heirloom .profile-page .profile-columns .profile-archive>section {padding:5px 2px}
+  .heirloom .profile-page .profile-index button {font-size:14px;min-height:48px}
+  .heirloom .profile-page .record-event-head {align-items:start}
+}
+@media(max-width:700px) {
+  .heirloom .profile-page .record-summary .profile-name {font-size:clamp(27px,7vw,34px)}
+  .heirloom .profile-page .record-summary strong {font-size:11px;margin-bottom:4px}
+  .heirloom .profile-page .record-actions {gap:4px}
+  .heirloom .profile-page .record-actions button {font-size:14px;min-width:44px;padding:7px 3px;min-height:46px;flex-direction:row}
+  .heirloom .profile-page .record-actions button svg {display:none}
+  .heirloom .profile-page .profile-index button {font-size:13px;min-height:44px;gap:3px;padding-inline:5px}
+  .heirloom .profile-page .profile-parts {padding-block:4px}
+  .heirloom .profile-page .profile-vitals {font-size:14px;line-height:1.45}
+  .heirloom .profile-page .record-event>p {font-size:15px}
+}
+@media(max-width:370px) {
+  .heirloom .profile-page .record-actions {gap:1px}
+  .heirloom .profile-page .record-actions button {font-size:13px}
+}
+
+/* The edition credit sits below the library. The tree retains its simple home link. */
+.heirloom .family-footer:has(.edition-credit) {padding-top:0;background:var(--paper)}
+.heirloom .family-footer:has(.edition-credit) .family-home {margin-bottom:12px}
+.edition-credit {
+  position:relative;
+  max-width:calc(var(--container) - var(--inset) * 2);margin:0 auto;
+  padding:28px 4px 10px;
+  border-top:1px solid var(--line);
+  text-wrap:balance;
+}
+.edition-title {display:flex;gap:16px;justify-content:center;align-items:center;font:500 25px/1.12 var(--display-face);color:var(--ink);letter-spacing:-.033em}
+.edition-title span {border-left:1px solid var(--edge);padding-left:16px;letter-spacing:.15em;font:610 11px/1.65 var(--family-font);text-transform:uppercase;color:var(--brass)}
+.edition-credit .edition-signature {margin:13px auto 6px;color:var(--muted);font:italic 18px/1.5 var(--display-face)}
+.heirloom .edition-credit a {text-decoration:underline;text-underline-offset:4px;text-decoration-color:color-mix(in srgb,currentColor 40%,transparent);text-decoration-thickness:1px}
+.heirloom .edition-credit a:hover {text-decoration-color:currentColor;color:var(--brass)}
+@media(max-width:590px){
+  .edition-credit {padding-block:23px 8px}
+  .edition-title {flex-direction:column;gap:7px}
+  .edition-title span {border:0;padding:0}
+  .edition-credit .edition-signature {max-width:34ch;font-size:17px;margin-block:12px}
+}
+/* Tree actions belong to the open record. Keep the heading readable when
+   a long name wraps, and make the entire title a single pointer target. */
+.heirloom .family-header .tree-chooser {
+  position: relative;
+  display: flex; flex-direction: column; justify-content: center;
+  min-height: 44px; padding-right: 26px;
+}
+.heirloom .family-header .tree-chooser .family-more {
+  position: absolute; inset: 0 -6px 0 -6px; padding: 0 5px;
+  min-width: 44px; border: 0; border-radius: 8px;
+  justify-content: flex-end; background: transparent; color: var(--teal);
+}
+.heirloom .tree-chooser .family-more svg { width: 16px; }
+.heirloom .family-header .tree-chooser .family-more:where([aria-expanded=true],:active) {
+  background: color-mix(in srgb, var(--teal) 11%, transparent);
+}
+.heirloom .tree-chooser .family-more[aria-expanded=true] svg { transform: rotate(180deg); }
+.heirloom .tree-menu {
+  --menu-width: min(355px, 100% - 24px);
+  width: var(--menu-width); max-height: calc(100dvh - var(--nav-height) - 12px);
+  inset: calc(var(--nav-height) - 3px) auto auto clamp(12px, var(--menu-origin, 12px), 100% - var(--menu-width) - 12px);
+  margin: 0; border-radius: 14px; box-shadow: 0 14px 45px #0d182520;
+}
+.heirloom .tree-menu::backdrop { background: #111d2e29; }
+.heirloom .tree-menu > div { padding: 10px 12px; }
+.heirloom .tree-menu .family-row { padding-left: 10px; gap: 4px; }
+.heirloom .tree-menu h2 { font: 500 24px/1.2 var(--display-face); letter-spacing: -.03em; overflow-wrap: anywhere; }
+.heirloom .tree-menu .family-results { max-height: none; overflow: visible; }
+.heirloom .tree-menu .family-results :is(button,a) {
+  justify-content: flex-start; border: 0; border-radius: 7px; padding: 10px 12px;
+  font-size: 15px; font-weight: 500; gap: 12px; overflow-wrap: anywhere;
+}
+.heirloom .tree-menu .family-results svg { order: -1; flex: none; color: var(--teal); }
+.heirloom .tree-menu .family-results hr { margin: 4px 12px; border-color: var(--line); }
+.heirloom .tree-menu .family-results a[download]:last-child { color: var(--muted); }
+@media(max-height:500px) {
+  .heirloom .tree-menu { inset: 0; margin: auto; max-height: 94dvh; }
+}
+@media (hover: hover) {
+  .heirloom .family-header .tree-chooser .family-more:hover:not(:active,[aria-expanded=true]) {
+    background: color-mix(in srgb, var(--teal) 6%, transparent);
+  }
+  .heirloom .tree-menu .family-results :is(button,a):hover { text-decoration: none; color: var(--teal); }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .heirloom .tree-chooser .family-more svg { transition: transform .16s var(--settle); }
+}
+
+/* The chart stays put when a new branch is selected. Reserve the same
+   space for Back / Clear and Center, even if these actions are absent. */
+.heirloom .family-browser:not([data-inspecting]) .family-current {
+  container: person-bar / inline-size;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto auto auto;
+  grid-template-areas: "history name center profile connection";
+  gap: 4px;
+  align-items: center;
+  animation: none;
+}
+.heirloom .family-browser:not([data-inspecting]) .family-current .family-history {
+  grid-area: history; gap: 0; padding: 0; margin: 0 5px 0 0; border: 0;
+}
+.heirloom .family-browser:not([data-inspecting]) .family-current .person-heading {
+  grid-area: name;
+}
+.heirloom .family-browser:not([data-inspecting]) .family-current .family-primary { grid-area: profile; border-radius: 8px; }
+.heirloom .family-browser:not([data-inspecting]) .family-current .center-slot { display: flex; grid-area: center; width: 44px; }
+.heirloom .family-browser:not([data-inspecting]) .family-current .person-center { width: 100%; border: 0; }
+.heirloom .family-browser:not([data-inspecting]) .family-current .person-connect { grid-area: connection; }
+.heirloom .family-browser:not([data-inspecting]) .family-current button:where(:not(.family-primary)) {
+  padding-inline: 0; border-radius: 8px; color: var(--muted);
+}
+@media (hover: hover) {
+  .heirloom .family-browser:not([data-inspecting]) .family-current button:not(.family-primary):hover:where(:not(:active)) {
+    background: var(--soft); color: var(--teal); text-decoration: none;
+  }
+}
+.heirloom .family-browser:not([data-inspecting]) .family-current button:not(.family-primary):active {
+  background: color-mix(in srgb, var(--teal) 16%, var(--panel)); color: var(--teal);
+}
+.heirloom .family-browser:not([data-inspecting]) .family-current .family-history button:disabled {
+  visibility: hidden;
+}
+.heirloom .family-browser:not([data-inspecting]) .family-current .family-history button span,
+.heirloom .family-browser:not([data-inspecting]) .family-current :is(.person-center,.person-connect) span,
+.heirloom .family-browser:not([data-inspecting]) .family-current .family-primary svg { display: none; }
+.heirloom .family-browser:not([data-inspecting]) .family-current[data-preview] .family-avatar {
+  box-shadow: 0 0 0 2px var(--panel), 0 0 0 3.5px var(--marriage);
+}
+@media (min-width: 976px) and (min-height: 501px) {
+  .heirloom .family-browser:not([data-fullscreen],[data-inspecting]) .family-current {
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, clamp(184px, 21vw, 310px)) auto auto auto;
+    grid-template-areas: ". history name center profile connection";
+  }
+  .heirloom .family-browser:not([data-fullscreen],[data-inspecting]) .family-current .family-history {
+    border-right: 1px solid var(--line); padding-right: 6px; margin-right: 10px;
+  }
+}
+/* Each view leaves a different amount of space next to the view switcher.
+   Show labels only where the person's name still has room. */
+@container person-bar (min-width: 580px) {
+  .heirloom .family-browser:not([data-inspecting]) .family-current .center-slot { width: 96px; }
+  .heirloom .family-browser:not([data-inspecting]) .family-current .person-center span,
+  .heirloom .family-browser:not([data-inspecting]) .family-current .family-history .family-self span { display: inline; }
+  .heirloom .family-browser:not([data-inspecting]) .family-current .family-history .family-self { padding-inline: 10px; }
+}
+@container person-bar (min-width: 720px) {
+  .heirloom .family-browser:not([data-inspecting]) .family-current .person-connect { padding-inline: 12px; }
+  .heirloom .family-browser:not([data-inspecting]) .family-current .person-connect span { display: inline; }
+}
+@media (max-width: 540px) {
+  .heirloom .family-browser:not([data-inspecting]) .family-current { gap: 0; }
+  .heirloom .family-browser:not([data-inspecting]) .family-current .family-history { margin-right: 2px; }
+  .heirloom .family-browser:not([data-inspecting]) .family-current .person-heading { gap: 8px; }
+  .heirloom .family-browser:not([data-inspecting]) .family-current .family-primary {
+    width: 44px; padding: 0; border-radius: 50%;
+  }
+  .heirloom .family-browser:not([data-inspecting]) .family-current .family-primary svg { display: inline; }
+  .heirloom .family-browser:not([data-inspecting]) .family-current .family-primary span { display: none; }
+}
+@media (max-width: 414px) {
+  .heirloom .family-browser:not([data-inspecting]) .family-current .person-heading .family-avatar { display: none; }
+}
+@media (max-width: 366px) {
+  .heirloom .family-browser:not([data-inspecting]) .family-current .person-heading strong {
+    display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical;
+    white-space: normal; font-size: 14px; line-height: 1.18; overflow-wrap: anywhere;
+  }
+  .heirloom .family-browser:not([data-inspecting]) .family-current .person-heading small {
+    position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%);
+  }
+}

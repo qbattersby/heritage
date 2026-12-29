@@ -1,0 +1,206 @@
+/* Heirloom record reader. Modified 2026-12-27 for Family. AGPL-3.0-only. */
+.record-profile {
+  container-type: inline-size;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.record-profile :is(button, a, summary),
+.record-failure button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  min-width: 44px;
+  max-width: 100%;
+  text-align: left;
+  color: var(--teal);
+  font-size: 14px;
+  font-weight: 600;
+  border-radius: 10px;
+  cursor: pointer;
+}
+.record-profile svg { flex: none; }
+.record-profile > section { padding: 16px 0; border-top: 1px solid var(--line); }
+.record-profile > section:last-child { padding-bottom: 0; }
+.family-drawer .record-profile h3 { margin-bottom: 8px; font-size: 19px; font-weight: 650; line-height: 1.3; }
+.record-profile h4 { font-weight: 600; }
+.record-profile p, .record-profile dd { white-space: pre-wrap; }
+.record-muted, .record-profile small { font-size: 14px; font-weight: 400; color: var(--muted); }
+
+.record-intro {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+.record-profile .record-portrait {
+  display: grid;
+  place-items: center;
+  width: 64px;
+  height: 64px;
+  border-radius: 50%;
+  overflow: hidden;
+  background: var(--soft);
+  color: var(--teal);
+  font-weight: 650;
+  font-size: 22px;
+}
+.record-portrait img { height: 100%; width: 100%; object-fit: cover; }
+.record-summary { display: grid; gap: 4px; font-size: 14px; color: var(--muted); }
+.record-summary strong { font-size: 16px; font-weight: 650; color: var(--ink); }
+.record-profile .record-edit {
+  justify-content: center;
+  padding: 8px 12px;
+  border: 1px solid var(--edge);
+}
+.record-actions {
+  display: flex;
+  align-items: stretch;
+  gap: 6px;
+}
+.record-actions button {
+  flex: 1 1 auto;
+  justify-content: center;
+  text-align: center;
+  line-height: 1.25;
+  padding: 6px 8px;
+  background-color: var(--soft);
+}
+.record-more { display: flex; flex-wrap: wrap; gap: 0 20px; }
+.record-details { min-width: 0; }
+.record-details[open] { flex-basis: 100%; padding-bottom: 12px; }
+.record-details summary, .record-profile .record-union {
+  width: fit-content;
+  padding: 6px 10px;
+  margin-inline-start: -10px;
+}
+.record-details summary { color: var(--muted); max-width: calc(100% + 20px); }
+.record-details summary::-webkit-details-marker { display: none; }
+.record-details summary::before {
+  content: '';
+  width: 7px;
+  height: 7px;
+  border-right: 1.5px solid currentColor;
+  border-bottom: 1.5px solid currentColor;
+  margin: 0 4px 0 2px;
+  transform: rotate(-45deg);
+}
+.record-details[open] summary::before { transform: rotate(45deg); }
+.record-facts { display: grid; gap: 8px; line-height: 1.4; font-size: 14px; }
+.record-facts > div { display: grid; grid-template-columns: minmax(0, 32%) minmax(0, 1fr); gap: 12px; }
+.record-facts dt { color: var(--muted); }
+.record-facts dd { color: var(--ink); }
+
+.record-timeline ol { padding-left: 4px; margin-top: 12px; }
+.record-event {
+  padding: 0 0 20px 20px;
+  position: relative;
+  scroll-margin-top: 84px;
+}
+.record-event:last-child { padding-bottom: 0; }
+.record-event:not(:last-child)::before {
+  content: '';
+  position: absolute;
+  inset: 12px auto -12px 0;
+  width: 2px;
+  background: var(--line);
+}
+.record-event::after {
+  content: '';
+  position: absolute;
+  top: 8px;
+  left: -3px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--teal);
+  box-shadow: 0 0 0 3px var(--panel);
+}
+.record-event[aria-current]::after { box-shadow: 0 0 0 4px var(--soft); }
+.record-event[aria-current] h4 { color: var(--teal); }
+.heirloom .record-timeline :is(.record-event, h3)[tabindex="-1"]:focus-visible { outline: none; }
+.heirloom .record-timeline .record-event:focus-visible::after {
+  outline: 2px solid var(--focus);
+  outline-offset: 3px;
+}
+.record-timeline h3:focus-visible { position: relative; }
+.record-timeline h3:focus-visible::before {
+  content: "";
+  position: absolute;
+  inset: 3px auto 3px -10px;
+  border-inline-start: 3px solid var(--focus);
+  border-radius: 2px;
+}
+.record-event-head { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 8px; align-items: baseline; }
+.record-event-head span { color: var(--teal); font-size: 14px; font-weight: 600; }
+.record-event > p { margin-top: 4px; line-height: 1.5; }
+.record-event > small { display: block; margin-top: 4px; }
+.record-event-notes { margin-top: 8px; }
+.record-source-status {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0 8px;
+  color: var(--muted);
+  font-size: 14px;
+}
+.record-source-status button { padding: 6px 10px; background: var(--soft); }
+.record-reference { margin-top: 8px; font-size: 14px; line-height: 1.45; }
+.record-source-title { display: flex; align-items: baseline; gap: 8px; font-weight: 500; }
+.record-source-title svg { width: 14px; }
+.record-source-title svg, .record-source-label, .record-page { color: var(--muted); font-weight: 400; }
+.record-page { display: block; padding-inline-start: 22px; margin-top: 2px; }
+.record-reference:has(.record-citation) { border-radius: 10px; background: var(--page); }
+.record-profile .record-citation { width: 100%; padding: 10px 12px; gap: 10px; }
+.record-citation span { min-width: 0; }
+.record-citation small { display: block; margin-top: 2px; }
+.record-citation .record-chevron {
+  flex: none;
+  width: 9px;
+  height: 9px;
+  margin: -4px 3px 0 auto;
+  border-right: 2px solid currentColor;
+  border-bottom: 2px solid currentColor;
+  transform: rotate(45deg);
+}
+.record-citation[aria-expanded=true] .record-chevron { margin-top: 4px; transform: rotate(225deg); }
+.heirloom .family-drawer .record-citation:is(:focus-visible, [data-source-jump]:focus) {
+  outline: 2px solid var(--focus);
+  outline-offset: -2px;
+}
+.record-citation ~ .record-page { padding: 0 12px 10px; margin-top: 0; }
+.record-evidence { margin: 0 12px; padding: 12px 0; border-top: 1px solid var(--line); }
+.record-source-notes h5 { font-weight: 600; margin-bottom: 4px; }
+.record-source-notes + .record-facts { margin-top: 12px; }
+.record-people { display: flex; flex-wrap: wrap; gap: 4px 8px; }
+.record-people button { padding: 8px 12px; background: var(--soft); }
+.record-family + .record-family { border-top: 1px solid var(--line); padding-top: 12px; margin-top: 12px; }
+.record-children h4 { margin-top: 12px; }
+.record-children button { width: 100%; justify-content: space-between; padding: 6px 10px; }
+.record-children button + button { margin-top: 2px; }
+.record-children small { text-align: right; }
+.record-save { text-align: center; color: var(--muted); font-size: 14px; margin-bottom: 12px; }
+.record-failure { margin: 0 0 12px; border-radius: 14px; padding: 12px; background: var(--clay-bg); color: var(--clay); font-size: 14px; }
+.record-failure p:first-child { font-weight: 650; margin-bottom: 4px; }
+.record-failure > div { display: flex; gap: 8px; margin-top: 8px; flex-wrap: wrap; }
+.record-failure button { padding: 8px 12px; background: var(--panel); }
+.record-editor summary { min-height: 44px; line-height: 1.45; padding: 12px 0; }
+.record-editor :is(input, textarea, select) { font-size: 16px; }
+@container (max-width: 340px) {
+  .record-intro { gap: 8px; }
+  .record-profile .record-portrait { width: 48px; height: 48px; font-size: 17px; }
+  .record-profile .record-edit { padding: 6px 8px; }
+  .record-actions button { flex: 1 1 0; padding-inline: 4px; }
+  .record-facts > div { gap: 6px; }
+  .record-evidence .record-facts > div { grid-template-columns: minmax(0, 1fr); gap: 0; }
+}
+@media (hover: hover) {
+  .record-profile :is(button:not(.record-portrait, .record-photo-item, .map-lookup), summary, .record-file):hover,
+  .record-failure button:hover { background: var(--soft); color: var(--teal); }
+  .record-profile :is(.record-people button:not(.profile-relative), .record-note-toggle, .record-source-status button):hover {
+    background: color-mix(in srgb, var(--teal) 9%, var(--soft));
+  }
+  .record-profile a.record-note-link:hover { color: var(--hover-action); }
+}

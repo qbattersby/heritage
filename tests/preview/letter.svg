@@ -1,0 +1,49 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="780" viewBox="0 0 1200 780" role="img" aria-labelledby="title desc">
+  <title id="title">Postcard to Émilie, 1967</title>
+  <desc id="desc">A fictional family postcard about a harbour print, postmarked in Kingston, 12 July 1967.</desc>
+  <defs>
+    <linearGradient id="paper" x1="0" y1="0" x2="1" y2="1">
+      <stop stop-color="#e8d6ac"/><stop offset=".34" stop-color="#fff3cf"/><stop offset="1" stop-color="#e3c995"/>
+    </linearGradient>
+    <pattern id="edge" width="40" height="20" patternUnits="userSpaceOnUse">
+      <path fill="#994e3b" d="M0 0h13l-7 20H-7z"/>
+      <path fill="#466178" d="M20 0h13l-7 20H13z"/>
+    </pattern>
+  </defs>
+  <rect width="1200" height="780" fill="url(#paper)"/>
+  <path fill="url(#edge)" d="M15 20h1170v20H15zm0 720h1170v20H15z"/>
+  <path stroke="#937854" stroke-width="2" fill="none" d="M660 216v465m58-242h392m-392 82h392m-392 82h392"/>
+  <g fill="#675238" font-family="Georgia, serif" text-anchor="middle">
+    <text x="557" y="124" font-size="50" letter-spacing="10">POST CARD</text>
+    <text x="557" y="164" font-size="20" letter-spacing="5">CARTE POSTALE</text>
+  </g>
+  <g transform="translate(945 82) rotate(4)">
+    <rect width="168" height="184" fill="#a85039" stroke="#fff5df" stroke-dasharray="8 4" stroke-width="10"/>
+    <rect x="11" y="11" width="146" height="162" stroke="#fff4d7" stroke-width="2" fill="none"/>
+    <path fill="#f1d39c" d="M23 132l27-53 20 21 27-50 49 82z"/>
+    <circle fill="#fff6dc" cx="50" cy="54" r="17"/>
+    <text x="84" y="162" text-anchor="middle" font-family="Georgia, serif" font-size="21" fill="#fff3d2">MEADOW</text>
+  </g>
+  <g transform="translate(871 209) rotate(-9)" opacity=".76" stroke="#544a3f" fill="none">
+    <circle r="84" stroke-width="5"/><circle r="73" stroke-width="2"/>
+    <path d="M-67-17H68M-66 21H68" stroke-width="3"/>
+    <g font-family="monospace" fill="#544a3f" stroke="none" text-anchor="middle">
+      <text y="-31" font-size="19">KINGSTON</text><text y="9" font-size="20">12 JUL 67</text><text y="51" font-size="19">ONT.</text>
+    </g>
+    <path stroke-width="4" d="M81-10q49-22 99 0t91 0M81 7q49-22 99 0t91 0M81 24q49-22 99 0t91 0"/>
+  </g>
+  <g font-family="Georgia, serif" font-style="italic" font-size="35" fill="#2e5064" transform="rotate(-2 300 425)">
+    <text x="73" y="262">Dearest Émilie,</text>
+    <text x="83" y="330">I think we have the very last</text>
+    <text x="76" y="384">print from the harbour run.</text>
+    <text x="73" y="438">I’ve put it in the atlas so the</text>
+    <text x="82" y="492">corners won’t curl. Keep a</text>
+    <text x="78" y="546">place for it beside the fern.</text>
+    <text x="269" y="629">All my love,</text>
+    <text x="361" y="691" font-size="46">Gus</text>
+  </g>
+  <g fill="#2e5064" font-size="35" font-style="italic" font-family="Georgia, serif">
+    <text x="750" y="426">Émilie Porter</text><text x="750" y="509">Montréal</text><text x="750" y="591">Québec, Canada</text>
+  </g>
+  <text x="898" y="682" font-family="sans-serif" font-size="16" fill="#735a39" text-anchor="middle" letter-spacing="3">FICTIONAL FAMILY ARCHIVE</text>
+</svg>

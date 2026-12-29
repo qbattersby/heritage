@@ -1,0 +1,55 @@
+name: Pull request checks
+
+on: pull_request
+
+permissions:
+  contents: read
+
+jobs:
+  source-and-unit-tests:
+    name: Source and unit tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '22.23.1'
+          package-manager-cache: false
+      - name: Verify installer entry point and release source
+        run: |
+          git ls-files | LC_ALL=C sort | diff -u release-files.txt -
+          ./heritage --help
+          python3 -B -m unittest discover -s tests -p 'test_*.py'
+          python3 -IB scripts/release.py
+      - name: Build the fictional preview for source tests
+        run: npm exec --yes --ignore-scripts --package=pnpm@12.23.0 -- npm run preview:build
+      - name: Test application source
+        run: npm test
+      - name: Compile the API and test authentication, record access and GEDCOM
+        run: npm exec --yes --ignore-scripts --package=pnpm@12.23.0 -- python3 -IB tests/run-api.py
+      - name: Install MCP test dependencies from the lockfile
+        run: npm --prefix mcp ci --ignore-scripts --no-audit --no-fund
+      - name: Test MCP
+        run: npm --prefix mcp test
+
+  installation:
+    name: Docker installation, backup and recovery
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '22.23.1'
+          package-manager-cache: false
+      - name: Install the locked Playwright version and its Chromium browser
+        run: |
+          npm ci --ignore-scripts --no-audit --no-fund
+          ./node_modules/.bin/playwright install chromium
+      - name: Test setup, web backup, restores, passkeys and access roles
+        run: python3 -IB tests/run-installation.py --disposable

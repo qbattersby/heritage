@@ -1,0 +1,28 @@
+name: Bug report
+description: Describe a problem you ran into while using Heritage.
+assignees:
+  - qbattersby
+body:
+  - type: markdown
+    attributes:
+      value: |
+        This issue is public. Use fictional examples and remove real family records, photos, private URLs, and credentials from screenshots and logs. Use the [security policy](https://github.com/qbattersby/heritage/security/policy) to report a vulnerability privately.
+  - type: textarea
+    id: problem
+    attributes:
+      label: What happened?
+      description: Tell us what you saw and what you expected to happen.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: Describe the shortest way to reproduce the problem with fictional data.
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: Heritage version and environment
+      description: Share the release or commit if you know it, plus your operating system and browser if relevant.

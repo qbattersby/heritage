@@ -1,0 +1,10 @@
+* text=auto eol=lf
+heirloom/** -text
+heirloom/** linguist-vendored
+heirloom/apps/heirloom-api/tree-read.cjs linguist-vendored=false
+heirloom/apps/heirloom-app/src/** linguist-vendored=false
+heirloom/apps/heirloom-api/src/** linguist-vendored=false
+*.mp4 binary
+*.png binary
+*.jpg binary
+*.webp binary

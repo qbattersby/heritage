@@ -1,0 +1,381 @@
+/* The private person page covers the workspace. The active chart, its camera,
+   and the user's scroll position remain mounted behind it. AGPL-3.0-only. */
+.family-browser .profile-page.family-drawer {
+  --page-edge: max(var(--frame-edge), env(safe-area-inset-left), env(safe-area-inset-right));
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  max-height: none;
+  border: none;
+  border-radius: 0;
+  padding: 0;
+  box-shadow: none;
+  background: var(--paper);
+  overscroll-behavior: contain;
+  overflow-y: auto;
+}
+.family-browser[data-fullscreen] .profile-page.family-drawer { top: calc(60px + env(safe-area-inset-top)); }
+.family-drawer.profile-page > .family-row {
+  justify-content: space-between;
+  height: 50px;
+  padding: 4px max(8px, var(--page-edge) - 8px);
+  gap: 12px;
+  margin: 0;
+}
+.family-drawer.profile-page > .family-row .profile-trail {
+  min-width: 0;
+  margin-right: auto;
+  font-size: 15px;
+  line-height: 1.3;
+  font-weight: 560;
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  padding-inline-start: 18px;
+  border-left: 1px solid var(--line);
+}
+.family-drawer.profile-page > .family-row button { border-radius: 10px; }
+.family-drawer.profile-page > .family-row .profile-screen { display: none; }
+@media (max-width: 495px) {
+  .family-drawer.profile-page > .family-row .profile-screen { display: inline-flex; width: 44px; flex: none; }
+}
+.family-drawer.profile-page > .family-row button:last-child { width: 44px; color: var(--muted); }
+.profile-page > [role=status], .profile-page > .record-failure { margin: 24px var(--page-edge); }
+.profile-page .record-profile { container-type: normal; }
+/* Keep the portrait, actions and dates together. Collection covers belong
+   to the library. No stock photograph is attached to an individual. */
+.profile-hero {
+  padding-inline: var(--page-edge);
+}
+.profile-page .record-intro {
+  display: grid;
+  grid-template: 'photo bio vitals' auto 'photo actions vitals' auto
+                 / auto minmax(0,1fr) 35%;
+  gap: 18px clamp(24px, 2.5vw, 38px);
+  align-items: center;
+  padding-block: clamp(6px, .7vw, 12px) clamp(24px, 2vw, 32px);
+  margin: 0;
+}
+.profile-page .record-intro:has(.profile-vitals:empty) {
+  grid-template-columns: auto minmax(0,1fr) 0;
+  column-gap: 28px;
+}
+.profile-page .record-portrait {
+  width: clamp(142px, 12.6vw, 186px);
+  height: auto;
+  aspect-ratio: .87;
+  grid-area: photo;
+}
+.profile-page .record-portrait img { object-position: 50% 35%; }
+.profile-page .record-portrait .portrait-monogram { grid-area: 1 / 1; }
+.profile-page .record-summary {
+  grid-area: bio;
+  align-self: end;
+  min-width: 0;
+  gap: 0;
+}
+.profile-page .record-summary strong {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.profile-page .record-summary strong::after {
+  content: '';
+  flex: 0 0 32px;
+  height: 1px;
+  background: currentColor;
+  opacity: .68;
+}
+.profile-page .record-summary .profile-name {
+  color: var(--ink);
+  text-wrap: balance;
+}
+.profile-full { font-size: 15px; margin-top: 3px; }
+.profile-vitals {
+  grid-area: vitals;
+  font-size: 15px;
+  line-height: 1.4;
+  color: var(--ink);
+  min-width: 0;
+}
+.profile-vitals:empty { display: none; }
+.profile-vitals:not(:empty) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+  border-left: 1px solid var(--line);
+  align-self: stretch;
+  align-content: center;
+  padding-inline-start: clamp(30px, 3.6vw, 58px);
+}
+.profile-vitals dt {
+  font-size: 11px;
+  font-weight: 620;
+  color: var(--brass);
+  letter-spacing: .12em;
+  text-transform: uppercase;
+  margin-bottom: 4px;
+}
+.vital-date {
+  display: block;
+  font: 500 clamp(21px, 1.62vw, 25px)/1.2 var(--display-face);
+  letter-spacing: -.016em;
+}
+.vital-place { display: block; margin-top: 3px; color: var(--muted); }
+.profile-page .record-actions { grid-area: actions; flex-wrap: wrap; gap: 8px; align-self: start; }
+.profile-page .record-actions button {
+  flex: none;
+  border: 1px solid var(--edge);
+  color: var(--ink);
+  background: var(--panel);
+  padding: 6px 12px;
+}
+.profile-page .record-actions button:first-child { background: var(--teal); color: var(--on-action); border-color: var(--teal); }
+.profile-page .record-actions button:first-child:focus-visible { outline-color: var(--on-action); }
+.profile-page .record-actions button svg { height: 17px; width: 17px; }
+.profile-short { display: none; }
+.profile-index { display: flex; gap: 12px; }
+.profile-parts {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 2px 12px;
+  background: var(--panel);
+  border-bottom: 1px solid var(--line);
+  padding: 6px max(8px, var(--page-edge) - 10px);
+}
+.profile-parts button { padding-inline: 10px; flex: none; }
+.profile-parts button[aria-current] { background: var(--soft); box-shadow: inset 0 -3px var(--teal); }
+.profile-parts small {
+  font-size: 13px;
+  font-weight: 550;
+  color: var(--muted);
+  background: var(--page);
+  border-radius: 7px;
+  min-width: 22px;
+  text-align: center;
+  line-height: 1.6;
+  padding: 0 4px;
+}
+.profile-parts .record-more { margin-left: auto; gap: 0 12px; }
+.profile-parts .record-details summary { margin: 0; }
+.profile-parts .record-more:has([open]) { flex-basis: 100%; }
+.profile-parts .record-facts { padding: 4px 12px 0; max-width: 650px; }
+/* Keep both native disclosure controls on the same line. Only the open
+   facts join the next flex row, even when the address wraps. */
+@supports selector(details::details-content) {
+  .profile-page .profile-parts .record-more {
+    flex: 1 0 auto;
+    justify-content: flex-end;
+    align-items: center;
+    padding: 0;
+    min-width: 0;
+    max-width: 100%;
+  }
+  .profile-page .profile-parts .record-details { display: contents; }
+  .profile-page .profile-parts .record-details:not([open])::details-content { display: none; }
+  .profile-page .profile-parts .record-details[open]::details-content {
+    order: 1;
+    flex: 0 0 100%;
+    contain: inline-size;
+    min-width: 0;
+    padding-block: 6px 12px;
+  }
+  .profile-page .profile-parts .record-details[open] summary {
+    color: var(--teal);
+    background: var(--soft);
+  }
+  .profile-page .profile-parts .record-more .record-facts {
+    max-width: 42rem;
+    padding: 16px;
+    margin-inline-start: auto;
+    background: var(--paper);
+    border-radius: 10px;
+  }
+  .profile-page .profile-parts .record-facts button.map-lookup {
+    margin-block: -8px;
+    font: inherit;
+  }
+}
+.profile-columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1.42fr) minmax(0, .94fr) minmax(0, .90fr);
+  align-items: start;
+  gap: 20px;
+  padding: 24px var(--page-edge) max(40px, env(safe-area-inset-bottom));
+}
+.profile-columns > * { min-width: 0; }
+.profile-archive { display: grid; gap: 20px; grid-template-columns: minmax(0, 1fr); }
+.profile-columns > section, .profile-archive > section {
+  border: 1px solid var(--line);
+  box-shadow: var(--shadow);
+  background: var(--panel);
+  border-radius: 16px;
+  padding: clamp(16px, 1.55vw, 24px);
+}
+.profile-page .profile-columns h3 {
+  font-size: 20px;
+  font-weight: 665;
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--line);
+  margin: 0 0 16px;
+}
+.profile-page .profile-columns :is(h3, .record-reference)[tabindex="-1"]:focus-visible,
+.profile-page .profile-columns .record-reference[data-source-jump]:focus {
+  outline: 2px solid var(--focus);
+  outline-offset: 4px;
+  border-radius: 4px;
+}
+.profile-columns [data-part]:has(> h3:focus) {
+  border-color: var(--teal);
+  box-shadow: 0 0 0 2px var(--teal), var(--shadow);
+}
+.profile-page .record-timeline ol { padding: 2px 0 2px 6px; }
+.profile-page .record-event { padding-left: 24px; }
+.profile-page .record-event:not(:last-child) { padding-bottom: 26px; }
+.profile-page .record-event:not(:last-child)::before { background: var(--edge); }
+.profile-page .record-event::after {
+  width: 12px;
+  height: 12px;
+  left: -5px;
+  top: 6px;
+  background: var(--panel);
+  border: 3px solid var(--teal);
+}
+.profile-page .record-event[aria-current]::after { background: var(--teal); }
+.profile-page .record-event-head h4 { font-size: 17px; font-weight: 650; }
+.profile-page .record-event-head span { font-weight: 620; color: var(--sage); }
+.profile-page .record-event > p { font-size: 15px; }
+.profile-page .record-event-notes { color: var(--muted); }
+.profile-page .record-event-notes + .record-reference { margin-top: 12px; }
+.profile-page .record-event .record-reference:has(.record-citation) {
+  background: color-mix(in srgb, var(--sage-bg) 44%, var(--panel));
+}
+.profile-sources > div + div { margin-top: 8px; }
+.profile-sources > div h4 {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  font-size: 16px;
+  font-weight: 620;
+}
+.profile-sources h4 svg { color: var(--sage); width: 18px; height: 18px; align-self: flex-start; margin-top: 2px; }
+.profile-sources > div button { padding-inline: 10px; margin-inline-start: 18px; max-width: calc(100% - 18px); }
+.profile-sources > div button .family-icon { width: 15px; }
+.profile-sources .record-muted { line-height: 1.45; margin-top: 8px; }
+.profile-family > section + section { margin-top: 18px; padding-top: 18px; border-top: 1px solid var(--line); }
+.profile-family :is(h4,h5) { font-size: 14px; color: var(--muted); font-weight: 600; margin-bottom: 6px; }
+.profile-family .record-people { display: block; }
+.profile-family .profile-relative {
+  width: 100%;
+  background: transparent;
+  color: var(--ink);
+  justify-content: flex-start;
+  padding: 6px 8px;
+  gap: 10px;
+  font-size: 15px;
+}
+.profile-relative .family-avatar { width: 42px; height: 42px; }
+.profile-relative > span:nth-child(2) { min-width: 0; }
+.profile-family .profile-relative small { display: block; text-align: left; font-size: 13px; margin-top: 1px; }
+.profile-relative .family-icon { margin-left: auto; color: var(--muted); width: 16px; }
+.profile-family .record-union { margin: 0; gap: 10px; }
+.profile-family .record-children { margin-left: 22px; padding: 8px 0 0 16px; border-left: 2px solid var(--line); }
+.profile-family .record-children .family-avatar { width: 36px; height: 36px; }
+@media (min-width: 701px) and (max-width: 1149px) {
+  .profile-page .record-intro {
+    grid-template: 'photo bio' auto 'photo vitals' auto 'photo actions' auto / auto minmax(0, 1fr);
+    row-gap: 12px;
+  }
+  .profile-page .record-intro:has(.profile-vitals:empty) { grid-template-columns: auto minmax(0,1fr); }
+  .profile-page .record-portrait { width: clamp(120px, 16vw, 174px); }
+  .profile-vitals:not(:empty) {
+    display: flex;
+    flex-wrap: wrap;
+    padding: 0;
+    border: 0;
+    gap: 12px 32px;
+  }
+  .profile-vitals > div { flex: 0 1 auto; max-width: 100%; }
+  .vital-place { font-size: 14px; }
+}
+@media (min-width: 976px) and (max-width: 1199px) {
+  .profile-page .profile-columns { gap: 14px; }
+  .profile-page .record-actions button { padding-inline: 9px; }
+  .profile-page .record-actions button svg { display: none; }
+}
+@media (max-width: 975px) {
+  .profile-page .record-intro { gap: 14px 23px; }
+  .profile-page .record-portrait { border-width: 4px; }
+  .profile-page .record-actions button { padding-inline: 10px; }
+  .profile-page .record-actions button svg { display: none; }
+  .profile-parts { gap: 0 4px; }
+  .profile-index { gap: 0; }
+  .profile-columns { grid-template-columns: minmax(0, 1.18fr) minmax(0, 1fr); gap: 14px; padding-block-start: 16px; }
+  .profile-family { grid-area: 1 / 2; }
+  .profile-archive { grid-column: 1 / -1; grid-template-columns: repeat(2, minmax(0,1fr)); align-items: start; gap: 14px; }
+}
+@media (min-width: 701px) and (max-width: 890px) {
+  .profile-page .record-actions button { flex: 1 1 auto; padding-inline: 6px; }
+}
+@media (max-width: 700px) {
+  .family-browser .profile-page.family-drawer { --page-edge: max(var(--inset), env(safe-area-inset-left), env(safe-area-inset-right)); }
+  .family-drawer.profile-page > .family-row { height: 48px; gap: 6px; padding: 2px 6px; }
+  .family-drawer.profile-page > .family-row .profile-trail { padding-left: 10px; font-size: 14px; }
+  .profile-trail > span { display: none; }
+  .profile-page .record-intro,
+  .profile-page .record-intro:has(.profile-vitals:empty) {
+    padding: 6px 0 16px;
+    grid-template: 'photo bio' auto 'vitals vitals' auto 'actions actions' auto / auto minmax(0,1fr);
+    gap: 16px;
+  }
+  .profile-page .record-portrait { width: clamp(80px, 24vw, 120px); }
+  .profile-page .record-summary { align-self: center; }
+  .profile-page .record-summary strong::after { display: none; }
+  .profile-vitals:not(:empty) {
+    grid-template-columns: repeat(auto-fit, minmax(42%, 1fr));
+    padding: 0;
+    gap: 16px;
+    border: 0;
+  }
+  .profile-vitals dt { margin-bottom: 3px; }
+  .vital-date { font-size: 19px; }
+  .vital-place { font-size: 13px; }
+  .profile-page .record-actions { gap: 5px; flex-wrap: nowrap; }
+  .profile-page .record-actions button {
+    flex: 1 1 auto;
+    flex-direction: column;
+    font-size: 14px;
+    gap: 4px;
+    line-height: 1.25;
+    padding: 7px 4px;
+  }
+  .profile-page .record-actions button svg { display: block; }
+  .profile-wide { display: none; }
+  .profile-short { display: block; }
+  .profile-parts { gap: 0; padding: 2px 6px; align-items: center; }
+  .profile-index { display: contents; }
+  .profile-parts :is(button,.record-details summary) { font-size: 13px; padding-inline: 4px; gap: 3px; }
+  .profile-parts button { flex: 1 1 auto; justify-content: center; }
+  .profile-parts button small { display: none; }
+  .profile-parts .record-more { margin-left: 0; gap: 0; justify-content: center; }
+  .profile-page .profile-parts .record-more { justify-content: center; }
+  .profile-page .profile-parts .record-more .record-facts { padding: 12px; }
+  .profile-page .profile-parts .record-details summary { padding-inline: 8px; }
+  .profile-columns, .profile-archive { grid-template-columns: minmax(0,1fr); }
+  .profile-family { grid-area: auto; }
+  .profile-page .record-event { padding-left: 18px; }
+  .profile-page .record-event-head h4 { font-size: 16px; }
+  .profile-page .record-evidence .record-facts > div { grid-template-columns: minmax(0, 1fr); gap: 0; }
+}
+@media (max-width: 352px) {
+  .profile-page .record-actions button { font-size: 13px; padding-inline: 2px; }
+  .profile-parts { padding-inline: 2px; }
+  .profile-parts :is(button,.record-details summary) { padding-inline: 2px; }
+}
+@media (max-height: 500px) and (orientation: landscape) {
+  .profile-page .record-intro { width: 100%; padding-block: 14px; gap: 10px; }
+  .profile-page .record-portrait { margin-top: 0; width: 82px; }
+  .profile-page .record-summary { margin-top: 0; }
+}

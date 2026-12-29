@@ -1,0 +1,38 @@
+/* Heirloom Family, 2026-12-27. AGPL-3.0-only. */
+.record-notes {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  line-height: 1.55;
+  --note-space: .75em;
+}
+.record-notes[data-compact] {
+  --note-space: .5em;
+  font-size: 14px;
+}
+.record-note-section { display: flow-root; }
+.record-note-section + .record-note-section { margin-top: 1em; }
+.record-note-section h4 { margin-bottom: .4em; font-size: inherit; color: var(--ink); }
+.record-note-toggle + h4 { display: flex; align-items: center; min-height: 44px; }
+.record-notes .record-note-body :is(p, ul) { margin: 0; padding: 0; white-space: pre-wrap; }
+.record-notes .record-note-body ul { list-style: disc; padding-inline-start: 1.2em; }
+.record-note-body li::marker { color: var(--teal); }
+.record-notes .record-note-body > :is(p, ul) + *, .record-note-body li + li { margin-top: var(--note-space); }
+.record-note-body .record-note-label { color: var(--ink); font-weight: 600; letter-spacing: normal; }
+.record-profile a.record-note-link {
+  display: inline;
+  min-height: 0;
+  min-width: 0;
+  border-radius: 2px;
+  color: var(--teal);
+  font: inherit;
+  text-decoration: underline;
+  text-underline-offset: .16em;
+  overflow-wrap: anywhere;
+}
+.record-profile a.record-note-link:focus-visible { outline-offset: 1px; }
+.record-profile .record-note-toggle {
+  float: inline-end;
+  padding: 6px 12px;
+  margin: 0 0 6px 10px;
+  background: var(--soft);
+}

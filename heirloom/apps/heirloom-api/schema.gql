@@ -1,0 +1,407 @@
+# ------------------------------------------------------
+# THIS FILE WAS AUTOMATICALLY GENERATED (DO NOT MODIFY)
+# ------------------------------------------------------
+
+type Citation {
+  event: Event!
+  eventId: ID!
+  id: ID!
+  page: String
+  quality: Int
+  source: Source!
+  sourceId: ID!
+}
+
+input CreateCitationInput {
+  eventId: ID!
+  page: String
+  quality: Int
+  sourceId: ID!
+}
+
+input CreateEventInput {
+  dateSort: DateTime
+  dateValue: String
+  description: String
+  notes: String
+  personId: ID
+  place: String
+  type: EventType!
+  unionId: ID
+}
+
+input CreateMediaInput {
+  filePath: String!
+  mimeType: String!
+  notes: String
+  title: String
+  treeId: ID!
+  type: MediaType!
+}
+
+input CreatePersonInput {
+  address: String
+  birthName: String
+  email: String
+  firstName: String
+  lastName: String
+  namePrefix: String
+  nameSuffix: String
+  nickname: String
+  notes: String
+  phone: String
+  religion: Religion
+  sex: Sex
+  treeId: ID!
+}
+
+input CreateSourceInput {
+  author: String
+  notes: String
+  publication: String
+  repository: String
+  title: String!
+  treeId: ID!
+}
+
+input CreateTreeInput {
+  color: String
+  description: String
+  icon: String
+  name: String!
+}
+
+input CreateUnionInput {
+  notes: String
+  treeId: ID!
+  type: UnionType
+}
+
+"""
+A date-time string at UTC, such as 2019-12-03T09:54:33Z, compliant with the date-time format.
+"""
+scalar DateTime
+
+type Event {
+  citations: [Citation!]!
+  createdAt: DateTime!
+  dateSort: DateTime
+  dateValue: String
+  description: String
+  id: ID!
+  media: [Media!]!
+  notes: String
+  person: Person
+  personId: ID
+  place: String
+  type: EventType!
+  union: Union
+  unionId: ID
+  updatedAt: DateTime!
+}
+
+enum EventType {
+  ANNULMENT
+  BAPTISM
+  BIRTH
+  BURIAL
+  CREMATION
+  DEATH
+  DIVORCE
+  EDUCATION
+  EMIGRATION
+  ENGAGEMENT
+  IMMIGRATION
+  MARRIAGE
+  MARRIAGE_BANNS
+  NATURALIZATION
+  OCCUPATION
+  OTHER
+  RESIDENCE
+}
+
+input LinkMediaInput {
+  eventId: ID
+  mediaId: ID!
+  personId: ID
+  sourceId: ID
+}
+
+input LinkRelativeInput {
+  anchorId: ID!
+  anchorPedigree: Pedigree
+  confirmedShared: Boolean!
+  expectedChildren: [ID!]!
+  expectedPartners: [ID!]!
+  firstName: String
+  kind: String!
+  lastName: String
+  newFamily: Boolean!
+  newPerson: Boolean!
+  pedigree: Pedigree
+  personId: ID!
+  sex: Sex
+  treeId: ID!
+  unionId: ID!
+  unionType: UnionType
+}
+
+type Media {
+  createdAt: DateTime!
+  filePath: String!
+  gedcomId: String
+  id: ID!
+  links: [MediaLink!]!
+  mimeType: String!
+  notes: String
+  title: String
+  treeId: ID!
+  type: MediaType!
+  updatedAt: DateTime!
+}
+
+type MediaLink {
+  eventId: ID
+  id: ID!
+  media: Media!
+  mediaId: ID!
+  personId: ID
+  sourceId: ID
+}
+
+enum MediaType {
+  AUDIO
+  DOCUMENT
+  IMAGE
+  VIDEO
+}
+
+type Mutation {
+  addUnionChild(input: UnionChildInput!): Union!
+  addUnionPartner(personId: ID!, unionId: ID!): Union!
+  createCitation(input: CreateCitationInput!): Citation!
+  createEvent(input: CreateEventInput!): Event!
+  createMedia(input: CreateMediaInput!): Media!
+  createPerson(input: CreatePersonInput!): Person!
+  createSource(input: CreateSourceInput!): Source!
+  createTree(input: CreateTreeInput!): Tree!
+  createUnion(input: CreateUnionInput!): Union!
+  deleteCitation(id: ID!): Citation!
+  deleteEvent(id: ID!): Event!
+  deleteMedia(id: ID!): Media!
+  deletePerson(id: ID!): Person!
+  deleteSource(id: ID!): Source!
+  deleteTree(id: ID!): Tree!
+  deleteUnion(id: ID!): Union!
+  linkMedia(input: LinkMediaInput!): MediaLink!
+  linkRelative(input: LinkRelativeInput!): ID!
+  removeUnionChild(personId: ID!, unionId: ID!): Union!
+  removeUnionPartner(personId: ID!, unionId: ID!): Union!
+  reviseFamily(input: ReviseFamilyInput!): Boolean!
+  setSelfPerson(personId: ID, treeId: ID!): Boolean!
+  setUnionChildPedigree(pedigree: Pedigree!, personId: ID!, unionId: ID!): Union!
+  unlinkMedia(id: ID!): MediaLink!
+  updateCitation(id: ID!, input: UpdateCitationInput!): Citation!
+  updateEvent(id: ID!, input: UpdateEventInput!): Event!
+  updateMedia(id: ID!, input: UpdateMediaInput!): Media!
+  updatePerson(id: ID!, input: UpdatePersonInput!): Person!
+  updateSource(id: ID!, input: UpdateSourceInput!): Source!
+  updateTree(id: ID!, input: UpdateTreeInput!): Tree!
+  updateUnion(id: ID!, input: UpdateUnionInput!): Union!
+}
+
+enum Pedigree {
+  ADOPTED
+  BIRTH
+  FOSTER
+  UNKNOWN
+}
+
+type Person {
+  address: String
+  birthDate: String
+  birthName: String
+  createdAt: DateTime!
+  deceased: Boolean!
+  email: String
+  events: [Event!]!
+  firstName: String
+  gedcomId: String
+  id: ID!
+  lastName: String
+  media: [Media!]!
+  namePrefix: String
+  nameSuffix: String
+  nickname: String
+  notes: String
+  parentUnions: [Union!]!
+  phone: String
+  photoMediaId: ID
+  religion: Religion!
+  sex: Sex!
+  treeId: ID!
+  unions: [Union!]!
+  updatedAt: DateTime!
+}
+
+type Query {
+  event(id: ID!): Event!
+  mediaItem(id: ID!): Media!
+  mediaItems(treeId: ID!): [Media!]!
+  person(id: ID!): Person!
+  persons(skip: Int! = 0, take: Int! = 50, treeId: ID!): [Person!]!
+  source(id: ID!): Source!
+  sources(treeId: ID!): [Source!]!
+  tree(id: ID!): Tree!
+  trees: [Tree!]!
+  union(id: ID!): Union!
+  unions(treeId: ID!): [Union!]!
+}
+
+enum Religion {
+  CATHOLIC
+  JEWISH
+  MUSLIM
+  NEUTRAL
+}
+
+input ReviseFamilyInput {
+  action: String!
+  childId: ID
+  confirmedShared: Boolean!
+  expectedChildren: [ID!]!
+  expectedPartners: [ID!]!
+  partnerId: ID
+  treeId: ID!
+  unionId: ID!
+}
+
+enum Sex {
+  FEMALE
+  MALE
+  NON_BINARY
+  UNKNOWN
+}
+
+type Source {
+  author: String
+  citations: [Citation!]!
+  createdAt: DateTime!
+  gedcomId: String
+  id: ID!
+  media: [Media!]!
+  notes: String
+  publication: String
+  repository: String
+  title: String!
+  treeId: ID!
+  updatedAt: DateTime!
+}
+
+type Tree {
+  color: String
+  createdAt: DateTime!
+  description: String
+  icon: String
+  id: ID!
+  mediaItems: [Media!]!
+  mySelfPersonId: ID
+  name: String!
+  persons: [Person!]!
+  sources: [Source!]!
+  unions: [Union!]!
+  updatedAt: DateTime!
+}
+
+type Union {
+  children: [UnionChild!]!
+  createdAt: DateTime!
+  date: String
+  dissolved: Boolean!
+  events: [Event!]!
+  gedcomId: String
+  id: ID!
+  notes: String
+  partners: [Person!]!
+  treeId: ID!
+  type: UnionType!
+  updatedAt: DateTime!
+}
+
+type UnionChild {
+  pedigree: Pedigree!
+  person: Person!
+  personId: ID!
+  unionId: ID!
+}
+
+input UnionChildInput {
+  pedigree: Pedigree
+  personId: ID!
+  unionId: ID!
+}
+
+enum UnionType {
+  CIVIL_UNION
+  MARRIAGE
+  PARTNERSHIP
+  UNKNOWN
+}
+
+input UpdateCitationInput {
+  page: String
+  quality: Int
+}
+
+input UpdateEventInput {
+  dateSort: DateTime
+  dateValue: String
+  description: String
+  notes: String
+  place: String
+  type: EventType
+}
+
+input UpdateMediaInput {
+  filePath: String
+  mimeType: String
+  notes: String
+  title: String
+  type: MediaType
+}
+
+input UpdatePersonInput {
+  address: String
+  birthName: String
+  email: String
+  firstName: String
+  lastName: String
+  namePrefix: String
+  nameSuffix: String
+  nickname: String
+  notes: String
+  phone: String
+  photoMediaId: ID
+  religion: Religion
+  sex: Sex
+}
+
+input UpdateSourceInput {
+  author: String
+  notes: String
+  publication: String
+  repository: String
+  title: String
+}
+
+input UpdateTreeInput {
+  color: String
+  description: String
+  icon: String
+  name: String
+}
+
+input UpdateUnionInput {
+  notes: String
+  type: UnionType
+}

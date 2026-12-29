@@ -1,0 +1,5 @@
+# Research snapshots belong outside this checkout. Only ship the fictional example.
+*.json
+!package.json
+!package-lock.json
+!meadow-family.json

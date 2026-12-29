@@ -1,0 +1,63 @@
+/* Cascade layer order (left = lowest priority). antd (injected via
+   StyleProvider layer) sits ABOVE Tailwind's `base` (Preflight) so its reset
+   doesn't clobber antd component internals (e.g. Modal), but BELOW `utilities`
+   so Tailwind utility classes still win over antd's global reset (its
+   `a { color }` was overriding text-white on links). */
+@layer theme, base, antd, components, utilities;
+@import 'tailwindcss';
+
+/* Dark mode driven by the .dark class on <html> */
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme {
+  --font-display: Georgia, 'Times New Roman', serif;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+/* No rubber-band / pull-to-refresh stealing canvas touch gestures. */
+html,
+body {
+  overscroll-behavior: none;
+}
+
+/* iOS auto-zooms into any input whose font-size is < 16px and then leaves the
+   page zoomed. Force native form controls to 16px on small screens. */
+@media (max-width: 640px) {
+  input,
+  select,
+  textarea {
+    font-size: 16px;
+  }
+}
+
+/* Tailwind v4 no longer sets cursor:pointer on buttons — restore it globally */
+@layer base {
+  button:not(:disabled),
+  [role='button']:not([aria-disabled='true']),
+  label[for],
+  summary {
+    cursor: pointer;
+  }
+  button:disabled {
+    cursor: not-allowed;
+  }
+
+  /* Native <select>: replace the OS control with a consistent, vertically
+     centered chevron. Does not affect antd's div-based Select. */
+  select {
+    -webkit-appearance: none;
+    appearance: none;
+    cursor: pointer;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M3 4.5 6 7.5 9 4.5' fill='none' stroke='%2378716c' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 0.6rem center;
+    background-size: 0.7rem;
+    padding-right: 2rem;
+  }
+  .dark select {
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M3 4.5 6 7.5 9 4.5' fill='none' stroke='%23a8a29e' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  }
+}

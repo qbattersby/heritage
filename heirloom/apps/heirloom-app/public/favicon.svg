@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 96" width="512" height="512">
+  <title>Heritage</title>
+  <style>
+    svg { color: #203754 }
+    .fruit { fill: #a17330 }
+    svg.dark { color: #f6edda }
+    svg.dark .fruit { fill: #edbf76 }
+    @media (prefers-color-scheme: dark) {
+      svg:not(.light) { color: #f6edda }
+      svg:not(.light) .fruit { fill: #edbf76 }
+    }
+  </style>
+  <g fill="currentColor">
+    <path class="fruit" d="M48 1C37 11 36 22 48 33 60 22 59 11 48 1Z"/>
+    <g id="branch">
+      <path d="M17 12Q39 14 40 35 20 33 17 12ZM4 34Q25 29 34 48 14 53 4 34ZM9 58Q26 46 39 61 23 72 9 58Z"/>
+      <path d="M47 37Q45 45 39 42L28 36C42 49 46 53 41 70L48 75V37ZM48 78Q29 66 5 69V76Q27 73 48 84ZM48 88Q29 77 10 81V86Q30 84 48 94Z"/>
+    </g>
+    <use href="#branch" transform="translate(96 0) scale(-1 1)"/>
+  </g>
+</svg>

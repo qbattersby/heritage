@@ -1,0 +1,108 @@
+/* Align the text with the date above it. The hit area extends into the
+   gutter on the starting side only, clear of the next column and action. */
+.heirloom :is(.record-profile, .atlas) button.map-lookup {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 6px;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 6px 8px;
+  margin-inline-start: -8px;
+  margin-block-start: -4px;
+  max-width: calc(100% + 8px);
+  border: 0;
+  border-radius: 6px;
+  color: var(--teal);
+  background: transparent;
+  font: inherit;
+  vertical-align: middle;
+  text-align: start;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.map-lookup > span { min-width: 0; }
+.heirloom .map-lookup .family-icon { width: 16px; height: 16px; }
+.heirloom .profile-vitals button.map-lookup { margin-block: -6px; }
+.heirloom :is(.record-profile, .atlas) .map-lookup:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: -2px;
+}
+@media (hover: hover) {
+  .heirloom :is(.record-profile, .atlas) .map-lookup:hover {
+    background: var(--soft);
+    color: var(--hover-action);
+  }
+}
+.heirloom :is(.record-profile, .atlas) button.map-lookup:active {
+  background: color-mix(in srgb, currentColor 15%, transparent);
+}
+.heirloom .map-review {
+  width: min(28rem, 100vw - 28px);
+  max-height: calc(100dvh - 28px);
+  margin: auto;
+  padding: clamp(18px, 4.8vw, 28px);
+  background: var(--panel);
+  color: var(--ink);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  box-shadow: 0 14px 60px #08122238;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.map-review[open] { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; }
+.map-review::backdrop { background: #08132785; }
+.map-review-detail { overflow: auto; overscroll-behavior: contain; }
+.heirloom .map-review h2 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font: 650 12px/1.4 var(--family-font);
+  letter-spacing: .08em;
+  text-transform: uppercase;
+  color: var(--brass);
+}
+.map-review-detail bdi {
+  display: block;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  user-select: text;
+  margin-block: 15px;
+  font: 500 clamp(22px, 4vw, 27px)/1.2 var(--display-face);
+  letter-spacing: -.025em;
+}
+.map-review-detail p { color: var(--muted); font-size: 15px; line-height: 1.5; }
+.map-review-actions {
+  display: flex;
+  align-items: stretch;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 22px;
+}
+.map-review-actions button {
+  border-radius: 6px;
+  min-height: 46px;
+  padding: 8px 16px;
+  color: var(--teal);
+  font-size: 15px;
+  font-weight: 550;
+}
+.map-review-actions button:hover { background: var(--soft); }
+.map-review-actions [data-map-open] { background: var(--teal); color: var(--on-action); }
+.map-review-actions [data-map-open]:hover { background: var(--hover-action); }
+.map-review-actions [data-map-open]:active { background: var(--pressed-action); }
+@media (max-width: 410px) {
+  .map-review-actions { flex-direction: column; gap: 4px; margin-top: 14px; }
+}
+@media (max-height: 360px) {
+  .heirloom .map-review { padding-block: 14px; }
+  .map-review-detail bdi { margin-block: 10px; font-size: 21px; }
+  .map-review-actions { margin-top: 12px; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .heirloom .map-lookup { transition: background-color var(--press), color var(--press); }
+  .map-review[open] { animation: heirloom-arrive 175ms var(--settle); }
+  .map-review-actions button { transition: background-color var(--press), scale var(--press) var(--settle); }
+  .map-review-actions button:active { scale: .985; }
+}

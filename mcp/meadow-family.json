@@ -1,0 +1,834 @@
+{
+  "format": "heirloom-research/v1",
+  "tree": {
+    "id": "sample",
+    "name": "Meadow Family",
+    "asOf": "2026-12-01"
+  },
+  "persons": [
+    {
+      "id": "a",
+      "firstName": "Arlo",
+      "lastName": "Reed"
+    },
+    {
+      "id": "b",
+      "firstName": "Noa",
+      "lastName": "Brooks"
+    },
+    {
+      "id": "c",
+      "firstName": "Ira",
+      "lastName": "Reed"
+    },
+    {
+      "id": "d",
+      "firstName": "Aya",
+      "lastName": "Reed"
+    },
+    {
+      "id": "e",
+      "firstName": "Billie",
+      "lastName": "Reed"
+    },
+    {
+      "id": "f",
+      "firstName": "August",
+      "lastName": "Reed"
+    },
+    {
+      "id": "g",
+      "firstName": "Diana",
+      "lastName": "Willow"
+    },
+    {
+      "id": "h",
+      "firstName": "August",
+      "lastName": "Reed",
+      "nickname": "Gus"
+    },
+    {
+      "id": "i",
+      "firstName": "Émilie",
+      "lastName": "Porter"
+    },
+    {
+      "id": "j",
+      "firstName": "Julia",
+      "lastName": "Willow-Hawthorne"
+    },
+    {
+      "id": "k",
+      "firstName": "Frank",
+      "lastName": "Willow"
+    },
+    {
+      "id": "l",
+      "firstName": "Elle",
+      "lastName": "Quarry"
+    },
+    {
+      "id": "m",
+      "firstName": "Jan",
+      "lastName": "Hawthorne-Jones"
+    },
+    {
+      "id": "n",
+      "firstName": "Emery",
+      "lastName": "Alone"
+    },
+    {
+      "id": "o",
+      "firstName": "Ellis",
+      "lastName": "Reed"
+    },
+    {
+      "id": "p",
+      "firstName": "Nell",
+      "lastName": "Bell"
+    },
+    {
+      "id": "q",
+      "firstName": "Julien",
+      "lastName": "Porter"
+    },
+    {
+      "id": "r",
+      "firstName": "Rose",
+      "lastName": "Gagnon"
+    },
+    {
+      "id": "s1",
+      "firstName": "Everett",
+      "lastName": "Willow"
+    },
+    {
+      "id": "t",
+      "firstName": "Hazel",
+      "lastName": "Cove"
+    },
+    {
+      "id": "u",
+      "firstName": "Sol",
+      "lastName": "Quarry"
+    },
+    {
+      "id": "v",
+      "firstName": "Iris",
+      "lastName": "Wells"
+    },
+    {
+      "id": "w",
+      "firstName": "Peter",
+      "lastName": "Brooks"
+    },
+    {
+      "id": "x",
+      "firstName": "June",
+      "lastName": "Sato"
+    },
+    {
+      "id": "y",
+      "firstName": "Simon",
+      "lastName": "Hawthorne"
+    },
+    {
+      "id": "z",
+      "firstName": "Bea",
+      "lastName": "Hawthorne"
+    },
+    {
+      "id": "z1",
+      "firstName": "Mina",
+      "lastName": "Reed"
+    },
+    {
+      "id": "z2",
+      "firstName": "Paul",
+      "lastName": "Brooks"
+    }
+  ],
+  "unions": [
+    {
+      "id": "children",
+      "partnerIds": [
+        "a",
+        "b"
+      ],
+      "children": [
+        {
+          "personId": "c",
+          "pedigree": "BIRTH"
+        },
+        {
+          "personId": "d",
+          "pedigree": "BIRTH"
+        },
+        {
+          "personId": "e",
+          "pedigree": "BIRTH"
+        }
+      ]
+    },
+    {
+      "id": "parents",
+      "partnerIds": [
+        "f",
+        "g"
+      ],
+      "children": [
+        {
+          "personId": "a",
+          "pedigree": "BIRTH"
+        },
+        {
+          "personId": "j",
+          "pedigree": "BIRTH"
+        }
+      ]
+    },
+    {
+      "id": "ancestors",
+      "partnerIds": [
+        "h",
+        "i"
+      ],
+      "children": [
+        {
+          "personId": "f",
+          "pedigree": "BIRTH"
+        },
+        {
+          "personId": "z1",
+          "pedigree": "BIRTH"
+        }
+      ]
+    },
+    {
+      "id": "other",
+      "partnerIds": [
+        "k",
+        "l"
+      ],
+      "children": [
+        {
+          "personId": "g",
+          "pedigree": "BIRTH"
+        }
+      ]
+    },
+    {
+      "id": "reed",
+      "partnerIds": [
+        "o",
+        "p"
+      ],
+      "children": [
+        {
+          "personId": "h",
+          "pedigree": "BIRTH"
+        }
+      ]
+    },
+    {
+      "id": "porter",
+      "partnerIds": [
+        "q",
+        "r"
+      ],
+      "children": [
+        {
+          "personId": "i",
+          "pedigree": "BIRTH"
+        }
+      ]
+    },
+    {
+      "id": "willow",
+      "partnerIds": [
+        "s1",
+        "t"
+      ],
+      "children": [
+        {
+          "personId": "k",
+          "pedigree": "BIRTH"
+        }
+      ]
+    },
+    {
+      "id": "quarry",
+      "partnerIds": [
+        "u",
+        "v"
+      ],
+      "children": [
+        {
+          "personId": "l",
+          "pedigree": "BIRTH"
+        }
+      ]
+    },
+    {
+      "id": "brooks",
+      "partnerIds": [
+        "w",
+        "x"
+      ],
+      "children": [
+        {
+          "personId": "b",
+          "pedigree": "BIRTH"
+        },
+        {
+          "personId": "z2",
+          "pedigree": "BIRTH"
+        }
+      ]
+    },
+    {
+      "id": "hawthorne",
+      "partnerIds": [
+        "y",
+        "j"
+      ],
+      "children": [
+        {
+          "personId": "z",
+          "pedigree": "BIRTH"
+        }
+      ]
+    },
+    {
+      "id": "jan",
+      "partnerIds": [
+        "m"
+      ],
+      "children": [
+        {
+          "personId": "y",
+          "pedigree": "BIRTH"
+        }
+      ]
+    }
+  ],
+  "events": [
+    {
+      "id": "birth-a",
+      "dateValue": "2 JUN 1982",
+      "place": "Kingston, Ontario, Canada",
+      "citations": [
+        {
+          "sourceId": "album",
+          "page": "Inside front cover",
+          "quality": 2
+        }
+      ],
+      "type": "BIRTH",
+      "personId": "a"
+    },
+    {
+      "id": "college-a",
+      "dateValue": "2001",
+      "place": "Ottawa, Ontario, Canada",
+      "citations": [],
+      "type": "EDUCATION",
+      "personId": "a"
+    },
+    {
+      "id": "home-a",
+      "dateValue": "2005",
+      "place": "Kingston, Ontario, Canada",
+      "citations": [],
+      "type": "RESIDENCE",
+      "personId": "a"
+    },
+    {
+      "id": "birth-b",
+      "dateValue": "1984",
+      "place": "Ottawa, Ontario, Canada",
+      "citations": [],
+      "type": "BIRTH",
+      "personId": "b"
+    },
+    {
+      "id": "birth-c",
+      "dateValue": "2011",
+      "place": "Kingston, Ontario, Canada",
+      "citations": [],
+      "type": "BIRTH",
+      "personId": "c"
+    },
+    {
+      "id": "birth-d",
+      "dateValue": "2014",
+      "place": "Kingston, Ontario, Canada",
+      "citations": [],
+      "type": "BIRTH",
+      "personId": "d"
+    },
+    {
+      "id": "birth-e",
+      "dateValue": "2017",
+      "place": "Kingston, Ontario, Canada",
+      "citations": [],
+      "type": "BIRTH",
+      "personId": "e"
+    },
+    {
+      "id": "birth-f",
+      "dateValue": "1960",
+      "place": "Toronto, Ontario, Canada",
+      "citations": [],
+      "type": "BIRTH",
+      "personId": "f"
+    },
+    {
+      "id": "birth-g",
+      "dateValue": "1962",
+      "place": "Kingston, Ontario, Canada",
+      "citations": [],
+      "type": "BIRTH",
+      "personId": "g"
+    },
+    {
+      "id": "birth-h",
+      "dateValue": "14 MAR 1930",
+      "place": "Montréal, Québec, Canada",
+      "citations": [
+        {
+          "sourceId": "s",
+          "page": "Page 12, line 9",
+          "quality": 3
+        }
+      ],
+      "type": "BIRTH",
+      "personId": "h"
+    },
+    {
+      "id": "post-h",
+      "dateValue": "1959",
+      "place": "Toronto, Ontario, Canada",
+      "citations": [
+        {
+          "sourceId": "directory",
+          "page": "Page 148",
+          "quality": 2
+        }
+      ],
+      "type": "OCCUPATION",
+      "personId": "h"
+    },
+    {
+      "id": "lake-h",
+      "dateValue": "1967",
+      "place": "Kingston, Ontario, Canada",
+      "citations": [
+        {
+          "sourceId": "letters",
+          "page": "Postcard 4",
+          "quality": 2
+        }
+      ],
+      "type": "RESIDENCE",
+      "personId": "h"
+    },
+    {
+      "id": "death-h",
+      "dateValue": "2006",
+      "place": "Kingston, Ontario, Canada",
+      "citations": [],
+      "type": "DEATH",
+      "personId": "h"
+    },
+    {
+      "id": "birth-i",
+      "dateValue": "1931",
+      "place": "Québec, Québec, Canada",
+      "citations": [
+        {
+          "sourceId": "s",
+          "page": "Page 36, line 2",
+          "quality": 3
+        }
+      ],
+      "type": "BIRTH",
+      "personId": "i"
+    },
+    {
+      "id": "school-i",
+      "dateValue": "1954",
+      "place": "Montréal, Québec, Canada",
+      "citations": [],
+      "type": "OCCUPATION",
+      "personId": "i"
+    },
+    {
+      "id": "death-i",
+      "dateValue": "2018",
+      "place": "Kingston, Ontario, Canada",
+      "citations": [],
+      "type": "DEATH",
+      "personId": "i"
+    },
+    {
+      "id": "birth-j",
+      "dateValue": "1990",
+      "place": "Ottawa, Ontario, Canada",
+      "citations": [],
+      "type": "BIRTH",
+      "personId": "j"
+    },
+    {
+      "id": "birth-k",
+      "dateValue": "1930",
+      "place": "Halifax, Nova Scotia, Canada",
+      "citations": [],
+      "type": "BIRTH",
+      "personId": "k"
+    },
+    {
+      "id": "death-k",
+      "dateValue": "2004",
+      "place": "Ottawa, Ontario, Canada",
+      "citations": [],
+      "type": "DEATH",
+      "personId": "k"
+    },
+    {
+      "id": "birth-l",
+      "dateValue": "1933",
+      "place": "Kingston, Ontario, Canada",
+      "citations": [],
+      "type": "BIRTH",
+      "personId": "l"
+    },
+    {
+      "id": "death-l",
+      "dateValue": "2010",
+      "place": "Ottawa, Ontario, Canada",
+      "citations": [],
+      "type": "DEATH",
+      "personId": "l"
+    },
+    {
+      "id": "birth-m",
+      "dateValue": "1961",
+      "place": "Ottawa, Ontario, Canada",
+      "citations": [],
+      "type": "BIRTH",
+      "personId": "m"
+    },
+    {
+      "id": "birth-n",
+      "dateValue": "2001",
+      "place": "Halifax, Nova Scotia, Canada",
+      "citations": [],
+      "type": "BIRTH",
+      "personId": "n"
+    },
+    {
+      "id": "birth-o",
+      "dateValue": "1902",
+      "place": "Glasgow, Scotland",
+      "citations": [],
+      "type": "BIRTH",
+      "personId": "o"
+    },
+    {
+      "id": "arrival-o",
+      "dateValue": "1924",
+      "place": "Halifax, Nova Scotia, Canada",
+      "citations": [],
+      "type": "IMMIGRATION",
+      "personId": "o"
+    },
+    {
+      "id": "death-o",
+      "dateValue": "1983",
+      "place": "Montréal, Québec, Canada",
+      "citations": [],
+      "type": "DEATH",
+      "personId": "o"
+    },
+    {
+      "id": "birth-p",
+      "dateValue": "1905",
+      "place": "Montréal, Québec, Canada",
+      "citations": [],
+      "type": "BIRTH",
+      "personId": "p"
+    },
+    {
+      "id": "death-p",
+      "dateValue": "1992",
+      "place": "Montréal, Québec, Canada",
+      "citations": [],
+      "type": "DEATH",
+      "personId": "p"
+    },
+    {
+      "id": "birth-q",
+      "dateValue": "1898",
+      "place": "Québec, Québec, Canada",
+      "citations": [],
+      "type": "BIRTH",
+      "personId": "q"
+    },
+    {
+      "id": "death-q",
+      "dateValue": "1962",
+      "place": "Montréal, Québec, Canada",
+      "citations": [],
+      "type": "DEATH",
+      "personId": "q"
+    },
+    {
+      "id": "birth-r",
+      "dateValue": "1906",
+      "place": "Trois-Rivières, Québec, Canada",
+      "citations": [],
+      "type": "BIRTH",
+      "personId": "r"
+    },
+    {
+      "id": "death-r",
+      "dateValue": "1995",
+      "place": "Québec, Québec, Canada",
+      "citations": [],
+      "type": "DEATH",
+      "personId": "r"
+    },
+    {
+      "id": "birth-s1",
+      "dateValue": "1901",
+      "place": "Halifax, Nova Scotia, Canada",
+      "citations": [],
+      "type": "BIRTH",
+      "personId": "s1"
+    },
+    {
+      "id": "death-s1",
+      "dateValue": "1968",
+      "place": "Kingston, Ontario, Canada",
+      "citations": [],
+      "type": "DEATH",
+      "personId": "s1"
+    },
+    {
+      "id": "birth-t",
+      "dateValue": "1907",
+      "place": "Boston, Massachusetts, USA",
+      "citations": [],
+      "type": "BIRTH",
+      "personId": "t"
+    },
+    {
+      "id": "death-t",
+      "dateValue": "1979",
+      "place": "Halifax, Nova Scotia, Canada",
+      "citations": [],
+      "type": "DEATH",
+      "personId": "t"
+    },
+    {
+      "id": "birth-u",
+      "dateValue": "ABT 1899",
+      "place": "London, England",
+      "citations": [],
+      "type": "BIRTH",
+      "personId": "u"
+    },
+    {
+      "id": "death-u",
+      "dateValue": "1960",
+      "place": "Kingston, Ontario, Canada",
+      "citations": [],
+      "type": "DEATH",
+      "personId": "u"
+    },
+    {
+      "id": "birth-v",
+      "dateValue": "1904",
+      "place": "Bristol, England",
+      "citations": [],
+      "type": "BIRTH",
+      "personId": "v"
+    },
+    {
+      "id": "death-v",
+      "dateValue": "1982",
+      "place": "Kingston, Ontario, Canada",
+      "citations": [],
+      "type": "DEATH",
+      "personId": "v"
+    },
+    {
+      "id": "birth-w",
+      "dateValue": "1957",
+      "place": "Ottawa, Ontario, Canada",
+      "citations": [],
+      "type": "BIRTH",
+      "personId": "w"
+    },
+    {
+      "id": "birth-x",
+      "dateValue": "1960",
+      "place": "Vancouver, British Columbia, Canada",
+      "citations": [],
+      "type": "BIRTH",
+      "personId": "x"
+    },
+    {
+      "id": "birth-y",
+      "dateValue": "1989",
+      "place": "Ottawa, Ontario, Canada",
+      "citations": [],
+      "type": "BIRTH",
+      "personId": "y"
+    },
+    {
+      "id": "birth-z",
+      "dateValue": "2018",
+      "place": "Kingston, Ontario, Canada",
+      "citations": [],
+      "type": "BIRTH",
+      "personId": "z"
+    },
+    {
+      "id": "birth-z1",
+      "dateValue": "1958",
+      "place": "Toronto, Ontario, Canada",
+      "citations": [],
+      "type": "BIRTH",
+      "personId": "z1"
+    },
+    {
+      "id": "birth-z2",
+      "dateValue": "1987",
+      "place": "Gatineau, Québec, Canada",
+      "citations": [],
+      "type": "BIRTH",
+      "personId": "z2"
+    },
+    {
+      "id": "marriage-children",
+      "dateValue": "18 AUG 2007",
+      "place": "Kingston, Ontario, Canada",
+      "citations": [],
+      "type": "MARRIAGE",
+      "unionId": "children"
+    },
+    {
+      "id": "marriage-parents",
+      "dateValue": "1981",
+      "place": "Toronto, Ontario, Canada",
+      "citations": [
+        {
+          "sourceId": "album",
+          "page": "Leaf 19",
+          "quality": 2
+        }
+      ],
+      "type": "MARRIAGE",
+      "unionId": "parents"
+    },
+    {
+      "id": "marriage-ancestors",
+      "dateValue": "1956",
+      "place": "Montréal, Québec, Canada",
+      "citations": [
+        {
+          "sourceId": "s",
+          "page": "Page 207, line 14",
+          "quality": 3
+        },
+        {
+          "sourceId": "album",
+          "page": "Leaf 1",
+          "quality": 2
+        }
+      ],
+      "type": "MARRIAGE",
+      "unionId": "ancestors"
+    },
+    {
+      "id": "marriage-other",
+      "dateValue": "1957",
+      "place": "Ottawa, Ontario, Canada",
+      "citations": [],
+      "type": "MARRIAGE",
+      "unionId": "other"
+    },
+    {
+      "id": "marriage-reed",
+      "dateValue": "1928",
+      "place": "Montréal, Québec, Canada",
+      "citations": [],
+      "type": "MARRIAGE",
+      "unionId": "reed"
+    },
+    {
+      "id": "marriage-porter",
+      "dateValue": "1929",
+      "place": "Québec, Québec, Canada",
+      "citations": [],
+      "type": "MARRIAGE",
+      "unionId": "porter"
+    },
+    {
+      "id": "marriage-willow",
+      "dateValue": "1928",
+      "place": "Halifax, Nova Scotia, Canada",
+      "citations": [],
+      "type": "MARRIAGE",
+      "unionId": "willow"
+    },
+    {
+      "id": "marriage-quarry",
+      "dateValue": "1931",
+      "place": "Kingston, Ontario, Canada",
+      "citations": [],
+      "type": "MARRIAGE",
+      "unionId": "quarry"
+    },
+    {
+      "id": "marriage-brooks",
+      "dateValue": "1983",
+      "place": "Ottawa, Ontario, Canada",
+      "citations": [],
+      "type": "MARRIAGE",
+      "unionId": "brooks"
+    },
+    {
+      "id": "marriage-hawthorne",
+      "dateValue": "2016",
+      "place": "Ottawa, Ontario, Canada",
+      "citations": [],
+      "type": "MARRIAGE",
+      "unionId": "hawthorne"
+    }
+  ],
+  "sources": [
+    {
+      "id": "s",
+      "title": "Meadow register"
+    },
+    {
+      "id": "album",
+      "title": "Reed family album"
+    },
+    {
+      "id": "letters",
+      "title": "Letters from the lake"
+    },
+    {
+      "id": "directory",
+      "title": "City directory"
+    },
+    {
+      "id": "index",
+      "title": "Meadow archive index"
+    }
+  ]
+}

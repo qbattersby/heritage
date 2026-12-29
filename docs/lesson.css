@@ -1,0 +1,89 @@
+:root {
+  --bg: #f8f5ef;
+  --panel: #fffefa;
+  --ink: #201f1c;
+  --muted: #5a564f;
+  --edge: #dfd9cf;
+  --action: #243b5a;
+  --action-ink: #fffefa;
+  --focus: #255b9e;
+  font-family: system-ui, sans-serif;
+  color: var(--ink);
+  background: var(--bg);
+  line-height: 1.55;
+}
+:root.dark {
+  color-scheme: dark;
+  --bg: #121c29;
+  --panel: #192433;
+  --ink: #f7f3ed;
+  --muted: #c1c7ce;
+  --edge: #354151;
+  --action: #b6d3fc;
+  --action-ink: #11243e;
+  --focus: #a6cffd;
+}
+* { box-sizing: border-box; }
+body, h1, figure { margin: 0; }
+[hidden] { display: none !important; }
+.wrap {
+  max-width: 1200px;
+  margin-inline: auto;
+  padding-inline: clamp(16px, 4vw, 42px);
+}
+header {
+  background: var(--panel);
+  border-bottom: 1px solid var(--edge);
+}
+header .wrap, .brand, nav { display: flex; align-items: center; }
+header .wrap {
+  min-height: 68px;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.brand {
+  gap: 10px;
+  font: 500 1.6rem/1.2 'Iowan Old Style', Baskerville, Georgia, serif;
+  letter-spacing: -.035em;
+}
+nav { gap: 16px; }
+a { color: var(--action); text-underline-offset: .2em; }
+[aria-current] { font-weight: 700; }
+:focus-visible { outline: 3px solid var(--focus); outline-offset: 4px; }
+main { padding-block: clamp(22px, 4vw, 52px) 60px; }
+h1 {
+  font: 500 clamp(2rem, 4vw, 3.5rem)/1.1 'Iowan Old Style', Baskerville, Georgia, serif;
+  letter-spacing: -.04em;
+}
+p { color: var(--muted); text-wrap: pretty; }
+.lesson {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(20rem, .85fr);
+  align-items: start;
+  gap: clamp(20px, 4vw, 52px);
+  margin-top: 25px;
+}
+figure img {
+  display: block;
+  width: 100%;
+  height: auto;
+  border: 1px solid var(--edge);
+  border-radius: 12px;
+}
+ol { margin: 0; padding-inline-start: 1.5em; }
+li { padding-inline-start: .25em; }
+li + li { margin-top: .6em; }
+.action {
+  display: inline-flex;
+  padding: .65em 1.1em;
+  background: var(--action);
+  color: var(--action-ink);
+  font-weight: 600;
+  text-decoration: none;
+  border-radius: 6px;
+}
+.action:hover { text-decoration: underline; }
+@media (max-width: 750px) {
+  .lesson { grid-template-columns: minmax(0, 1fr); }
+}

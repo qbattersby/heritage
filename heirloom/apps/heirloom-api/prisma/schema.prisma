@@ -1,0 +1,416 @@
+generator client {
+  provider     = "prisma-client"
+  output       = "../src/generated/prisma"
+  // The NestJS build emits CommonJS; the default ESM client breaks at runtime
+  moduleFormat = "cjs"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// ---------------------------------------------------------------------------
+// Enums
+// ---------------------------------------------------------------------------
+
+// GEDCOM SEX: M / F / U, with X as a non-binary extension
+enum Sex {
+  MALE
+  FEMALE
+  NON_BINARY
+  UNKNOWN
+}
+
+// GEDCOM FAM: MARR is an event, the union itself is typed here
+enum UnionType {
+  MARRIAGE
+  CIVIL_UNION
+  PARTNERSHIP
+  UNKNOWN
+}
+
+// GEDCOM PEDI values
+enum Pedigree {
+  BIRTH
+  ADOPTED
+  FOSTER
+  UNKNOWN
+}
+
+// Individual events map to GEDCOM INDI tags, union events to FAM tags
+enum EventType {
+  // Person events
+  BIRTH
+  BAPTISM
+  DEATH
+  BURIAL
+  CREMATION
+  OCCUPATION
+  RESIDENCE
+  EDUCATION
+  EMIGRATION
+  IMMIGRATION
+  NATURALIZATION
+  // Union events
+  MARRIAGE
+  MARRIAGE_BANNS
+  ENGAGEMENT
+  DIVORCE
+  ANNULMENT
+  // Catch-all (GEDCOM EVEN with description)
+  OTHER
+}
+
+enum MediaType {
+  IMAGE
+  DOCUMENT
+  AUDIO
+  VIDEO
+}
+
+// GEDCOM RELI (religious affiliation). Drives the death marker shown on the
+// card; NEUTRAL means no religious symbol.
+enum Religion {
+  CATHOLIC
+  JEWISH
+  MUSLIM
+  NEUTRAL
+}
+
+// ADMIN manages trees and invites; MEMBER accesses trees via memberships
+enum UserRole {
+  ADMIN
+  MEMBER
+}
+
+// Per-tree access level assigned to an account
+enum TreeRole {
+  VIEWER
+  CONTRIBUTOR
+}
+
+// ---------------------------------------------------------------------------
+// Core
+// ---------------------------------------------------------------------------
+
+model Tree {
+  id          String   @id @default(uuid())
+  name        String
+  description String?
+  // Card presentation: an icon key and a colour key from the app's preset sets
+  // (see the frontend TREE_ICONS / TREE_COLORS). null = default (tree / amber).
+  icon        String?
+  color       String?
+  // Anonymous read-only share link ("anyone with the link can view").
+  // null = public sharing disabled; rotating the token revokes old links.
+  publicShareToken String? @unique
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  persons     Person[]
+  unions      Union[]
+  sources     Source[]
+  media       Media[]
+  memberships TreeMembership[]
+  invitations Invitation[]
+}
+
+model User {
+  id           String   @id @default(uuid())
+  email        String   @unique
+  passwordHash String
+  displayName  String?
+  role         UserRole @default(MEMBER)
+  suspendedAt DateTime?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  sessions           Session[]
+  passkeys           Passkey[]
+  memberships        TreeMembership[]
+  invitationsCreated Invitation[]
+  conversations      Conversation[]
+}
+
+model TreeMembership {
+  userId String
+  user   User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  treeId String
+  tree   Tree     @relation(fields: [treeId], references: [id], onDelete: Cascade)
+  role   TreeRole
+  // Admins can link their profile for kinship without granting tree access.
+  implicit Boolean @default(false)
+  // The person this member identifies as ("c'est moi"), used to label each card
+  // with its kinship relative to the viewer. Cleared if that person is deleted.
+  selfPersonId String?
+  selfPerson   Person? @relation("MembershipSelf", fields: [selfPersonId], references: [id], onDelete: SetNull)
+  createdAt DateTime @default(now())
+
+  @@id([userId, treeId])
+  @@index([treeId])
+  @@index([selfPersonId])
+}
+
+// Single-use invite link granting access to one tree
+model Invitation {
+  id          String    @id @default(uuid())
+  token       String    @unique
+  treeId      String
+  tree        Tree      @relation(fields: [treeId], references: [id], onDelete: Cascade)
+  role        TreeRole
+  createdById String
+  createdBy   User      @relation(fields: [createdById], references: [id], onDelete: Cascade)
+  expiresAt   DateTime
+  usedAt      DateTime?
+  createdAt   DateTime  @default(now())
+}
+
+// Assistant chat history (turns: [{role, content}])
+model Conversation {
+  id        String   @id @default(uuid())
+  userId    String?
+  user      User?    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  turns     Json
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([userId, updatedAt])
+}
+
+model Person {
+  id       String  @id @default(uuid())
+  treeId   String
+  tree     Tree    @relation(fields: [treeId], references: [id], onDelete: Cascade)
+  // GEDCOM xref (@I1@) preserved on import for round-trip export
+  gedcomId String?
+
+  // Given names, comma-separated ("Jean, Pierre, Marie")
+  firstName String?
+  lastName  String?
+  // Birth / maiden surname ("nom de naissance"), optional
+  birthName String?
+  // GEDCOM NPFX / NSFX / NICK
+  namePrefix String?
+  nameSuffix String?
+  nickname   String?
+  sex        Sex     @default(UNKNOWN)
+  // GEDCOM RELI; selects the religion-specific death marker on the card
+  religion   Religion @default(NEUTRAL)
+  notes      String?
+  // Contact details (address is geocoded client-side via data.geopf.fr)
+  address    String?
+  email      String?
+  phone      String?
+
+  // Chosen profile picture. FK to a Media of the same tree; cleared (SetNull)
+  // if that media is deleted. The card shows it in place of the initials.
+  photoMediaId String?
+  photo        Media?  @relation("PersonPhoto", fields: [photoMediaId], references: [id], onDelete: SetNull)
+
+  events       Event[]
+  unions       UnionPartner[]
+  parentLinks  ChildInUnion[]
+  media        MediaLink[]
+  // Members who identify as this person (see TreeMembership.selfPerson)
+  membershipsSelf TreeMembership[] @relation("MembershipSelf")
+  createdAt    DateTime       @default(now())
+  updatedAt    DateTime       @updatedAt
+
+  @@unique([treeId, gedcomId])
+  @@index([treeId, lastName, firstName])
+  @@index([photoMediaId])
+}
+
+// GEDCOM FAM record. Partners via UnionPartner (no husband/wife columns:
+// supports same-sex couples and single-parent families).
+model Union {
+  id       String    @id @default(uuid())
+  treeId   String
+  tree     Tree      @relation(fields: [treeId], references: [id], onDelete: Cascade)
+  gedcomId String?
+  type     UnionType @default(UNKNOWN)
+  notes    String?
+
+  partners  UnionPartner[]
+  children  ChildInUnion[]
+  events    Event[]
+  createdAt DateTime       @default(now())
+  updatedAt DateTime       @updatedAt
+
+  @@unique([treeId, gedcomId])
+}
+
+// GEDCOM FAM.HUSB / FAM.WIFE
+model UnionPartner {
+  unionId  String
+  union    Union  @relation(fields: [unionId], references: [id], onDelete: Cascade)
+  personId String
+  person   Person @relation(fields: [personId], references: [id], onDelete: Cascade)
+
+  @@id([unionId, personId])
+  @@index([personId])
+}
+
+// GEDCOM FAM.CHIL + INDI.FAMC(PEDI). Filiation goes through the union,
+// which is the GEDCOM model; recursive CTEs join Person -> ChildInUnion
+// -> UnionPartner to walk ancestors/descendants.
+model ChildInUnion {
+  unionId  String
+  union    Union    @relation(fields: [unionId], references: [id], onDelete: Cascade)
+  personId String
+  person   Person   @relation(fields: [personId], references: [id], onDelete: Cascade)
+  pedigree Pedigree @default(BIRTH)
+
+  @@id([unionId, personId])
+  @@index([personId])
+}
+
+// ---------------------------------------------------------------------------
+// Events
+// ---------------------------------------------------------------------------
+
+// Belongs to a person XOR a union (GEDCOM INDI event vs FAM event).
+// Genealogy dates are fuzzy ("ABT 1850", "BET 1912 AND 1914"): dateValue
+// keeps the GEDCOM date string verbatim, dateSort is a derived approximate
+// date used only for ordering and range queries.
+model Event {
+  id          String    @id @default(uuid())
+  type        EventType
+  // Required when type = OTHER (GEDCOM EVEN description)
+  description String?
+  dateValue   String?
+  dateSort    DateTime? @db.Date
+  place       String?
+  notes       String?
+
+  personId String?
+  person   Person? @relation(fields: [personId], references: [id], onDelete: Cascade)
+  unionId  String?
+  union    Union?  @relation(fields: [unionId], references: [id], onDelete: Cascade)
+
+  citations Citation[]
+  media     MediaLink[]
+  createdAt DateTime    @default(now())
+  updatedAt DateTime    @updatedAt
+
+  @@index([personId, type])
+  @@index([unionId, type])
+  @@index([dateSort])
+}
+
+// ---------------------------------------------------------------------------
+// Sources & media
+// ---------------------------------------------------------------------------
+
+// GEDCOM SOUR record
+model Source {
+  id          String  @id @default(uuid())
+  treeId      String
+  tree        Tree    @relation(fields: [treeId], references: [id], onDelete: Cascade)
+  gedcomId    String?
+  title       String
+  author      String?
+  publication String?
+  repository  String?
+  notes       String?
+
+  citations Citation[]
+  media     MediaLink[]
+  createdAt DateTime    @default(now())
+  updatedAt DateTime    @updatedAt
+
+  @@unique([treeId, gedcomId])
+}
+
+// GEDCOM SOUR citation on an event (PAGE, QUAY)
+model Citation {
+  id       String @id @default(uuid())
+  eventId  String
+  event    Event  @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  sourceId String
+  source   Source @relation(fields: [sourceId], references: [id], onDelete: Cascade)
+  // GEDCOM PAGE: where in the source
+  page     String?
+  // GEDCOM QUAY 0-3: reliability of the citation
+  quality  Int?
+
+  @@unique([eventId, sourceId, page])
+  @@index([sourceId])
+}
+
+// GEDCOM OBJE record. Files live on disk (self-hosted), filePath is
+// relative to the media root configured in the API.
+model Media {
+  id        String    @id @default(uuid())
+  treeId    String
+  tree      Tree      @relation(fields: [treeId], references: [id], onDelete: Cascade)
+  gedcomId  String?
+  type      MediaType
+  filePath  String
+  mimeType  String
+  title     String?
+  notes     String?
+
+  links     MediaLink[]
+  // Persons using this media as their profile picture (see Person.photo)
+  profileOf Person[]    @relation("PersonPhoto")
+  createdAt DateTime    @default(now())
+  updatedAt DateTime    @updatedAt
+
+  @@unique([treeId, gedcomId])
+}
+
+// One media file can illustrate persons, events or sources
+model MediaLink {
+  id       String  @id @default(uuid())
+  mediaId  String
+  media    Media   @relation(fields: [mediaId], references: [id], onDelete: Cascade)
+  personId String?
+  person   Person? @relation(fields: [personId], references: [id], onDelete: Cascade)
+  eventId  String?
+  event    Event?  @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  sourceId String?
+  source   Source? @relation(fields: [sourceId], references: [id], onDelete: Cascade)
+
+  @@index([mediaId])
+  @@index([personId])
+  @@index([eventId])
+  @@index([sourceId])
+}
+
+// Only a digest of the browser secret is stored. Remove it to revoke a session.
+model Session {
+  digest    String   @id
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  expiresAt DateTime
+  @@index([expiresAt])
+  @@index([userId])
+}
+
+model Passkey {
+  id         String   @id @default(uuid())
+  userId     String
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  credential String   @unique
+  publicKey  Bytes
+  counter    BigInt
+  transports String[]
+  label      String
+  createdAt  DateTime @default(now())
+  lastUsedAt DateTime?
+
+  @@index([userId])
+}
+
+model PasskeyChallenge {
+  id           String   @id
+  purpose      String
+  accountId    String
+  origin       String
+  challenge    String
+  label        String?
+  expiresAt    DateTime
+
+  @@index([expiresAt])
+}
