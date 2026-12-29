@@ -65,6 +65,10 @@ The database and original uploads live in Docker volumes. The private `.local/` 
 
 [![A fictional profile with a citation and links to relatives](docs/screenshots/person.jpg)](docs/guide.md#read-a-profile)
 
+## Research a relative
+
+Open **Research** on a profile to find archives by place, period and event. Search the built-in directory or open a local JSON directory. Track what you checked in a private research file. [Find a record](docs/guide.md#find-a-record)
+
 ## Research with an agent
 
 A good first task is to turn a family document into proposed facts with page references, flag conflicts and let you decide what to save. Review the evidence before adding a connection. Sharing private records with a hosted model sends data beyond your server.

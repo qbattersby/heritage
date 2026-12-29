@@ -21,6 +21,8 @@ import { UnionPanel } from '../components/tree-edit/UnionPanel';
 import { useResearch } from '../components/tree2d/research';
 import { TreeIdentity, isReference, treeAccess } from '../components/tree2d/TreeIdentity';
 import { HintReview, type Decisions } from '../components/tree2d/HintReview';
+import { ResearchDesk } from '../components/tree2d/ResearchDesk';
+import type { Book } from '../components/tree2d/notebook';
 import { TreeGuide } from '../components/tree2d/TreeGuide';
 import { Finder, Connection } from '../components/tree2d/Finder';
 import { Pedigree } from '../components/tree2d/Pedigree';
@@ -379,6 +381,7 @@ function TreeBrowser({ id }: { id: string }) {
   // A decision belongs to this open tree. No names, matches or responses
   // go to local storage, the URL or the server.
   const [decisions, setDecisions] = useState<Decisions>(new Map());
+  const [book, setBook] = useState<Book>({ entries: [], leads: [] });
   const [citationRevision, setCitationRevision] = useState(0);
   const [importing, setImporting] = useState(false);
   const [importBlocked, setImportBlocked] = useState(false);
@@ -789,6 +792,9 @@ function TreeBrowser({ id }: { id: string }) {
             <p>{fr ? 'Aucun proche enregistré.' : 'No immediate relatives recorded.'}</p>}
         </div>}
       </div>}
+      {evidence && !editing && popup === 'research' && menuPerson &&
+        <ResearchDesk treeId={id} person={menuPerson} people={people} families={families}
+          evidence={evidence} book={book} update={setBook} onClose={() => setPopup(null)} />}
       {evidence && !editing && (popup === 'hints' || (popup === 'personHints' && reading)) &&
         <HintReview treeId={id} people={people} evidence={evidence}
           initialPerson={popup === 'personHints' && reading ? panel.id : undefined}
@@ -817,6 +823,9 @@ function TreeBrowser({ id }: { id: string }) {
             <button type="button" aria-haspopup="dialog" onClick={() => setPopup('guide')}>
               {fr ? 'Guide de l’arbre' : 'Tree guide'}<Icon name="guide" />
             </button>
+            {canEdit && menuPerson && <button aria-haspopup="dialog" disabled={editing} onClick={() => setPopup('research')}>
+              {fr ? 'Recherche' : 'Research'}<Icon name="guide" />
+            </button>}
             {canEdit && <button className={expanded ? undefined : 'compact-hints'} disabled={!current || editing} onClick={() => setPopup('hints')}>
               {fr ? 'Indices' : 'Hints'}<Icon name="hint" />
             </button>}
@@ -958,6 +967,7 @@ function TreeBrowser({ id }: { id: string }) {
             eventId={panel.eventId} relationship={kinship.get(panel.id)}
             openPerson={(pid, source) => profile(pid, undefined, source)} openUnion={union} onConnect={connect} onCenter={visit}
             onHints={canEdit ? () => setPopup('personHints') : undefined}
+            onResearch={canEdit ? () => setPopup('research') : undefined}
             onPlaces={canEdit ? pid => setView('places', pid) : undefined}
             onEdit={canEdit ? () => setPanel({ kind: 'editPerson', id: panel.id }) : undefined} />}
           {panel.kind === 'union' && <UnionProfile key={panel.id} id={panel.id} treeId={id} catalogue={evidence?.data}

@@ -189,6 +189,7 @@ heirloom/apps/heirloom-app/src/components/tree2d/HintReview.tsx
 heirloom/apps/heirloom-app/src/components/tree2d/Landscape.tsx
 heirloom/apps/heirloom-app/src/components/tree2d/Pedigree.tsx
 heirloom/apps/heirloom-app/src/components/tree2d/PersonCard.tsx
+heirloom/apps/heirloom-app/src/components/tree2d/ResearchDesk.tsx
 heirloom/apps/heirloom-app/src/components/tree2d/TreeCanvas.tsx
 heirloom/apps/heirloom-app/src/components/tree2d/TreeGuide.tsx
 heirloom/apps/heirloom-app/src/components/tree2d/TreeIdentity.tsx
@@ -198,6 +199,7 @@ heirloom/apps/heirloom-app/src/components/tree2d/archive-desk.webp
 heirloom/apps/heirloom-app/src/components/tree2d/cards.css
 heirloom/apps/heirloom-app/src/components/tree2d/connection.ts
 heirloom/apps/heirloom-app/src/components/tree2d/directory.ts
+heirloom/apps/heirloom-app/src/components/tree2d/discovery.ts
 heirloom/apps/heirloom-app/src/components/tree2d/family.css
 heirloom/apps/heirloom-app/src/components/tree2d/guide.css
 heirloom/apps/heirloom-app/src/components/tree2d/guideTopics.ts
@@ -214,6 +216,7 @@ heirloom/apps/heirloom-app/src/components/tree2d/morning-tree-compact.webp
 heirloom/apps/heirloom-app/src/components/tree2d/morning-tree.webp
 heirloom/apps/heirloom-app/src/components/tree2d/motion.ts
 heirloom/apps/heirloom-app/src/components/tree2d/navigation.ts
+heirloom/apps/heirloom-app/src/components/tree2d/notebook.ts
 heirloom/apps/heirloom-app/src/components/tree2d/places/Map.tsx
 heirloom/apps/heirloom-app/src/components/tree2d/places/Places.tsx
 heirloom/apps/heirloom-app/src/components/tree2d/places/README.md
@@ -224,6 +227,7 @@ heirloom/apps/heirloom-app/src/components/tree2d/places/geography.ts
 heirloom/apps/heirloom-app/src/components/tree2d/places/places.css
 heirloom/apps/heirloom-app/src/components/tree2d/places/places.worker.ts
 heirloom/apps/heirloom-app/src/components/tree2d/places/records.ts
+heirloom/apps/heirloom-app/src/components/tree2d/research-desk.css
 heirloom/apps/heirloom-app/src/components/tree2d/research.ts
 heirloom/apps/heirloom-app/src/components/tree2d/scene.ts
 heirloom/apps/heirloom-app/src/components/tree2d/transitions.css
@@ -303,6 +307,7 @@ tests/auth-races.test.cjs
 tests/browser/check-account.cjs
 tests/browser/check-admin.cjs
 tests/browser/check-ancestors.cjs
+tests/browser/check-discovery-logic.cjs
 tests/browser/check-editor.cjs
 tests/browser/check-explore.cjs
 tests/browser/check-gedcom.cjs
@@ -319,6 +324,8 @@ tests/browser/check-passkey.cjs
 tests/browser/check-places.cjs
 tests/browser/check-profile.cjs
 tests/browser/check-relatives.cjs
+tests/browser/check-research.cjs
+tests/browser/check-selects.cjs
 tests/browser/check-web-backup.cjs
 tests/browser/check-workspace.cjs
 tests/browser/check.cjs

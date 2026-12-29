@@ -59,6 +59,16 @@ Administrators and Editors can open **Profile** and choose **Edit**. Text fields
 
 Administrators and Editors can open **Hints** for the tree or **Person hints** from a profile. Heritage compares uncited events against lines in the tree’s sources that include the full name, year and locality. Check the person and original record. If the evidence supports the event, choose **Review citation**, enter the page if you know it, then **Add citation**.
 
+### Find a record
+
+Open **Research** from a profile or the tree menu. In **Suggestions**, pick an event and check the date and place against the archive’s coverage. **Directory** searches all the collections. Suggestions are leads. Check the original page and identify the right person before adding a citation. Opening a link takes you to the provider in a new tab without adding the person’s details.
+
+Use **Files** and **Open file** to add [Dan Munz’s JSON directory](https://gist.github.com/danmunz/85b7725536aed8730d5b7f25018d78c2) or reopen a research file for this tree. Download the raw JSON from the directory page. Heritage checks links locally, skips unsupported addresses and keeps the credits. Some archives require an account or payment.
+
+Choose **Add to log** on a collection. Record the reference, page, date range and spellings you checked. **Log** shows entries for this person. **Findings** appears when the file contains research questions. A matching surname alone cannot identify a relative.
+
+**Before reloading or leaving the tree**, choose **Files** then **Download research**. The log lasts only for this visit. The download contains the tree’s research notes, IDs and any imported directory. Keep it private. Opening a file or recording a result leaves the tree and its citations untouched.
+
 ## Invite someone
 
 As an administrator, open **Tree menu**, then **Members**. Choose **Viewer** for browsing or **Editor** to let a relative add records and photos, correct events, cite evidence and use Hints and Places. Choose an expiry, then **Create invitation link**. Send it privately. The first account to redeem it gets access to this tree, including contact details, living people, photos and sources.

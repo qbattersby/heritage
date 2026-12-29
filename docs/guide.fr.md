@@ -59,6 +59,12 @@ Les administrateurs et les éditeurs peuvent ouvrir le **Profil**, puis choisir 
 
 Les administrateurs et les éditeurs peuvent ouvrir **Indices** pour tout l’arbre ou **Ses indices** depuis un profil. Heritage compare les événements sans citation aux lignes des sources de l’arbre qui contiennent le nom complet, l’année et la localité. Vérifiez la personne et le document original. Si le document confirme l’événement, choisissez **Examiner la citation**, indiquez la page si vous la connaissez, puis choisissez **Ajouter la citation**.
 
+### Chercher un document
+
+Ouvrez **Recherche** depuis un profil ou le menu de l’arbre. Choisissez un événement dans **Pistes**. Vérifiez le lieu, la période et le document original avant de citer une source. **Répertoire** permet aussi de trouver des fonds par lieu ou par mot clé. Les liens ouvrent un nouvel onglet. Aucun nom du profil n’est ajouté à la recherche.
+
+**Fichiers** permet d’ouvrir le [répertoire JSON de Dan Munz](https://gist.github.com/danmunz/85b7725536aed8730d5b7f25018d78c2) ou un fichier de recherche de cet arbre. Dans **Journal**, notez la page, les variantes et les résultats. Utilisez **Fichiers** puis **Télécharger** avant de quitter ou recharger l’arbre. Conservez ce fichier en lieu sûr. Vos notes restent dans cet onglet et ne modifient pas l’arbre.
+
 ## Inviter un proche
 
 Si vous êtes administrateur, ouvrez le **Menu de l’arbre**, puis **Membres**. Choisissez **Lecteur** pour la consultation ou **Éditeur** pour permettre à un proche de modifier des fiches, d’ajouter des photos, de citer des sources et de consulter les indices et les lieux. Choisissez la durée de validité et sélectionnez **Créer un lien d’invitation**. Envoyez le lien en privé. Le premier compte qui l’utilise accède à cet arbre, y compris aux renseignements sur les personnes vivantes, aux coordonnées, aux photos et aux sources.

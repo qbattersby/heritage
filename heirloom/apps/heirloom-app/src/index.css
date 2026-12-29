@@ -44,20 +44,34 @@ body {
   button:disabled {
     cursor: not-allowed;
   }
+}
 
-  /* Native <select>: replace the OS control with a consistent, vertically
-     centered chevron. Does not affect antd's div-based Select. */
-  select {
-    -webkit-appearance: none;
-    appearance: none;
-    cursor: pointer;
-    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M3 4.5 6 7.5 9 4.5' fill='none' stroke='%2378716c' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
-    background-repeat: no-repeat;
-    background-position: right 0.6rem center;
-    background-size: 0.7rem;
-    padding-right: 2rem;
+/* Modified 2026-12-29 for Heritage. Keep the menu native. The account and
+   view switchers already draw an icon over their transparent controls. */
+select:where(:not([multiple], [size]:not([size="0"], [size="1"]), .family-mode > select, .family-view-select > select)) {
+  cursor: pointer;
+  text-overflow: ellipsis;
+  padding-inline-end: var(--select-end, 10px);
+  -webkit-appearance: none;
+  appearance: none;
+  --select-end: var(--select-space, 36px);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='m3.5 5.75 4.5 4.5 4.5-4.5' fill='none' stroke='%23243b5a' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 10px center;
+  background-size: 16px;
+
+  .dark & {
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='m3.5 5.75 4.5 4.5 4.5-4.5' fill='none' stroke='%23b6d3fc' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
   }
-  .dark select {
-    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M3 4.5 6 7.5 9 4.5' fill='none' stroke='%23a8a29e' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+
+  &:disabled { cursor: not-allowed; }
+
+  @media (forced-colors: active) {
+    &, .dark & {
+      -webkit-appearance: auto;
+      appearance: auto;
+      --select-end: 6px;
+      background-image: none;
+    }
   }
 }

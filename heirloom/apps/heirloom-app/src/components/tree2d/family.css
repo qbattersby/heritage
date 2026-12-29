@@ -288,7 +288,7 @@
   background-color: var(--panel);
   border: 1px solid var(--field);
   border-radius: 10px;
-  padding-inline: 12px;
+  padding-inline: 12px var(--select-end, 12px);
 }
 .family-drawer button, .family-library button, .family-reader a { min-height: 44px; }
 .family-drawer button:has(> svg:only-child) { min-width: 44px; }

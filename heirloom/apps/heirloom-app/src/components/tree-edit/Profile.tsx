@@ -314,8 +314,8 @@ function indexCitations(events: Person['events']) {
 const returnPositions = new WeakMap<object, { relative: string; index: number; top: number; offset: number }>();
 
 export function PersonProfile({ id, treeId, eventId, catalogue, onEdit, openPerson, openUnion, people, families, visit,
-  onCenter, onConnect, onPlaces, onHints, relationship, gallery: navigation }: ProfileProps & Roster & {
-    gallery: Gallery; visit: object; onHints?: () => void;
+  onCenter, onConnect, onPlaces, onHints, onResearch, relationship, gallery: navigation }: ProfileProps & Roster & {
+    gallery: Gallery; visit: object; onHints?: () => void; onResearch?: () => void;
   }) {
   const { lang, t } = useI18n();
   const gallery = usePreviews(navigation);
@@ -441,6 +441,10 @@ export function PersonProfile({ id, treeId, eventId, catalogue, onEdit, openPers
           </button>)}
         </div>
         <div className="record-more">
+          {onResearch && <button type="button" className="profile-hints" aria-haspopup="dialog" onClick={e => {
+            e.currentTarget.focus({ preventScroll: true });
+            onResearch();
+          }}><Icon name="guide" />{fr ? 'Recherche' : 'Research'}</button>}
           {onHints && <button type="button" className="profile-hints" aria-haspopup="dialog"
             aria-label={fr ? 'Indices pour cette personne' : 'Hints for this person'} onClick={e => {
               e.currentTarget.focus({ preventScroll: true });

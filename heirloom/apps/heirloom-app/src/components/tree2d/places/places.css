@@ -77,12 +77,14 @@
   display: none;
   flex: none;
   min-height: 44px;
-  appearance: none;
-  background: var(--soft) url("data:image/svg+xml,%3Csvg width='14' height='14' viewBox='0 0 16 16' xmlns='http://www.w3.org/2000/svg'%3E%3Cpath d='m3 6 5 5 5-5' fill='none' stroke='%23598592' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") no-repeat right 5px center;
+  --select-space: 28px;
+  background-color: var(--soft);
+  background-position: right 7px center;
+  background-size: 14px;
   color: var(--teal);
   border: 1px solid var(--edge);
   border-radius: 10px;
-  padding-inline: 8px 22px;
+  padding-inline-start: 8px;
   font-size: 16px;
   font-weight: 580;
 }
@@ -98,7 +100,8 @@
   color: var(--ink);
   border: 1px solid var(--field);
   border-radius: 10px;
-  padding: 0 10px;
+  padding-block: 0;
+  padding-inline: 10px var(--select-end, 10px);
   font-size: 16px;
   font-weight: 430;
   width: 100%;
@@ -441,13 +444,7 @@
 }
 .atlas-sources summary:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
 .atlas-sources p:first-of-type { margin-block-start: 4px; }
-.atlas .atlas-dialog select {
-  -webkit-appearance: none;
-  appearance: none;
-  height: 44px;
-  padding-right: 32px;
-  background: var(--panel) url("data:image/svg+xml,%3Csvg width='16' height='16' viewBox='0 0 16 16' xmlns='http://www.w3.org/2000/svg'%3E%3Cpath d='m3 6 5 5 5-5' fill='none' stroke='%23698192' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") no-repeat right 10px center;
-}
+.atlas .atlas-dialog select { height: 44px; }
 .atlas-years { display: grid; gap: 12px; grid-template-columns: 1fr 1fr; }
 .atlas-dialog label.atlas-private {
   display: flex;
