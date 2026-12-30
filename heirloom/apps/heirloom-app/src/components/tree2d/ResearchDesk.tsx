@@ -9,6 +9,7 @@ import type { FamilyIndex } from './directory';
 import type { EvidenceAccess } from './research';
 import { recommend, starter, type Fact, type Resource } from './discovery';
 import { maxBytes, readBook, saveBook, states, validate, type Book, type Entry } from './notebook';
+import type { TaskLinks } from './ResearchTasks';
 import './research-desk.css';
 
 const ResearchTasks = lazy(() => import('./ResearchTasks').catch(() => ({ default: TasksUnavailable })));
@@ -22,7 +23,7 @@ type View = 'matches' | 'library' | 'leads' | 'log' | 'tasks';
 type Row = Pick<Resource, 'title' | 'url'> & {
   event?: string; context?: string; label: string; text: string; reason?: string; credits?: string[]; languages?: string[]; fact?: Fact;
 };
-type Props = {
+type Props = TaskLinks & {
   treeId: string; person: TreePerson; people: Map<string, TreePerson>; families: FamilyIndex;
   evidence: EvidenceAccess; book: Book; update: (next: Book) => void; onClose: () => void;
 };
@@ -34,10 +35,10 @@ const kinds: Record<string, string> = {
 const external = { target: '_blank', rel: 'noopener noreferrer', referrerPolicy: 'no-referrer' } as const;
 const directoryUrl = 'https://gist.github.com/danmunz/85b7725536aed8730d5b7f25018d78c2';
 
-export function ResearchDesk({ treeId, person, people, families, evidence, book, update, onClose }: Props) {
+export function ResearchDesk({ treeId, person, people, families, evidence, book, update, onClose, visit, onProfile, onUnion }: Props) {
   const { lang, t } = useI18n();
   const fr = lang === 'fr';
-  const [view, setView] = useState<View>('matches');
+  const [view, setView] = useState<View>(visit.target ? 'tasks' : 'matches');
   const [seed, setSeed] = useState<{ title: string; event?: string; reference: string }>();
   const [term, setTerm] = useState('');
   const [filter, setFilter] = useState('');
@@ -111,6 +112,7 @@ export function ResearchDesk({ treeId, person, people, families, evidence, book,
   tabs.push(['log', (fr ? 'Journal privé' : 'Private log') + (entries.length ? ' (' + entries.length + ')' : '')]);
   function switchTo(next: View, resource?: Row) {
     if (view === 'tasks' && (next === view || (leaveTasks.current && !leaveTasks.current()))) return;
+    if (view === 'tasks') visit.target = undefined;
     // Only the reviewed collection title and event seed a draft. Never copy a private
     // note or a custom directory URL that could contain a personal access token.
     setSeed(resource ? { title: resource.title, event: resource.event,
@@ -211,7 +213,7 @@ export function ResearchDesk({ treeId, person, people, families, evidence, book,
         {view === 'tasks' ?
           <Suspense fallback={<p className="desk-notice" role="status">{fr ? 'Chargement des tâches…' : 'Loading tasks…'}</p>}>
             <ResearchTasks treeId={treeId} person={person} people={people} families={families}
-              data={data} leave={leaveTasks} seed={seed} />
+              data={data} leave={leaveTasks} seed={seed} visit={visit} onProfile={onProfile} onUnion={onUnion} />
           </Suspense> : <>
         <div className="desk-filter">
           <label><Icon name="search" /><input type="search" placeholder={fr ? 'Filtrer les résultats' : 'Search these results'}

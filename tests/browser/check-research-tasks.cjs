@@ -2,6 +2,7 @@
 const { chromium, webkit } = require('playwright');
 const { once } = require('node:events');
 const assert = require('node:assert/strict');
+const fs = require('node:fs/promises');
 const { createPreview, previewDist } = require('../preview/server.cjs');
 const dist = previewDist(process.argv[2]);
 
@@ -97,10 +98,14 @@ async function exercise(engine, width, fr) {
     await tasks.click();
     await edit.waitFor();
     await desk.getByText(question).waitFor();
-    await desk.getByText(fr ? 'Aucun acte trouvé' : 'No record found').waitFor();
+    await desk.getByRole('article').getByText(fr ? 'Aucun acte trouvé' : 'No record found').waitFor();
     await label(fr ? 'Portée' : 'Scope').selectOption('mine');
     await label(fr ? 'État' : 'Status').selectOption('DONE');
     await button(fr ? 'Effacer les filtres' : 'Clear filters').click();
+    const outcome = label(fr ? 'Résultat' : 'Research outcome');
+    const sort = label(fr ? 'Trier les tâches' : 'Sort tasks');
+    await outcome.selectOption('NEGATIVE');
+    await sort.selectOption('oldest');
     await edit.click();
     assert.equal(await notes.inputValue(), 'Reed, Read and Reid');
     await label(fr ? 'État' : 'Status').selectOption('ACTIVE');
@@ -108,6 +113,21 @@ async function exercise(engine, width, fr) {
     await edit.waitFor();
     await desk.getByRole('article').getByText(fr ? 'En cours' : 'In progress').waitFor();
     assert.equal(posts[1].version, 1);
+    assert.equal(await outcome.inputValue(), 'NEGATIVE');
+    assert.equal(await sort.inputValue(), 'oldest');
+    const back = button(fr ? 'Retour aux tâches' : 'Back to tasks', page);
+    const event = desk.locator('[data-action=event]').first();
+    const person = desk.locator('[data-action=profile]').first();
+    await person.click();
+    await back.click();
+    await person.waitFor();
+    assert(await person.evaluate(el => el === document.activeElement));
+    await event.click();
+    await page.locator('.record-event[aria-current=true]').waitFor();
+    await page.goBack();
+    await event.waitFor();
+    assert(await event.evaluate(el => el === document.activeElement));
+    assert.equal(await sort.inputValue(), 'oldest');
     await edit.click();
     await notes.fill('Unsubmitted change');
     const race = await page.request.post(base + '/api/trees/sample/tasks',
@@ -122,6 +142,44 @@ async function exercise(engine, width, fr) {
     page.once('dialog', prompt => prompt.accept());
     await button(fr ? 'Annuler' : 'Cancel').click();
     await desk.getByText('Later save').waitFor();
+    const add = async (id, patch) => {
+      const result = await page.request.post(base + '/api/trees/sample/tasks',
+        { data: { ...posts[0], id, ...patch }, headers: { origin: base } });
+      assert.equal(result.status(), 201);
+    };
+    await add('family', { question: fr ? 'Confirmer la date du mariage' : 'Confirm the marriage date',
+      personId: 'h', eventId: 'marriage-ancestors', outcome: 'CONFLICT', status: 'BLOCKED',
+      notes: fr ? 'Comparer le registre et l’album de famille.' : 'Compare the register with the family album.' });
+    await outcome.selectOption('CONFLICT');
+    await desk.getByRole('article').filter({ hasText: '1956' }).waitFor();
+    await capture('family-event');
+    await event.click();
+    await page.locator('.record-event[aria-current=true]').filter({ hasText: 'Page 207' }).waitFor();
+    await back.click();
+    await event.waitFor();
+    assert.equal(await outcome.inputValue(), 'CONFLICT');
+    assert(await event.evaluate(el => el === document.activeElement));
+    assert(!JSON.stringify(await page.evaluate(() => history.state)).includes('marriage-ancestors'));
+
+    for (let i = 0; i < 26; i++) await add('line' + i, {
+      question: 'Register ' + i, status: i === 0 ? 'DONE' : 'OPEN', outcome: 'CONFLICT', notes: ' =5+5',
+      reference: 'A, "B"\nC', collection: '@Sheet' });
+    await sort.selectOption('');
+    await button(fr ? 'Suivant' : 'Next').waitFor();
+    await sort.selectOption('oldest');
+    await desk.getByRole('article').first().getByText(/1956/).waitFor();
+    await button(fr ? 'Suivant' : 'Next').click();
+    await desk.getByRole('article').last().getByText('Register 0', {exact:true}).waitFor();
+    const file = page.waitForEvent('download');
+    await button(fr ? 'Exporter en CSV' : 'Export CSV').click();
+    const csv = await file;
+    const contents = await fs.readFile(await csv.path(), 'utf8');
+    await csv.delete();
+    assert.equal(contents.split('\r\n').length, 29, 'Export did not include all 27 matching tasks');
+    assert(!contents.includes('Later save') && !contents.includes('PRIVATE TEXT'));
+    assert(contents.includes('"\u0027 =5+5"') && contents.includes('"\u0027@Sheet"'));
+    assert(contents.includes('"A, ""B""\nC"'));
+    assert(contents.includes('1956') && contents.includes('Register 25'));
     await page.keyboard.press('Escape');
     await desk.waitFor({ state: 'hidden' });
     assert.deepEqual(errors, []);

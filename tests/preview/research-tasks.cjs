@@ -12,8 +12,11 @@ function previewTasks() {
       const rows = [...tasks.values()].filter(row => row.treeId === treeId &&
         (!q.has('person') || row.personId === q.get('person')) &&
         (!q.has('status') || row.status === q.get('status')) &&
+        (!q.has('outcome') || row.outcome === q.get('outcome')) &&
         (!q.has('priority') || row.priority === q.get('priority')) &&
-        (!q.has('mine') || row.mine)).sort((a,b) => statuses.indexOf(a.status) - statuses.indexOf(b.status) ||
+        (!q.has('mine') || row.mine)).sort((a,b) => q.get('order') === 'oldest'
+          ? Number(a.status === 'DONE') - Number(b.status === 'DONE') || a.createdAt.localeCompare(b.createdAt) || a.id.localeCompare(b.id)
+          : statuses.indexOf(a.status) - statuses.indexOf(b.status) ||
           priorities.indexOf(a.priority) - priorities.indexOf(b.priority) || b.updatedAt.localeCompare(a.updatedAt));
       return json({ tasks: rows.slice(offset, offset + 25), more: rows.length > offset + 25 });
     }
@@ -40,7 +43,7 @@ function previewTasks() {
         !statuses.includes(status) || !priorities.includes(priority) || !question.trim()) return json({}, 400);
       const mine = input.assignment === 'mine';
       tasks.set(id, { id, treeId, personId, eventId, question, collection, reference, notes, status, priority,
-        outcome, version: version + 1, updatedAt: new Date().toISOString(), editor: user.displayName,
+        createdAt: previous?.createdAt ?? new Date().toISOString(), outcome, version: version + 1, updatedAt: new Date().toISOString(), editor: user.displayName,
         mine, assigned: mine, assignee: mine ? user.displayName : null });
       return json({ id, version: version + 1 }, 201);
     } catch { return json({}, 400); }

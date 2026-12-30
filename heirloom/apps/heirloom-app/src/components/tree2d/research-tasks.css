@@ -36,3 +36,13 @@
   .research-tasks h4 { font-size: 23px; }
   .research-tasks header { margin-top: 16px; }
 }
+.research-tasks .task-links { display: flex; flex-wrap: wrap; column-gap: 16px; align-items: center; }
+.research-tasks .task-links button {
+  padding-inline: 0; text-align: left; text-decoration: underline;
+  text-underline-offset: 4px; text-decoration-color: var(--edge); line-height: 1.5;
+}
+.research-tasks .task-links button:hover { text-decoration-color: currentColor; background: transparent; }
+.research-tasks .task-export { border: 1px solid var(--edge); }
+@media (min-width: 380px) and (max-width: 640px) {
+  .research-tasks > .task-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}

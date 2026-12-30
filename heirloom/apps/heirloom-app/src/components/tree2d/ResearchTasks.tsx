@@ -1,6 +1,7 @@
 // Shared tasks are server records, never derived from the researcher's private notebook.
 // Heritage. AGPL-3.0-only.
 import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react';
+import { exportCsv } from '../../lib/csv';
 import { useAuth, type AuthUser } from '../../lib/auth';
 import { useI18n } from '../../lib/i18n';
 import { displayName, enumLabel } from '../../lib/genealogy';
@@ -16,16 +17,28 @@ const outcomes = { PENDING: ['No conclusion yet', 'À déterminer'], FOUND: ['Re
   NEGATIVE: ['No record found', 'Aucun acte trouvé'], CONFLICT: ['Conflicting evidence', 'Données contradictoires'],
   INCONCLUSIVE: ['Inconclusive', 'Non concluant'] };
 
+const outcomeFilters = { ...outcomes, PENDING: ['Pending', 'En attente'], NEGATIVE: ['No match', 'Aucun acte'],
+  CONFLICT: ['Conflict', 'Contradiction'] };
+
 type Fields = {
   id: string; version: number; personId: string | null; eventId: string | null;
   question: string; collection: string; reference: string; notes: string;
   status: keyof typeof statuses; priority: keyof typeof priorities; outcome: keyof typeof outcomes;
 };
 type Task = Fields & {
-  mine: boolean; assigned: boolean; assignee: string | null; editor: string | null; updatedAt: string;
+  mine: boolean; assigned: boolean; assignee: string | null; editor: string | null; createdAt: string; updatedAt: string;
 };
 type Draft = Fields & { assignment: 'mine' | 'keep' | 'none' };
-type Props = {
+export type TaskVisit = {
+  filters?: typeof initial;
+  target?: { id: string; action: 'profile' | 'event'; top: number };
+};
+export type TaskLinks = {
+  visit: TaskVisit;
+  onProfile(person: string, event?: string): void;
+  onUnion(union: string, event: string): void;
+};
+type Props = TaskLinks & {
   treeId: string; person: TreePerson; people: Map<string, TreePerson>; families: FamilyIndex;
   seed?: { title: string; event?: string; reference: string };
   data?: ResearchData; leave: RefObject<(() => boolean) | null>;
@@ -35,14 +48,30 @@ type Props = {
 // interrupted edits only in the same signed-in tab and original tree/profile.
 const interrupted = new WeakMap<AuthUser, Map<string, Draft>>();
 const request = { credentials: 'same-origin', cache: 'no-store', redirect: 'error' } as const;
-const initial = { status: '', priority: '', scope: '', page: 0 };
+const initial = { status: '', priority: '', scope: '', outcome: '', order: '', page: 0 };
 
-export default function ResearchTasks({ treeId, person, people, data, families, leave, seed }: Props) {
+async function readPage(endpoint: string, person: string, filters: typeof initial, signal: AbortSignal) {
+  const query = new URLSearchParams({ page: String(filters.page) });
+  if (filters.scope === 'person') query.set('person', person);
+  if (filters.scope === 'mine') query.set('mine', '1');
+  for (const key of ['status', 'priority', 'outcome', 'order'] as const)
+    if (filters[key]) query.set(key, filters[key]);
+  const res = await fetch(endpoint + '?' + query, { ...request, signal });
+  if (!res.ok) throw Error();
+  const result = await res.json();
+  if (!Array.isArray(result.tasks) || typeof result.more !== 'boolean') throw Error();
+  return result as { tasks: Task[]; more: boolean };
+}
+
+export default function ResearchTasks({ treeId, person, people, data, families, leave, seed, visit, onProfile, onUnion }: Props) {
   const { lang } = useI18n();
   const { user } = useAuth();
   const fr = lang === 'fr';
   const language = fr ? 1 : 0;
-  const [filters, setFilters] = useState(initial);
+  const [filters, setFilters] = useState(visit.filters ?? initial);
+  const restore = useRef(visit.target);
+  const downloading = useRef<AbortController | null>(null);
+  const [exporting, setExporting] = useState(false);
   const [list, setList] = useState<{ tasks: Task[]; more: boolean }>();
   const [failed, setFailed] = useState(false);
   function blank(resource?: Props['seed']): Draft {
@@ -69,31 +98,24 @@ export default function ResearchTasks({ treeId, person, people, data, families, 
     return [name, includeBirth && subject.birthDate].filter(Boolean).join(' · ');
   };
   const events = (id: string | null) => !data || !id ? [] : [
-    ...(data.people.get(id)?.events ?? []),
-    ...families.partnerGroups(id).flatMap(u => data.unions.get(u.id)?.events ?? []),
-  ].map(e => ({ id: e.id, type: e.type, label: [enumLabel('eventType', e.type, lang), e.dateValue, e.place].filter(Boolean).join(' · ') }));
+    ...(data.people.get(id)?.events ?? []).map(e => ({ ...e, union: undefined })),
+    ...families.partnerGroups(id).flatMap(u => (data.unions.get(u.id)?.events ?? []).map(e => ({ ...e, union: u.id }))),
+  ].map(e => ({ id: e.id, union: e.union, type: e.type, label: [enumLabel('eventType', e.type, lang), e.dateValue, e.place].filter(Boolean).join(' · ') }));
   const options = (labels: Record<string, string[]>) => Object.entries(labels).map(([key, names]) =>
     <option key={key} value={key}>{names[language]}</option>);
 
   useEffect(() => {
     if (draft) return;
-    const query = new URLSearchParams({ page: String(filters.page) });
-    if (filters.scope === 'person') query.set('person', person.id);
-    if (filters.scope === 'mine') query.set('mine', '1');
-    if (filters.status) query.set('status', filters.status);
-    if (filters.priority) query.set('priority', filters.priority);
     const active = new AbortController();
     setFailed(false);
     setList(undefined);
-    void fetch(endpoint + '?' + query, { ...request, signal: active.signal })
-      .then(async res => {
-        if (!res.ok) throw Error();
-        const result = await res.json();
-        if (!Array.isArray(result.tasks)) throw Error();
-        if (!active.signal.aborted) setList(result);
-      })
+    void readPage(endpoint, person.id, filters, active.signal)
+      .then(result => { if (!active.signal.aborted) setList(result); })
       .catch(() => { if (!active.signal.aborted) setFailed(true); });
-    return () => active.abort();
+    return () => {
+      active.abort();
+      downloading.current?.abort();
+    };
   }, [filters, draft, endpoint, person.id]);
 
   useLayoutEffect(() => {
@@ -129,6 +151,62 @@ export default function ResearchTasks({ treeId, person, people, data, families, 
     panel.closest('.desk-content')?.scrollTo(0, 0);
     panel.querySelector<HTMLElement>(editing ? 'input' : 'h4')?.focus({ preventScroll: true });
   }, [editing, filters.page]);
+
+  useLayoutEffect(() => {
+    const target = restore.current;
+    if (!list || !target || draft || (!data && target.action === 'event')) return;
+    restore.current = undefined;
+    const panel = section.current!;
+    panel.closest('.desk-content')?.scrollTo(0, target.top);
+    const button = [...panel.querySelectorAll<HTMLButtonElement>('[data-task]')]
+      .find(el => el.dataset.task === target.id && el.dataset.action === target.action);
+    button?.focus({ preventScroll: true });
+  }, [draft, list, data]);
+
+  function open(row: Task, event?: { id: string; union?: string }) {
+    if (!row.personId || !people.has(row.personId)) return;
+    visit.filters = filters;
+    visit.target = { id: row.id, action: event ? 'event' : 'profile',
+      top: section.current?.closest('.desk-content')?.scrollTop ?? 0 };
+    if (event?.union) onUnion(event.union, event.id);
+    else onProfile(row.personId, event?.id);
+  }
+
+  async function download() {
+    if (downloading.current) return;
+    const controller = new AbortController();
+    downloading.current = controller;
+    setExporting(true);
+    setNotice('');
+    const seen = new Set<string>();
+    const rows = [fr
+      ? ['Question', 'Personne', 'Événement', 'État', 'Priorité', 'Résultat', 'Responsable', 'Collection', 'Référence', 'Notes partagées', 'Création', 'Modification', 'Modifié par']
+      : ['Question', 'Person', 'Event', 'Status', 'Priority', 'Outcome', 'Assigned to', 'Collection', 'Reference', 'Shared notes', 'Created', 'Updated', 'Edited by']];
+    try {
+      for (let page = 0; ; page++) {
+        const batch = await readPage(endpoint, person.id, { ...filters, page }, controller.signal);
+        if (controller.signal.aborted) return;
+        for (const row of batch.tasks) {
+          if (seen.has(row.id)) throw Error();
+          seen.add(row.id);
+          const event = row.eventId && events(row.personId).find(e => e.id === row.eventId);
+          rows.push([row.question, who(row.personId), event ? event.label : row.eventId ?? '',
+            statuses[row.status][language], priorities[row.priority][language], outcomes[row.outcome][language],
+            row.assignee || (row.assigned ? (fr ? 'Attribuée' : 'Assigned') : ''), row.collection,
+            row.reference, row.notes, row.createdAt, row.updatedAt, row.editor ?? '']);
+        }
+        if (!batch.more) break;
+        if (!batch.tasks.length) throw Error();
+      }
+      exportCsv(fr ? 'taches-partagees.csv' : 'shared-tasks.csv', rows);
+      setNotice((fr ? 'Tâches exportées' : 'Tasks exported') + ' · ' + seen.size);
+    } catch {
+      if (!controller.signal.aborted) setNotice(fr ? 'Exportation impossible. Réessayez.' : 'Couldn’t export tasks. Try again.');
+    } finally {
+      downloading.current = null;
+      setExporting(false);
+    }
+  }
 
   function change(patch: Partial<Draft>) {
     dirty.current = true;
@@ -167,7 +245,7 @@ export default function ResearchTasks({ treeId, person, people, data, families, 
       interrupted.get(user)?.delete(key);
       setNotice(fr ? 'Tâche partagée enregistrée.' : 'Shared task saved.');
       setDraft(undefined);
-      setFilters(initial);
+      if (!draft.version) setFilters(initial);
     } catch {
       setNotice(fr ? 'Enregistrement non confirmé. Consultez les tâches avant de réessayer.' :
         'Save unconfirmed. Check the task list before trying again.');
@@ -184,7 +262,7 @@ export default function ResearchTasks({ treeId, person, people, data, families, 
   const priority = fr ? 'Priorité' : 'Priority';
   const shared = fr ? 'Les éditeurs et administrateurs de cet arbre peuvent lire et modifier ces tâches.' :
     'Editors and administrators of this tree can read and edit these tasks.';
-  const hasFilter = !!(filters.scope || filters.status || filters.priority || filters.page);
+  const hasFilter = !!(filters.scope || filters.status || filters.priority || filters.outcome || filters.order || filters.page);
   return <section className="research-tasks" ref={section} aria-labelledby="tasks-heading">
     <header>
       <h4 id="tasks-heading" tabIndex={-1}>{draft ? (draft.version ? (fr ? 'Modifier la tâche' : 'Edit task') :
@@ -253,8 +331,20 @@ export default function ResearchTasks({ treeId, person, people, data, families, 
           <option value="">{fr ? 'Tous les états' : 'All statuses'}</option>{options(statuses)}
         </select>
         <select aria-label={priority} value={filters.priority} onChange={e => setFilters({ ...filters, priority: e.target.value, page: 0 })}>
-          <option value="">{fr ? 'Toutes les priorités' : 'All priorities'}</option>{options(priorities)}
+          <option value="">{fr ? 'Priorités' : 'All priorities'}</option>{options(priorities)}
         </select>
+        <select aria-label={fr ? 'Résultat' : 'Research outcome'} value={filters.outcome}
+          onChange={e => setFilters({ ...filters, outcome: e.target.value, page: 0 })}>
+          <option value="">{fr ? 'Résultats' : 'All outcomes'}</option>{options(outcomeFilters)}
+        </select>
+        <select aria-label={fr ? 'Trier les tâches' : 'Sort tasks'} value={filters.order}
+          onChange={e => setFilters({ ...filters, order: e.target.value, page: 0 })}>
+          <option value="">{fr ? 'État et priorité' : 'Status and priority'}</option>
+          <option value="oldest">{fr ? 'Plus anciennes' : 'Oldest first'}</option>
+        </select>
+        <button type="button" className="task-export" onClick={download} disabled={!list || !list.tasks.length || exporting}>
+          <Icon name="download" />{exporting ? (fr ? 'Exportation…' : 'Exporting…') : (fr ? 'Exporter en CSV' : 'Export CSV')}
+        </button>
       </div>
       {failed ? <div className="desk-empty"><p role="alert">{fr ? 'Impossible de lire les tâches.' : 'Couldn’t load tasks.'}</p>
         <button type="button" onClick={() => setFilters({ ...filters })}>{fr ? 'Réessayer' : 'Retry'}</button></div> :
@@ -270,11 +360,20 @@ export default function ResearchTasks({ treeId, person, people, data, families, 
                 <span>{row.mine ? (fr ? 'Moi' : 'Me') : row.assigned ? row.assignee || (fr ? 'Attribuée' : 'Assigned') :
                   (fr ? 'À attribuer' : 'Unassigned')}</span></div>
               <h5>{row.question}</h5>
-              <p className="desk-evidence">{who(row.personId, !fact || fact.type !== 'BIRTH')}{fact && ' · ' + fact.label}</p>
+              <div className="desk-evidence task-links">
+                {row.personId && people.has(row.personId) ?
+                  <button type="button" data-task={row.id} data-action="profile" onClick={() => open(row)}>
+                    {who(row.personId, !fact || fact.type !== 'BIRTH')}
+                  </button> : who(null)}
+                {fact && <button type="button" data-task={row.id} data-action="event" onClick={() => open(row, fact)}>
+                  {fact.label}
+                </button>}
+              </div>
               {(row.collection || row.reference) && <p>{[row.collection, row.reference].filter(Boolean).join(' · ')}</p>}
               {row.outcome !== 'PENDING' && <p><strong>{outcomes[row.outcome][language]}</strong></p>}
               {row.notes && <p className="task-notes">{row.notes}</p>}
-              <footer><p className="desk-reason">{[row.editor, new Date(row.updatedAt).toLocaleDateString(lang,
+              <footer><p className="desk-reason">{[filters.order === 'oldest' ? (fr ? 'Création' : 'Created') : row.editor,
+                new Date(filters.order === 'oldest' ? row.createdAt : row.updatedAt).toLocaleDateString(lang,
                 { day: 'numeric', month: 'short', year: 'numeric' })].filter(Boolean).join(' · ')}</p>
                 <button type="button" onClick={() => start(row)}>{fr ? 'Modifier la tâche' : 'Edit task'}</button></footer>
             </article>;

@@ -42,18 +42,35 @@ export class ResearchTasksController {
     await this.authorize(user, treeId);
     const page = query.page ?? '0';
     if (typeof page !== 'string' || !/^\d{1,5}$/.test(page)) invalid();
+    if (query.order !== undefined && query.order !== 'oldest') invalid();
+    const oldest = query.order === 'oldest';
+    const where = {
+      treeId,
+      personId: query.person === undefined ? undefined : id(query.person),
+      status: query.status === undefined ? undefined : choice(TaskStatus, query.status),
+      priority: query.priority === undefined ? undefined : choice(TaskPriority, query.priority),
+      outcome: query.outcome === undefined ? undefined : choice(TaskOutcome, query.outcome),
+      assigneeId: query.mine === '1' ? user.id : undefined,
+    };
+    const skip = Number(page) * pageSize;
+    const take = pageSize + 1;
+    const include = { assignee: account, editor: account };
+    const byAge = [{ createdAt: 'asc' }, { id: 'asc' }] as const;
+    // Separate unfinished and completed tasks before paging. A blocked item
+    // can be older than every open item, regardless of priority.
+    const split = oldest && !where.status;
+    const first = split ? { ...where, status: { not: TaskStatus.DONE } } : where;
     const rows = await this.db.researchTask.findMany({
-      where: {
-        treeId,
-        personId: query.person === undefined ? undefined : id(query.person),
-        status: query.status === undefined ? undefined : choice(TaskStatus, query.status),
-        priority: query.priority === undefined ? undefined : choice(TaskPriority, query.priority),
-        assigneeId: query.mine === '1' ? user.id : undefined,
-      },
-      include: { assignee: account, editor: account },
-      orderBy: [{ status: 'asc' }, { priority: 'asc' }, { updatedAt: 'desc' }, { id: 'asc' }],
-      skip: Number(page) * pageSize, take: pageSize + 1,
+      where: first, include, skip, take,
+      orderBy: oldest ? [...byAge] : [{ status: 'asc' }, { priority: 'asc' }, { updatedAt: 'desc' }, { id: 'asc' }],
     });
+    if (split && rows.length < take) {
+      const offset = skip && !rows.length ? await this.db.researchTask.count({ where: first }) : skip;
+      rows.push(...await this.db.researchTask.findMany({
+        where: { ...where, status: TaskStatus.DONE }, include,
+        skip: Math.max(0, skip - offset), take: take - rows.length, orderBy: [...byAge],
+      }));
+    }
     // Only display names of people involved in these tasks. No account directory or email addresses.
     const tasks = rows.slice(0, pageSize).map(({ editor, assignee, assigneeId, editorId, ...task }) => ({
       ...task, editor: editor?.displayName || null, mine: assigneeId === user.id,

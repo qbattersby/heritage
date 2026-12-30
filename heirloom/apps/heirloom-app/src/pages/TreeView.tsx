@@ -32,7 +32,7 @@ import { Portrait, shortDate, sidebarBirthDate } from '../components/tree2d/Pers
 import '../components/tree2d/family.css';
 import '../components/tree2d/workspace.css';
 import { FanChart } from '../components/tree2d/FanChart';
-import { isReview, isTimeline, useTreeNavigation } from '../components/tree2d/navigation';
+import { isResearch, isReview, isTimeline, useTreeNavigation } from '../components/tree2d/navigation';
 import { TreeCanvas } from '../components/tree2d/TreeCanvas';
 import {
   type TreePerson,
@@ -378,7 +378,7 @@ function TreeBrowser({ id }: { id: string }) {
   const {
     popup, setPopup, view: requestedView, setView, focus, jump, trail, fanGen, setFanGen, cameraRef,
     selected, select, recent, familyScroll, pedigreeRef, placesRef, setPlaceDrill, forPerson,
-    panel: requested, setPanel, priorProfile, previousReview, previousTimeline, setConnection, visitPerson, deleted, isActive, fanCameraRef,
+    panel: requested, setPanel, priorProfile, previousTasks, previousReview, previousTimeline, setConnection, visitPerson, deleted, isActive, fanCameraRef,
   } = useTreeNavigation(id);
   const view = requestedView === 'places' && !canEdit ? 'family' : requestedView;
   const tree = error ? undefined : data?.tree;
@@ -839,9 +839,10 @@ function TreeBrowser({ id }: { id: string }) {
           <Timeline person={menuPerson} people={people} families={families} unions={treeUnions}
             evidence={evidence} visit={popup.timeline} onClose={() => setPopup(null)} onProfile={profile} onUnion={union} />
         </Suspense>}
-      {evidence && !editing && popup === 'research' && menuPerson &&
+      {evidence && !editing && isResearch(popup) && menuPerson &&
         <Suspense fallback={<ToolStatus title={['Research', 'Recherche']} onClose={() => setPopup(null)} />}>
           <ResearchDesk treeId={id} person={menuPerson} people={people} families={families}
+            visit={popup.research} onProfile={profile} onUnion={union}
             evidence={evidence} book={book} update={setBook} onClose={() => setPopup(null)} />
         </Suspense>}
       {evidence && !editing && (popup === 'hints' || (popup === 'personHints' && reading)) &&
@@ -893,7 +894,7 @@ function TreeBrowser({ id }: { id: string }) {
               onClick={() => setPopup({ timeline: {} })}>
               {fr ? 'Chronologie' : 'Timeline'}<Icon name="timeline" />
             </button>}
-            {canEdit && menuPerson && <button aria-haspopup="dialog" disabled={editing} onClick={() => setPopup('research')}>
+            {canEdit && menuPerson && <button aria-haspopup="dialog" disabled={editing} onClick={() => setPopup({ research: {} })}>
               {fr ? 'Recherche' : 'Research'}<Icon name="guide" />
             </button>}
             {canEdit && menuPerson && <button type="button" aria-haspopup="dialog" disabled={editing}
@@ -1017,7 +1018,10 @@ function TreeBrowser({ id }: { id: string }) {
             });
           }}>
           <div className="family-row">
-            {previousReview && canEdit ? <button type="button" className="profile-return" onClick={previousReview}
+            {previousTasks && canEdit ? <button type="button" className="profile-return" onClick={previousTasks}
+              aria-label={fr ? 'Retour aux tâches' : 'Back to tasks'}>
+              <Icon name="left" />{fr ? 'Tâches' : 'Tasks'}
+            </button> : previousReview && canEdit ? <button type="button" className="profile-return" onClick={previousReview}
               aria-label={fr ? 'Retour aux vérifications' : 'Back to review'}>
               <Icon name="left" />{fr ? 'Vérifications' : 'Review'}
             </button> : previousTimeline && canEdit ? <button type="button" className="profile-return" onClick={previousTimeline}
@@ -1056,7 +1060,7 @@ function TreeBrowser({ id }: { id: string }) {
             eventId={panel.eventId} relationship={kinship.get(panel.id)}
             openPerson={(pid, source) => profile(pid, undefined, source)} openUnion={union} onConnect={connect} onCenter={visit}
             onHints={canEdit ? () => setPopup('personHints') : undefined}
-            onResearch={canEdit ? () => setPopup('research') : undefined}
+            onResearch={canEdit ? () => setPopup({ research: {} }) : undefined}
             onPlaces={canEdit ? pid => setView('places', pid) : undefined}
             onEdit={canEdit ? () => setPanel({ kind: 'editPerson', id: panel.id }) : undefined} />}
           {panel.kind === 'union' && <UnionProfile key={panel.id} id={panel.id} treeId={id} catalogue={evidence?.data}

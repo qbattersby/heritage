@@ -24,6 +24,7 @@ function setup() {
     } },
     $transaction: fn => fn(db),
     researchTask: {
+      count: async ({ where }) => [...saved.values()].filter(row => row.status !== where.status.not).length,
       create: async ({ data }) => saved.set(data.id, { ...data, version: 1 }),
       updateMany: async ({ where, data }) => {
         const row = saved.get(where.id);
@@ -36,7 +37,7 @@ function setup() {
         assert.equal(where.treeId, 'shared');
         assert.deepEqual(include.assignee, { select: { displayName: true } });
         return [...saved.values()].filter(row => Object.entries(where).every(([key, value]) =>
-          value === undefined || row[key] === value)).slice(skip, skip + take);
+          value === undefined || (value?.not ? row[key] !== value.not : row[key] === value))).slice(skip, skip + take);
       },
     },
   };
@@ -77,4 +78,18 @@ test('Tasks preserve negative findings, prevent stale saves and restrict list re
   for (let i=0; i<25; i++) await controller.save(user, 'shared', { ...task, id: 'new'+i });
   assert.equal((await controller.list(user, 'shared', {})).more, true);
   assert.equal((await controller.list(user, 'shared', { page: '1' })).tasks.length, 1);
+});
+
+test('Outcome filter and oldest outstanding order span completed-task page boundaries', async () => {
+  const { controller } = setup();
+  for (const [status, count] of [['DONE', 26], ['BLOCKED', 2]]) {
+    for (let i = 0; i < count; i++) await controller.save(user, 'shared', { ...task, id: status + i, status });
+  }
+  const list = query => controller.list(user, 'shared', { order: 'oldest', ...query });
+  assert.equal((await list({})).tasks[0].status, 'BLOCKED');
+  assert.equal((await list({ page: '1' })).tasks[0].id, 'DONE23');
+  assert.equal((await list({ status: 'BLOCKED', outcome: 'NEGATIVE' })).tasks.length, 2);
+  assert.equal((await list({ outcome: 'CONFLICT' })).tasks.length, 0);
+  await assert.rejects(list({ outcome: 'unknown' }), { status: 400 });
+  await assert.rejects(list({ order: 'random' }), { status: 400 });
 });
