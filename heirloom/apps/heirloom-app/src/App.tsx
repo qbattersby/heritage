@@ -30,13 +30,22 @@ function RequireAuth({ children }: { children: ReactNode }) {
   return children;
 }
 
-function EditionCredit() {
+function FooterLinks() {
   const { lang } = useI18n();
   const fr = lang === 'fr';
-  return <div className="edition-credit">
-    <p className="edition-title">Heritage</p>
-    <p className="edition-signature"><a href="/heritage-source.tar.gz" download>{fr ? 'Code source' : 'Source code'}</a></p>
-  </div>;
+  const external = {
+    target: '_blank', rel: 'noopener noreferrer', referrerPolicy: 'no-referrer',
+    'aria-description': fr ? 'Ouvre un nouvel onglet' : 'Opens in a new tab',
+  } as const;
+  return (
+    <nav className="edition-credit" aria-label={fr ? 'Ressources Heritage' : 'Heritage resources'}>
+      <a className="edition-title" href="https://tools.battersby.ca/heritage/" {...external}>Heritage</a>
+      <div className="edition-links">
+        <a href={`https://tools.battersby.ca/heritage/docs/${fr ? 'fr/' : ''}`} {...external}>Documentation</a>
+        <a href="/heritage-source.tar.gz" download>{fr ? 'Code source' : 'Source code'}</a>
+      </div>
+    </nav>
+  );
 }
 
 function Start() {
@@ -129,7 +138,7 @@ function Shell() {
       </div>
       {!inTree && (
         <footer className="family-footer">
-          <EditionCredit />
+          <FooterLinks />
         </footer>
       )}
     </div>

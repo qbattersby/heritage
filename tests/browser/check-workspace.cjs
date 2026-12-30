@@ -34,12 +34,19 @@ async function library(page, base) {
     assert.equal(await tile.locator('.tree-identity').innerText(), 'Editable');
   }
   assert.equal(await page.locator('.tree-tile[data-reference]').count(), 0);
-  const credit = page.locator('.family-footer .edition-credit');
-  assert.equal(await credit.locator('.edition-title').innerText(), 'Heritage');
-  const source = credit.getByRole('link', { name: 'Source code', exact: true });
-  assert.notEqual(await source.getAttribute('download'), null);
-  assert.deepEqual(await page.locator('.family-footer a').evaluateAll(links => links.map(link => link.getAttribute('href'))),
-    ['/heritage-source.tar.gz']);
+  const footer = page.getByRole('navigation', { name: 'Heritage resources' });
+  const site = 'https://tools.battersby.ca/heritage/';
+  const links = footer.getByRole('link');
+  assert.deepEqual(await links.allTextContents(), ['Heritage', 'Documentation', 'Source code']);
+  assert.deepEqual(await page.locator('.family-footer a').evaluateAll(items => items.map(a => a.getAttribute('href'))),
+    [site, site + 'docs/', '/heritage-source.tar.gz']);
+  for (const link of [links.nth(0), links.nth(1)]) {
+    assert.equal(await link.getAttribute('target'), '_blank');
+    assert.equal(await link.getAttribute('referrerpolicy'), 'no-referrer');
+    assert.equal(await link.getAttribute('rel'), 'noopener noreferrer');
+  }
+  assert.notEqual(await links.nth(2).getAttribute('download'), null);
+  assert(await links.evaluateAll(items => items.every(a => a.getBoundingClientRect().height >= 44)));
   assert.equal(await page.locator('.family-header [aria-label="Passer en français"], .family-header [aria-label="Switch to English"]').count(), 0);
 
   const practice = button(page, 'Try the practice tree');

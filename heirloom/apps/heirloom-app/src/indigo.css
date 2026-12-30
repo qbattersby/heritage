@@ -482,26 +482,52 @@
   .heirloom .profile-page .record-actions button {font-size:13px}
 }
 
-/* The edition credit sits below the library. The tree retains its simple home link. */
-.heirloom .family-footer:has(.edition-credit) {padding-top:0;background:var(--paper)}
-.heirloom .family-footer:has(.edition-credit) .family-home {margin-bottom:12px}
+.heirloom .family-footer { padding-top:0; background:var(--paper); }
 .edition-credit {
-  position:relative;
-  max-width:calc(var(--container) - var(--inset) * 2);margin:0 auto;
-  padding:28px 4px 10px;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  flex-wrap:wrap;
+  column-gap:28px;
+  max-width:calc(var(--container) - var(--inset) * 2);
+  margin-inline:auto;
+  padding-top:16px;
   border-top:1px solid var(--line);
-  text-wrap:balance;
 }
-.edition-title {display:flex;gap:16px;justify-content:center;align-items:center;font:500 25px/1.12 var(--display-face);color:var(--ink);letter-spacing:-.033em}
-.edition-title span {border-left:1px solid var(--edge);padding-left:16px;letter-spacing:.15em;font:610 11px/1.65 var(--family-font);text-transform:uppercase;color:var(--brass)}
-.edition-credit .edition-signature {margin:13px auto 6px;color:var(--muted);font:italic 18px/1.5 var(--display-face)}
-.heirloom .edition-credit a {text-decoration:underline;text-underline-offset:4px;text-decoration-color:color-mix(in srgb,currentColor 40%,transparent);text-decoration-thickness:1px}
-.heirloom .edition-credit a:hover {text-decoration-color:currentColor;color:var(--brass)}
-@media(max-width:590px){
-  .edition-credit {padding-block:23px 8px}
-  .edition-title {flex-direction:column;gap:7px}
-  .edition-title span {border:0;padding:0}
-  .edition-credit .edition-signature {max-width:34ch;font-size:17px;margin-block:12px}
+.edition-links {
+  display:flex;
+  justify-content:center;
+  align-items:center;
+  flex-wrap:wrap;
+  gap:0 16px;
+}
+.edition-credit a {
+  display:inline-flex;
+  align-items:center;
+  min-height:44px;
+  padding-inline:4px;
+  color:var(--muted);
+  font:500 14px/1.4 var(--family-font);
+}
+.edition-credit .edition-title {
+  position:relative;
+  color:var(--ink);
+  font:500 23px/1.1 var(--display-face);
+  letter-spacing:-.033em;
+}
+.edition-credit a:hover { color:var(--teal); text-decoration:underline; text-underline-offset:4px; }
+.edition-credit a:focus-visible { outline:2px solid var(--focus); outline-offset:2px; border-radius:4px; }
+@media (min-width:451px) {
+  .edition-title::after {
+    content:"";
+    position:absolute;
+    inset-inline-end:-14px;
+    height:18px;
+    border-inline-end:1px solid var(--edge);
+  }
+}
+@media (max-width:450px) {
+  .edition-credit { flex-direction:column; padding-top:10px; }
 }
 /* Tree actions belong to the open record. Keep the heading readable when
    a long name wraps, and make the entire title a single pointer target. */

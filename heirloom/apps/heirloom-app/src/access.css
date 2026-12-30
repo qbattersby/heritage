@@ -43,10 +43,6 @@
 .heritage-profile h2 { font:500 27px/1.18 var(--display-face); letter-spacing:-.03em; }
 .heritage-profile .account-buttons { display:flex;gap:9px;align-items:start;flex-wrap:wrap; }
 .heritage-profile button:hover:not(:disabled,:is([type=submit])) { background:var(--soft); }
-.heirloom:has(.heritage-entry) .family-footer,
-.heirloom:has(.heritage-profile) .family-footer { padding-block:19px; }
-.heirloom:has(.heritage-entry) .edition-credit,
-.heirloom:has(.heritage-profile) .edition-credit { display:flex;align-items:baseline;justify-content:center;gap:16px; }
 @media (max-width:760px) {
   .heritage-entry,.heritage-profile { margin-block:25px; width:min(calc(100% - 30px),475px); }
   .heritage-entry { display:block; }
