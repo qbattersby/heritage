@@ -114,9 +114,12 @@ async function check(engine, width, fr, guest = false) {
           const people = json.data.tree.persons;
           if (operationName === 'TreeCanvas') {
             Object.assign(people.find(p => p.id === 'k'), { firstName: 'August', lastName: 'Reed' });
+            if (width === 320) Object.assign(people.find(p => p.id === 'u'),
+              { firstName: 'August', lastName: 'Reed', birthDate: '1930' });
           } else {
             const death = people.find(p => p.id === 'i').events.find(e => e.type === 'DEATH');
             death.dateValue = '1957';
+            if (width === 320) people.find(p => p.id === 'u').events.find(e => e.type === 'BIRTH').dateValue = '1930';
           }
           return route.fulfill({ response, json });
         }
@@ -149,27 +152,81 @@ async function check(engine, width, fr, guest = false) {
     assert.equal(await findings.count(), 2);
     assert.match(await findings.first().innerText(), /1957/);
     await category.selectOption('namesakes');
-    const compare = dialog.locator('.review-toggle');
-    await compare.press('Enter');
+    const field = dialog.getByRole('searchbox');
+    await field.fill('Reed');
+    const compare = dialog.locator('[data-check="namesakes"] button');
+    const content = dialog.locator('.desk-content');
+    if (width === 320) await page.setViewportSize({ width, height: 420 });
+    await compare.scrollIntoViewIfNeeded();
+    const top = await content.evaluate(n => n.scrollTop);
+    if (width === 320) assert(top > 0);
+    if (process.env.REVIEW_SHOTS) await page.screenshot({ path: process.env.REVIEW_SHOTS + '/' + width + '-findings.png' });
+    if (width === 320) await compare.press('Enter');
+    else if (width < 600) await compare.tap();
+    else await compare.click();
     const columns = dialog.locator('.review-compare');
     await columns.waitFor();
+    if (width === 320) await page.setViewportSize({ width, height: 660 });
+    const back = button(dialog, fr ? 'Retour aux résultats' : 'Back to findings');
+    assert(await back.evaluate(n => n === document.activeElement));
+    assert.equal(await findings.count(), 0);
+    assert.equal(await content.evaluate(n => n.scrollTop), 0);
     assert(await dialog.evaluate(el => el.scrollTop === 0 && el.querySelector('.desk-heading').getBoundingClientRect().top >= 0));
     assert.match(await columns.innerText(), /Ellis Reed/);
     assert.match(await columns.innerText(), /Everett Willow/);
     assert.match(await columns.innerText(), /Montréal/);
     assert.match(await columns.innerText(), /Halifax/);
     assert(await columns.evaluate(el => [el, ...el.querySelectorAll('dd, button')].every(n => n.scrollWidth <= n.clientWidth + 1)));
-    if (process.env.REVIEW_SHOTS) await page.screenshot({ path: process.env.REVIEW_SHOTS + '/' + width + '-compare.png' });
-    const open = columns.getByRole('button').first();
+    const head = columns.locator('.compare-head');
+    assert.equal(await head.locator('.family-avatar').count(), 2);
+    if (process.env.REVIEW_SHOTS) {
+      await head.locator('img').evaluateAll(images => Promise.all(images.map(image => image.decode())));
+      await page.screenshot({ path: process.env.REVIEW_SHOTS + '/' + width + '-compare.png' });
+    }
+    const profiles = head.getByRole('button');
+    assert.equal(await profiles.count(), 2);
+    assert.match(await profiles.first().innerText(), /2006/);
+    assert.match(await profiles.last().innerText(), /2004/);
+    if (width < 600) {
+      const start = await head.boundingBox();
+      const scrolled = await content.evaluate(el => { el.scrollTop = el.scrollHeight; return el.scrollTop; });
+      assert(scrolled > 0);
+      assert.equal((await head.boundingBox()).y, start.y);
+    }
+    if (width === 320) {
+      const right = head.getByRole('combobox').last();
+      assert.equal(await right.locator('option:disabled').getAttribute('value'), 'h');
+      await right.selectOption('u');
+      assert.match(await columns.innerText(), /London/);
+      assert.doesNotMatch(await columns.innerText(), /Everett Willow/);
+      if (process.env.REVIEW_SHOTS) await page.screenshot({ path: process.env.REVIEW_SHOTS + '/' + width + '-third.png' });
+    }
+    const open = profiles.first();
     await open.click();
     await button(page, fr ? 'Retour aux vérifications' : 'Back to review').click();
     await columns.waitFor();
     assert(await open.evaluate(n => n === document.activeElement));
-    await compare.click();
+    if (width === 320) {
+      assert.equal(await head.getByRole('combobox').last().inputValue(), 'u');
+      await page.setViewportSize({ width, height: 420 });
+    }
+    await page.goBack();
+    await compare.waitFor();
+    assert(await compare.evaluate(n => n === document.activeElement));
+    assert.equal(await category.inputValue(), 'namesakes');
+    assert.equal(await field.inputValue(), 'Reed');
+    assert.equal(await content.evaluate(n => n.scrollTop), top);
+    await page.goForward();
+    await columns.waitFor();
+    if (width === 320) assert.equal(await head.getByRole('combobox').last().inputValue(), 'u');
+    await back.click();
+    await compare.waitFor();
+    assert(await compare.evaluate(n => n === document.activeElement));
+    if (width === 320) await page.setViewportSize({ width, height: 840 });
+    await field.clear();
     await category.selectOption('isolated');
     assert.match(await findings.first().innerText(), /Emery Alone/);
     await category.selectOption('uncited');
-    const field = dialog.getByRole('searchbox');
     await field.fill('Reed');
     const [download] = await Promise.all([page.waitForEvent('download'),
       button(dialog, fr ? 'Télécharger la sélection' : 'Download results').click()]);

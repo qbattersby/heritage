@@ -852,7 +852,7 @@ function TreeBrowser({ id }: { id: string }) {
       {tree && evidence && !editing && isReview(popup) &&
         <Suspense fallback={<ToolStatus title={['Review tree', 'Vérifier l’arbre']} onClose={() => setPopup(null)} />}>
           <TreeReview title={tree.name} people={people} unions={treeUnions} evidence={evidence}
-            visit={popup.review} onClose={() => setPopup(null)} onProfile={profile} onUnion={union} />
+            visit={popup.review} onCompare={review => setPopup({ review })} onClose={() => setPopup(null)} onProfile={profile} onUnion={union} />
         </Suspense>}
       {evidence && !editing && isTimeline(popup) && menuPerson &&
         <Suspense fallback={<ToolStatus title={['Timeline', 'Chronologie']} onClose={() => setPopup(null)} />}>

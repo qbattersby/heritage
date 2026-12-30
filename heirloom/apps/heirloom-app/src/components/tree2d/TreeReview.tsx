@@ -6,6 +6,7 @@ import { Icon } from '../Header';
 import type { TreePerson, TreeUnion } from './layout';
 import type { EvidenceAccess } from './research';
 import { review, type Finding, type RecordLink } from './review';
+import { Portrait } from './PersonCard';
 import { CompareRecords } from './CompareRecords';
 import { exactDate } from './timeline/years';
 import './research-desk.css';
@@ -14,15 +15,16 @@ import './tree-review.css';
 export type ReviewVisit = { query?: string; kind?: string; limit?: number; top?: number; selection?: string; pair?: [string, string]; branches?: Map<string, number> };
 type Props = {
   title: string; people: Map<string, TreePerson>; unions: TreeUnion[]; evidence: EvidenceAccess;
-  visit: ReviewVisit; onClose(): void;
+  visit: ReviewVisit; onCompare(review: ReviewVisit): void; onClose(): void;
   onProfile(person: string, event?: string): void; onUnion(union: string, event?: string): void;
 };
 const fold = (s: string) => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().trim();
 
-export default function TreeReview({ title, people, unions, evidence, visit, onClose, onProfile, onUnion }: Props) {
+export default function TreeReview({ title, people, unions, evidence, visit, onCompare, onClose, onProfile, onUnion }: Props) {
   const { lang, t } = useI18n();
   const fr = lang === 'fr';
   const heading = fr ? 'Vérifier l’arbre' : 'Review tree';
+  const compare = fr ? 'Comparer les fiches' : 'Compare records';
   const labels: Record<Finding['kind'], string> = {
     chronology: fr ? 'Décès avant la naissance' : 'Death before birth',
     lifespan: fr ? 'Vie de plus de 120 ans' : 'Lifespan over 120 years',
@@ -50,27 +52,17 @@ export default function TreeReview({ title, people, unions, evidence, visit, onC
       'Check whether this is a birth, adoptive or stepfamily relationship.',
     duplicateLink: fr ? 'Vérifiez les unions successives et les liens adoptifs avant de modifier une fiche.' :
       'Check for remarriage and adoptive links before making changes.',
-    namesakes: fr ? 'Ces fiches peuvent décrire des personnes différentes. Comparez les sources.' :
-      'These may be different people. Compare the original records.',
     branch: fr ? 'Aucun lien enregistré avec le plus grand groupe familial.' :
       'No recorded link to the largest family group.',
   };
   const [branches, setBranches] = useState(visit.branches ?? new Map<string, number>());
-  const [pair, setPair] = useState(visit.pair);
+  const { pair } = visit;
   const [query, setQuery] = useState(visit.query ?? '');
   const [kind, setKind] = useState(visit.kind ?? '');
   const [limit, setLimit] = useState(visit.limit ?? 20);
   const dialog = useRef<HTMLDialogElement>(null);
   const content = useRef<HTMLDivElement>(null);
 
-  const reveal = useRef<HTMLElement | null>(null);
-  useLayoutEffect(() => {
-    if (reveal.current) {
-      const viewport = content.current!;
-      viewport.scrollTop += reveal.current.getBoundingClientRect().top - viewport.getBoundingClientRect().top;
-      reveal.current = null;
-    }
-  }, [pair]);
   const { data, load } = evidence;
   useEffect(() => { load(); }, [load]);
   useLayoutEffect(() => {
@@ -81,11 +73,15 @@ export default function TreeReview({ title, people, unions, evidence, visit, onC
   useLayoutEffect(() => {
     if (!data) return;
     content.current!.scrollTop = visit.top ?? 0;
-    content.current!.querySelector<HTMLButtonElement>('[data-restore]')?.focus({ preventScroll: true });
+    const target = content.current!.querySelector<HTMLButtonElement>('[data-restore]') ??
+      dialog.current!.querySelector<HTMLButtonElement>('.desk-heading button');
+    target?.focus({ preventScroll: true });
   }, [data, visit]);
   const { findings, cited, total } = useMemo(() =>
     data ? review(people, unions, data, exactDate, fr ? 'Sans nom' : 'Unnamed') : { findings: [], cited: 0, total: 0 },
   [people, unions, data, fr]);
+  const matches = useMemo(() => pair && findings.find(finding => finding.kind === 'namesakes' &&
+    pair.every(id => finding.links.some(link => link.id === id))), [findings, pair]);
   const ratio = total ? cited / total : 0;
   const percent = (n: number) => n.toLocaleString(lang, { style: 'percent', maximumFractionDigits: 1 });
   const coverage = ratio > 0 && ratio < 0.001 ? '<' + percent(0.001) :
@@ -97,8 +93,11 @@ export default function TreeReview({ title, people, unions, evidence, visit, onC
     const matches = (link: RecordLink) => fold(link.name + ' ' + line(link)).includes(filter);
     return findings.filter(row => (!kind || row.kind === kind) && (!filter || row.links.some(matches)));
   }, [findings, kind, filter, lang]);
+  function remember(selection: string) {
+    Object.assign(visit, { query, kind, limit, branches, top: content.current!.scrollTop, selection });
+  }
   function open(link: RecordLink, selection: string) {
-    Object.assign(visit, { query, kind, limit, pair, branches, top: content.current!.scrollTop, selection });
+    remember(selection);
     (link.union ? onUnion : onProfile)(link.id, link.event?.id);
   }
   function download(rows: Finding[]) {
@@ -117,13 +116,23 @@ export default function TreeReview({ title, people, unions, evidence, visit, onC
     onCancel={event => { event.preventDefault(); onClose(); }}>
     <div className="desk-shell">
       <header className="desk-heading">
-        <h2 id="review-heading"><Icon name="check" />{heading}</h2>
-        <button type="button" aria-label={t('close')} onClick={onClose}><Icon name="close" /></button>
+        {pair ? <>
+          <button className="compare-back" type="button" aria-label={fr ? 'Retour aux résultats' : 'Back to findings'}
+            onClick={onClose}><Icon name="left" /></button>
+          <h2 id="review-heading">{compare}</h2>
+        </> : <>
+          <h2 id="review-heading"><Icon name="check" />{heading}</h2>
+          <button type="button" aria-label={t('close')} onClick={onClose}><Icon name="close" /></button>
+        </>}
       </header>
       <div className="desk-content" ref={content}>
         {evidence.error ? <div className="desk-empty" role="alert">{fr ? 'Données indisponibles.' : 'Records unavailable.'}
           <button type="button" onClick={load}>{fr ? 'Réessayer' : 'Try again'}</button></div>
         : !data ? <p className="desk-empty" role="status">{fr ? 'Vérification…' : 'Checking records…'}</p>
+        : pair ? matches ?
+          <CompareRecords people={people} unions={unions} data={data} links={matches.links}
+            pair={pair} choose={next => { visit.pair = next; }} selected={visit.selection} open={link => open(link, link.id)} />
+          : <p className="desk-empty" role="status">{fr ? 'Ces fiches ne correspondent plus.' : 'These records no longer match.'}</p>
         : <>
           <section className="review-coverage" aria-labelledby="coverage-title">
             <div>
@@ -161,7 +170,25 @@ export default function TreeReview({ title, people, unions, evidence, visit, onC
             'Review only. Keep downloads private. They include names and record IDs.'}</p>
           {shown.slice(0, limit).map(({ kind: group, links }, row) => {
             const first = links[0];
-            const comparison = group === 'namesakes' && pair && pair.every(id => links.some(link => link.id === id));
+            if (group === 'namesakes') {
+              const key = 'match/' + first.id;
+              const year = exactDate(first.event!.dateValue)!.year;
+              return <article key={key} data-check={group}>
+                <p className="desk-kicker">{labels[group]}</p>
+                <button type="button" className="compare-link" data-restore={visit.selection === key || undefined}
+                  onClick={() => {
+                    remember(key);
+                    onCompare({ ...visit, pair: [first.id, links[1].id], top: 0, selection: undefined });
+                  }}>
+                  <span className="compare-faces">{links.slice(0, 2).map(link =>
+                    <Portrait key={link.id} person={people.get(link.id)!} />)}</span>
+                  <span><strong>{first.name}</strong>
+                    <span>{year} · {links.length} {fr ? 'fiches' : 'records'}</span>
+                  </span>
+                  <span>{fr ? 'Comparer' : 'Compare'}<Icon name="next" /></span>
+                </button>
+              </article>;
+            }
             const family = group === 'duplicateLink';
             const many = group === 'branch';
             const max = many ? branches.get(first.id) ?? 8 : links.length;
@@ -172,18 +199,7 @@ export default function TreeReview({ title, people, unions, evidence, visit, onC
               <p className="desk-kicker">{labels[group]}</p>
               <h3>{title}</h3>
               {reasons[group] && <p className="desk-reason">{reasons[group]}</p>}
-              {group === 'namesakes' ? <>
-                <button type="button" className="review-toggle" aria-expanded={!!comparison} onClick={e => {
-                  if (!comparison) reveal.current = e.currentTarget.closest('article');
-                  setPair(comparison ? undefined : [links[0].id, links[1].id]);
-                }}>
-                  {comparison ? (fr ? 'Masquer la comparaison' : 'Hide comparison') :
-                    (fr ? 'Comparer les fiches' : 'Compare records') + ' (' + links.length + ')'}
-                  <Icon name="down" />
-                </button>
-                {comparison && <CompareRecords people={people} unions={unions} data={data} links={links}
-                  pair={pair} choose={setPair} selected={visit.selection} open={link => open(link, link.id)} />}
-              </> : members.slice(0, max).map((link, index) => {
+              {members.slice(0, max).map((link, index) => {
                 const key = [row, group, link.id, link.event?.id].join('/');
                 const description = family ? (fr ? 'Famille ' : 'Family ') + (index + 1) + ' · ' + link.name :
                   many ? link.name : !link.event ? (fr ? 'Ouvrir le profil' : 'Open profile') :

@@ -125,7 +125,9 @@ export function useTreeNavigation(treeId: string) {
     // that stop, so Back returns to the tree instead of an empty search.
     // Tasks, the timeline and review link to records. Keep the exact list position when
     // visiting a result so returning doesn't require starting over.
-    replace = replace || (!!place.popup && !(change.panel && isList(place.popup)));
+    // A comparison is a separate stop between the findings and either profile.
+    const comparing = isReview(place.popup) && isReview(change.popup) && change.popup.review.pair;
+    replace = replace || (!!place.popup && !comparing && !(change.panel && isList(place.popup)));
     const token = crypto.randomUUID();
     remember(cache, token, { ...place, popup: null, ...change, previous: replace ? place.previous : key });
     void navigate(location.pathname, { replace, state: { treeBookmark: token } });
