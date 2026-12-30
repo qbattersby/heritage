@@ -310,6 +310,7 @@ tests/browser/check-admin.cjs
 tests/browser/check-ancestors.cjs
 tests/browser/check-discovery-logic.cjs
 tests/browser/check-editor.cjs
+tests/browser/check-entry.cjs
 tests/browser/check-explore.cjs
 tests/browser/check-gedcom.cjs
 tests/browser/check-guide.cjs

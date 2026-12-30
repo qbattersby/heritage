@@ -102,6 +102,74 @@ async function open(browser, args, { phone=false, viewer=false, photos=false, fa
   return state;
 }
 
+// Measure to the second consecutive frame containing the expected text in
+// the viewport. Browser event timestamps exclude Playwright round trips.
+async function latency(page, action, selector, text, run) {
+  await page.evaluate(({action,selector,text})=>{
+    window.elapsed=new Promise(resolve=>{
+      document.addEventListener(action,event=>{
+        let seen=false;
+        function frame() {
+          const el=document.querySelector(selector);
+          const rect=el?.getBoundingClientRect();
+          const ready=rect?.width && rect.height && rect.left>=0 && rect.top>=0 &&
+            rect.bottom<=innerHeight && rect.right<=innerWidth && el.innerText.includes(text) &&
+            el.contains(document.elementFromPoint(rect.x+rect.width/2,rect.y+rect.height/2));
+          const time=performance.now()-event.timeStamp;
+          if(ready && seen) return resolve(time);
+          if(time>5000) return resolve(null);
+          seen=ready;
+          requestAnimationFrame(frame);
+        }
+        requestAnimationFrame(frame);
+      },{capture:true,once:true});
+    });
+  },{action,selector,text});
+  await run();
+  const time=await page.evaluate(()=>window.elapsed);
+  assert(time>0,'Missing visible result for '+selector);
+  return Math.round(time*10)/10;
+}
+
+async function interactionBudget(browser) {
+  const rows=[];
+  for(let trial=0;trial<=7;trial++) {
+    const {page,tree,calls,errors}=await open(browser,samples[1]);
+    try {
+      await page.evaluate(()=>document.fonts.ready);
+      const button=buttons(page);
+      const treeMs=await latency(page,'click','[data-person-id][aria-current]','Example50',
+        ()=>button('Tree').click());
+      for(const [name,chart] of [['Pedigree','.ancestor-pedigree'],['Fan','.ancestor-fan'],['Tree','[data-person-id][aria-current]']]) {
+        await button(name).click();
+        await page.locator(chart).first().waitFor();
+      }
+      await button('Find person').click();
+      const field=page.getByRole('searchbox');
+      const person=tree.persons[13412];
+      await field.fill(person.firstName.slice(0,-1));
+      const count=page.locator('.people-search[open] .search-count');
+      await count.filter({hasText:'10 matches'}).waitFor();
+      const searchMs=await latency(page,'keydown','.people-search[open] .person-result:only-child',
+        person.firstName,()=>field.press(person.firstName.at(-1)));
+      assert.equal(await count.innerText(),'1 match');
+      await field.press('Enter');
+      await page.locator('[data-person-id="'+person.id+'"][aria-current]').waitFor();
+      assert.deepEqual(calls,['TreeCanvas'],'Browsing must reuse the loaded graph');
+      const profileMs=await latency(page,'click','.record-timeline .record-event','Birth',()=>button('Profile').click());
+      assert.deepEqual(calls,['TreeCanvas','PersonDetail']);
+      assert.deepEqual(errors,[]);
+      if(trial) rows.push({treeMs,searchMs,profileMs});
+    } finally {await page.close()}
+  }
+  console.log(JSON.stringify({people:samples[1][0],browser:browser.version(),rows}));
+  for(const [key,limit] of Object.entries({treeMs:175,searchMs:40,profileMs:75})) {
+    const median=rows.map(row=>row[key]).sort((a,b)=>a-b)[3];
+    console.log(key,median,'target',limit);
+    assert(median<=limit,key+' exceeded the local benchmark budget. Check competing workloads.');
+  }
+}
+
 async function metrics(browser, args) {
   const {page,errors,calls}=await open(browser,args);
   const family=Math.round(await paint(page));
@@ -440,13 +508,14 @@ async function soak(browser) {
 }
 
 (async()=>{
-  if (!['stress','desktop','phone','cross','metrics','soak'].includes(mode)) throw Error('Choose stress, desktop, phone, cross, metrics or soak');
+  if (!['stress','desktop','phone','cross','metrics','soak','budget'].includes(mode)) throw Error('Choose stress, desktop, phone, cross, metrics, budget or soak');
   if (process.argv[3] && !/^[1-9][0-9]*$/.test(process.argv[3])) throw Error('Pass a positive number of cycles');
   fs.mkdirSync(shots,{recursive:true});
-  if(mode==='metrics'||mode==='soak') {
+  if(mode==='metrics'||mode==='soak'||mode==='budget') {
     const browser=await chromium.launch(chromeOptions);
     try {
       console.log('Chrome',browser.version());
+      if(mode==='budget')return await interactionBudget(browser);
       if(mode==='soak')return await soak(browser);
       for(let run=0;run<Number(process.argv[3]||1);run++)
         for(const args of samples)await metrics(browser,args);
