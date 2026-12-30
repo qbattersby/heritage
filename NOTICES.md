@@ -4,7 +4,11 @@ Heritage is based on [Heirloom at 167eeaea](https://github.com/Jyok1m/heirloom/t
 
 ## Modified version
 
-The Heritage contributors modified this independent edition on 28 and 29 December 2026. Changes include tree layout and kinship processing, family and pedigree views, Places, hints and citations, bilingual guides, profiles and photo viewing, research tools, a batched GraphQL reader, relationship review, GEDCOM handling, accounts and per-tree permissions, passkeys, and a new self-hosted build, backup and recovery system. Heritage retains the application icon and the original authorship notices. The upstream author is not responsible for this edition.
+The Heritage contributors modified this independent edition from 28 to 30 December 2026. Changes include tree layout and kinship processing, family and pedigree views, Places, hints and citations, bilingual guides, profiles and photo viewing, shared research tasks, correction history, tree review, timeline, local printed text recognition, a batched GraphQL reader, relationship review, GEDCOM handling, accounts and per-tree permissions, passkeys, and a new self-hosted build, backup and recovery system. Heritage retains the application icon and the original authorship notices. The upstream author is not responsible for this edition.
+
+## Printed text
+
+The gallery reader uses [Tesseract.js Core](https://github.com/naptha/tesseract.js-core) 6.1.2 and the compact English and French training files from [tessdata](https://github.com/naptha/tessdata) via `@tesseract.js-data/eng` and `@tesseract.js-data/fra` 1.0.0. The build compresses the WebAssembly engine for local delivery, copies the trained data unchanged and includes the core’s Apache 2.0 license at `/assets/ocr-license.txt`. See the [pinned versions](heirloom/pnpm-lock.yaml) and [build recipe](heirloom/apps/heirloom-app/vite.config.ts).
 
 ## Maps
 
