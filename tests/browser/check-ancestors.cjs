@@ -467,12 +467,20 @@ async function compact(br) {
     assert.equal(dim.document,width);
     assert.deepEqual(await visibility(p),[]);
     console.log('Viewport',width,dim.viewport);
-    assert(await p.locator('.ancestor-options').evaluate(el => {
-      const label = el.innerText.trim();
-      return ['Parents', 'Parent groups'].includes(label) && el.scrollWidth <= el.clientWidth + 1;
-    }), 'Alternate parents must be discoverable without a tooltip');
-    await button(p,'Chart options').click();
+    const options = button(p,'Chart options');
+    assert.equal(await options.getAttribute('aria-description'),'Parent groups');
+    if (width > height) {
+      // The landscape tool rail has room for icons only.
+      assert(await options.locator('svg').isVisible());
+      assert((await options.boundingBox()).width >= 44);
+    } else {
+      assert.equal((await options.innerText()).trim(),'Parents');
+      assert(await options.evaluate(el => el.scrollWidth <= el.clientWidth + 1));
+    }
+    await options.click();
     await p.locator('.ancestor-dialog[open]').waitFor();
+    assert(await p.getByRole('heading',{name:'Parent groups'}).isVisible());
+    assert(await p.locator('.fan-branch select').first().isVisible());
     assert.equal(await p.getByRole('radio',{name:'Citations'}).count(),0);
     await snap(p,'viewer-options-'+width);
     await p.keyboard.press('Escape');

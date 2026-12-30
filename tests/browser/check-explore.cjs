@@ -179,14 +179,16 @@ async function controls(br) {
   await enter();
   await button(page,'Profile').click();
   await button(drawer,'Edit').click();
-  await drawer.locator('input:visible').first().waitFor();
+  const editor=page.locator('.person-editor');
+  await page.locator('.profile-page[inert]').waitFor();
+  await editor.locator('input:visible').first().waitFor();
   for(const [width,height] of [[320,568],[820,385],[1280,760]]){
     await page.setViewportSize({width,height});
-    await drawer.focus();
+    await editor.focus();
     for(const key of [...Array(13).fill('Tab'),...Array(13).fill('Shift+Tab')]){
       await page.keyboard.press(key);
       await paint(page);
-      const box=await drawer.evaluate(host=>{
+      const box=await editor.evaluate(host=>{
         const el=document.activeElement, rect=el.getBoundingClientRect();
         const header=host.querySelector(':scope > .family-row');
         const hit=document.elementFromPoint(rect.x+rect.width/2,rect.y+rect.height/2);
@@ -197,7 +199,9 @@ async function controls(br) {
       assert(box.visible,'Covered keyboard focus '+width+' '+key+' '+box.element);
     }
   }
-  await button(drawer,'Close').click();
+  await button(editor,'Close').click();
+  await editor.waitFor({state:'detached'});
+  await page.locator('.profile-page:not([inert]) .profile-return').click();
   await drawer.waitFor({state:'detached'});
   for(const [width,height] of [[340,320],[390,320],[568,320],[570,320],[640,360],[844,390]]){
     await page.setViewportSize({width,height});
