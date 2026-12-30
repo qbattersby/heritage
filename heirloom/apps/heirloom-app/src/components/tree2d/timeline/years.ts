@@ -22,8 +22,12 @@ function point(raw: string) {
 
 // Review flags require one unqualified date. Keep range and estimate
 // interpretation separate from the timeline's broader browsing semantics.
+export function exactDate(value: string | null) {
+  return point(value?.trim().toUpperCase().replace(/\s+/g, ' ') ?? '');
+}
+
 export function exactYear(value: string | null) {
-  return point(value?.trim().toUpperCase().replace(/\s+/g, ' ') ?? '')?.year;
+  return exactDate(value)?.year;
 }
 
 // Use recorded years as finding aids. A bound (BEF/AFT) is a reference
