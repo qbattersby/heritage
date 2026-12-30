@@ -166,6 +166,11 @@ function createPreview({ dist, guest = false, workspace }) {
       if (route === '/api/auth/status') return json({ setupRequired: false, passkeysEnabled: false, invitationsEnabled: false });
       if (route === '/api/auth/me') return signedOut ? json({ message: 'Sign in required.' }, 401) : json(user);
       if (signedOut && route.startsWith('/api/')) return json({ message: 'Sign in required.' }, 401);
+      const sheet = route.match(/^\/api\/trees\/([\w-]+)\/families\/([\w-]+)\/sheet$/);
+      if (sheet) {
+        const family = records.sheet(sheet[1], sheet[2]);
+        return family ? json(family) : unavailable();
+      }
       if (route === '/api/auth/administration/backups') {
         if (guest) return json({ message: 'Administrator access required.' }, 403);
         return json({ message: 'Backups are unavailable in the local preview.' }, 503);

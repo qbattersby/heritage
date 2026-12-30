@@ -300,6 +300,25 @@ function previewData(guest, trees = [makeTree(false), makeTree(true)], cardDate 
       createdAt: new Date().toISOString(), changes });
   }
   return {
+    sheet(treeId, id) {
+      const tree = byId(trees, treeId);
+      const union = tree && byId(tree.unions, id);
+      if (!union) return null;
+      const event = ({ id, type, dateValue, dateSort, place, citations }) => ({
+        id, type, dateValue, dateSort, place,
+        citations: citations.map(({ id, page, quality, source: { id: key, title, author, publication, repository } }) =>
+          ({ id, page, quality, source: { id: key, title, author, publication, repository } })),
+      });
+      const member = id => {
+        const { firstName, lastName, birthName, namePrefix, nameSuffix, events } = byId(tree.persons, id);
+        return { id, firstName, lastName, birthName, namePrefix, nameSuffix,
+          events: events.filter(e => ['BIRTH', 'DEATH'].includes(e.type)).map(event) };
+      };
+      return { id, type: union.type,
+        events: union.events.map(e => ({ ...event(e), description: e.description })),
+        partners: union.partners.map(id => ({ person: member(id) })),
+        children: union.children.map(c => ({ person: member(c.personId), pedigree: c.pedigree })) };
+    },
     revisions(treeId, personId, before, undo) {
       const person = byId(byId(trees, treeId)?.persons || [], personId);
       if (!person) return { status: 404 };

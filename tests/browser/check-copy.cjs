@@ -14,11 +14,12 @@ async function run(engine, width, fr) {
   const context = await browser.newContext({ locale: fr ? 'fr-CA' : 'en-CA', hasTouch: width < 600,
     serviceWorkers: 'block', viewport: { width, height: 900 }, reducedMotion: 'reduce' });
   context.setDefaultTimeout(5000);
-  const errors = [], calls = [];
+  const errors = [], calls = [], reports = [];
   context.on('weberror', event => errors.push(event.error().message));
   await context.route('**/*', route => {
     const request = route.request(), url = new URL(request.url());
     if (url.origin !== base) { errors.push(url.origin); return route.abort(); }
+    if (/RecordReport|\/sheet$/.test(url.pathname)) reports.push(url.pathname);
     if (url.pathname === '/graphql') calls.push(request.postDataJSON().operationName);
     return route.continue();
   });
@@ -44,13 +45,18 @@ async function run(engine, width, fr) {
     await button(page.locator('.family-current'), fr ? 'Profil' : 'Profile').click();
     const profile = page.locator('.profile-page');
     await profile.locator('.record-citation').first().filter({ hasText: /Notes/ }).waitFor();
-    const details = button(profile, fr ? 'Copier les détails de la personne' : 'Copy person details');
+    const launch = button(profile, fr ? 'Copier et imprimer' : 'Copy and print');
+    const menu = page.locator('dialog.output-menu');
+    const details = button(menu, fr ? 'Copier les détails de la personne' : 'Copy person details');
     const cite = button(profile, (fr ? 'Copier la citation' : 'Copy citation') + ' · Meadow register');
     const fits = () => profile.evaluate(node => [node, ...node.querySelectorAll('.record-actions, .reference-row, dialog[open]')]
       .every(el => el.scrollWidth <= el.clientWidth + 1));
     assert(await fits());
     await capture('profile');
     const before = [...calls];
+    await launch.press('Enter');
+    await menu.waitFor();
+    await capture('menu');
     await details.press('Enter');
     const summary = await page.evaluate(() => window.copied);
     assert.match(summary, /^August Reed/);
@@ -66,6 +72,7 @@ async function run(engine, width, fr) {
     assert.equal(source, 'A. March, registrar · Meadow register · Births and marriages, 1925–1958 · Meadow municipal archive · Page 12, line 9 · ' +
       (fr ? 'Fiabilité' : 'Reliability') + ' 3/3');
     await page.evaluate(() => { window.deny = true; });
+    await launch.click();
     await details.click();
     const manual = page.locator('dialog.record-copy-dialog');
     await manual.waitFor();
@@ -75,10 +82,52 @@ async function run(engine, width, fr) {
     await capture('manual');
     await page.keyboard.press('Escape');
     await manual.waitFor({ state: 'hidden' });
-    assert(await details.evaluate(el => el === document.activeElement));
+    assert(await launch.evaluate(el => el === document.activeElement));
+    assert.deepEqual(calls, before);
+    assert.deepEqual(reports, []);
+    const preview = page.locator('dialog.report-view');
+    const paper = preview.locator('.genealogy-paper');
+    const save = async name => {
+      assert(await paper.evaluate(el => [el, ...el.querySelectorAll('.paper-event, header, section')]
+        .every(n => n.scrollWidth <= n.clientWidth + 1)));
+      assert.doesNotMatch(await paper.innerText(), /rue des Épreuves|The entry names|Compare the two|arranged by date/i);
+      await capture(name);
+      if (engine === chromium) {
+        await page.emulateMedia({ media: 'print' });
+        assert(!await profile.isVisible());
+        assert(await page.locator('.paper-output').isVisible());
+        const path = process.env.PROFILE_SHOTS && process.env.PROFILE_SHOTS + '/' + name + '.pdf';
+        const pdf = await page.pdf({ path, format: 'Letter' });
+        assert(pdf.length > 5000);
+        await page.emulateMedia({ media: 'screen' });
+      }
+    };
+    await launch.click();
+    await button(menu, fr ? 'Imprimer la fiche individuelle' : 'Print individual profile').click();
+    await paper.waitFor();
+    assert.match(await paper.innerText(), /Page 12, line 9/);
+    assert.match(await paper.innerText(), /Letterpress operator/);
+    assert.equal(reports.filter(path => path.endsWith('/sheet')).length, 0);
+    await save('individual');
+    await page.keyboard.press('Escape');
+    await preview.waitFor({ state: 'hidden' });
+    await launch.click();
+    await button(menu, fr ? 'Imprimer la fiche familiale' : 'Print family group sheet').click();
+    await paper.waitFor();
+    assert.match(await paper.innerText(), /August Reed & Émilie Porter/);
+    assert.match(await paper.innerText(), /Page 207, line 14/);
+    assert.match(await paper.innerText(), /Page 36, line 2/);
+    assert.equal(reports.filter(path => path.endsWith('/sheet')).length, 1);
+    await save('family');
+    await preview.locator('select').selectOption('reed');
+    await paper.locator('h2').filter({ hasText: 'Ellis Reed' }).waitFor();
+    assert.doesNotMatch(await paper.innerText(), /Page 207, line 14/);
+    await button(preview, fr ? 'Fermer' : 'Close').click();
+    await preview.waitFor({ state: 'hidden' });
+    assert(await launch.evaluate(el => el === document.activeElement));
     assert.deepEqual(calls, before);
     assert.deepEqual(errors, []);
-    console.log(width + ': cited profile, formatted citation, privacy and clipboard fallback passed');
+    console.log(width + ': cited profile, formatted citation, privacy, clipboard fallback and print sheets passed');
   } catch (error) {
     await capture('error');
     throw error;

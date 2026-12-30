@@ -5,9 +5,11 @@ import {
   SourcesResolver,
   TreeSourcesResolver,
 } from './sources.resolver';
+import { FamilySheetController } from './family-sheet.controller';
 import { SourcesService } from './sources.service';
 
 @Module({
+  controllers: [FamilySheetController],
   providers: [
     SourcesResolver,
     CitationsResolver,

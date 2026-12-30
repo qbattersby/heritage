@@ -11,7 +11,7 @@ import './record-copy.css';
 
 type Person = PersonDetailQuery['person'];
 type Citation = NonNullable<EventItem['citations']>[number];
-export type Catalogue = ReadonlyMap<string, TreeSourcesQuery['tree']['sources'][number]>;
+export type Catalogue = ReadonlyMap<string, Omit<TreeSourcesQuery['tree']['sources'][number], 'notes'>>;
 
 export function eventOrder(event: EventItem) {
   return typeof event.dateSort === 'string' && event.dateSort
@@ -19,8 +19,8 @@ export function eventOrder(event: EventItem) {
 }
 
 export function referenceText(citation: Citation, sources: Catalogue | undefined, lang: Lang) {
-  const source = sources?.get(citation.source.id);
-  const title = source?.title.trim() || citation.source.title.trim() || (lang === 'fr' ? 'Source sans titre' : 'Untitled source');
+  const source: Partial<TreeSourcesQuery['tree']['sources'][number]> = sources?.get(citation.source.id) ?? citation.source;
+  const title = source.title?.trim() || citation.source.title.trim() || (lang === 'fr' ? 'Source sans titre' : 'Untitled source');
   const quality = citation.quality == null ? '' : (lang === 'fr' ? 'Fiabilité ' : 'Reliability ') + citation.quality + '/3';
   return [source?.author, title, source?.publication, source?.repository, citation.page, quality]
     .map(part => part?.trim()).filter(Boolean).map(part => decode(part!)).join(' · ');
@@ -28,7 +28,7 @@ export function referenceText(citation: Citation, sources: Catalogue | undefined
 
 // The report is an explicit selection of profile fields. Keep free-form notes,
 // contact fields, media paths and family members out of clipboard contents.
-export function reportName(person: Person, lang: Lang) {
+export function reportName(person: Pick<Person, 'namePrefix' | 'firstName' | 'lastName' | 'nameSuffix'>, lang: Lang) {
   return [person.namePrefix, person.firstName, person.lastName, person.nameSuffix].filter(Boolean).join(' ') ||
     (lang === 'fr' ? 'Personne sans nom' : 'Unnamed person');
 }

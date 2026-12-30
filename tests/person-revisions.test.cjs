@@ -13,6 +13,7 @@ const { PrismaPg } = api('@prisma/adapter-pg');
 const { PrismaClient } = api('./dist/generated/prisma/client.js');
 const { PersonsService } = api('./dist/persons/persons.service.js');
 const { EventsService } = api('./dist/events/events.service.js');
+const { FamilySheetController } = api('./dist/sources/family-sheet.controller.js');
 const { RevisionsController } = api('./dist/persons/revisions.controller.js');
 const { TreeAccessService } = api('./dist/auth/tree-access.service.js');
 const contributor = { id: 'tester', displayName: 'Rowan', role: 'MEMBER', email: 'excluded@example.test' };
@@ -195,4 +196,26 @@ test('shared image transcription enforces tree, role, actor, version, media type
   await assert.rejects(records.read(admin, 't', 'm'), { status: 404 });
   await db.media.delete({ where: { id: 'm' } });
   assert.equal(await db.transcription.count(), 0);
+});
+
+test('a viewer can print a single visible family, without contacts, notes or foreign records', async () => {
+  const sheets = new FamilySheetController(db, new TreeAccessService(db));
+  await db.treeMembership.updateMany({ data: { role: 'VIEWER' } });
+  await db.tree.create({ data: { id: 'private', name: 'Other', persons: { create: { id: 'foreign', firstName: 'Secret' } } } });
+  await db.person.update({ where: { id: 'p' }, data: { email: 'hidden@example.test', phone: 'hidden' } });
+  await db.union.create({ data: { treeId: 't', id: 'family', type: 'MARRIAGE',
+    partners: { create: [{ personId: 'p' }, { personId: 'foreign' }] },
+    events: { create: { id: 'ceremony', type: 'MARRIAGE', dateValue: '1870' } },
+  } });
+  for (const treeId of ['t', 'private']) {
+    await db.source.create({ data: { treeId, title: treeId === 't' ? 'Ledger' : 'Secret',
+      citations: { create: { eventId: 'ceremony', page: 'Page 8', quality: 0 } } } });
+  }
+  const result = await sheets.read(contributor, 't', 'family');
+  assert.equal(result.partners.length, 1);
+  assert.equal(result.partners[0].person.events[0].dateValue, '1850');
+  assert.equal(result.events[0].citations[0].quality, 0);
+  assert.doesNotMatch(JSON.stringify(result), /Secret|foreign|hidden|notes|email|phone|address/);
+  await assert.rejects(sheets.read(contributor, 'private', 'family'), { status: 403 });
+  await assert.rejects(sheets.read(admin, 'private', 'family'), { status: 404 });
 });

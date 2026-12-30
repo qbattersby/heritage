@@ -6,7 +6,8 @@ import type { PersonDetailQuery, UnionDetailQuery } from '../../generated/graphq
 import { displayName, enumLabel } from '../../lib/genealogy';
 import { useI18n } from '../../lib/i18n';
 import { icons } from '../../lib/icons';
-import { CopyMark, eventOrder as order, personText, referenceText, useRecordCopy } from './RecordCopy';
+import { RecordTools } from './RecordTools';
+import { CopyMark, eventOrder as order, referenceText, useRecordCopy } from './RecordCopy';
 import { RecordNotes, RecordText } from './RecordNotes';
 import { Media, Portrait, PhotoViewer, usePreviews, type Gallery } from './RecordMedia';
 import type { EventItem } from './EventList';
@@ -344,7 +345,6 @@ export function PersonProfile({ id, treeId, eventId, catalogue, onEdit, openPers
   const ready = !waiting && !error && p?.id === id && p.treeId === treeId;
   const places = useProfilePlaces(ready && onEdit ? p : undefined, catalogue);
   const citationSources = useCitationSources(treeId, ready ? p : undefined);
-  const { copy, fallback } = useRecordCopy();
   const position = useMemo(() => returnPositions.get(visit), [visit]);
   const [section, setSection] = useState(position ? 'family' : 'events');
   // Show the compact title only after the main name scrolls under the
@@ -442,15 +442,10 @@ export function PersonProfile({ id, treeId, eventId, catalogue, onEdit, openPers
             {showPlaces && <ProfileAction icon="places" action={() => onPlaces(id)}
               label={fr ? 'Voir les lieux' : 'View places'} short={fr ? 'Lieux' : 'Places'} />}
             <Edit onEdit={onEdit} />
-            <button type="button" className="profile-copy" aria-label={fr ? 'Copier les détails de la personne' : 'Copy person details'}
-              onClick={e => void copy(e.currentTarget, personText(p, citationSources.sources, lang),
-                fr ? 'Détails de la personne copiés' : 'Person details copied')}>
-              <CopyMark /><span>{fr ? 'Copier' : 'Copy'}</span>
-            </button>
+            <RecordTools person={p} sources={citationSources.sources} />
           </div>
         </div>
       </div>
-      {fallback}
       {onEdit && failed && <DraftNotice />}
       <nav className="profile-parts" aria-label={fr ? 'Dans ce profil' : 'On this profile'}>
         <div className="profile-index">

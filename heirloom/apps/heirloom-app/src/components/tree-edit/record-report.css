@@ -1,0 +1,63 @@
+/* Heritage. AGPL-3.0-only. */
+.report-view {
+  margin: auto; width: min(900px, 100% - 32px); max-width: none; max-height: 92dvh; padding: 0;
+  border: 1px solid var(--line); border-radius: 16px; background: var(--paper); color: var(--ink);
+  font-size: 15px; line-height: 1.5; overflow: hidden;
+}
+.report-view[open] { display: grid; grid-template-rows: auto minmax(0, 1fr); }
+.report-view::backdrop { background: #0d182b80; backdrop-filter: blur(4px); }
+.report-view > header { display: flex; align-items: center; gap: 8px; padding: 12px 16px 12px 28px; background: var(--panel); border-bottom: 1px solid var(--line); }
+.report-view > header h2 { font: 500 29px/1.1 var(--display-face); margin-right: auto; letter-spacing: -.02em; }
+.report-view button, .report-view select { min-height: 44px; min-width: 44px; border-radius: 8px; cursor: pointer; padding: 6px 12px; color: var(--teal); }
+.report-view button:hover { background: var(--soft); }
+.report-view button:focus-visible, .report-view select:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.report-view button svg { width: 18px; height: 18px; }
+.report-view .report-print { background: var(--teal); color: var(--on-action); padding-inline: 20px; font-weight: 600; }
+.report-view .report-print:hover { background: var(--hover-action); }
+.report-view button:disabled { opacity: .6; cursor: progress; }
+.report-page { overflow: auto; overscroll-behavior: contain; padding: 20px 28px 32px; }
+.report-page > p { margin: 0 0 16px; color: var(--muted); font-size: 14px; }
+.report-page label { position: relative; display: flex; align-items: center; gap: 12px; font-weight: 600; margin-bottom: 12px; }
+.report-page label svg { pointer-events: none; position: absolute; right: 12px; width: 18px; height: 18px; }
+.report-page select { appearance: none; padding-right: 38px; min-width: 0; width: 100%; font-weight: 400; background: var(--panel); border: 1px solid var(--edge); }
+.genealogy-paper {
+  color-scheme: light; background: white; color: #201f1c; font: 15px/1.45 system-ui, sans-serif;
+  overflow-wrap: anywhere; padding: clamp(22px, 5vw, 56px); box-shadow: var(--shadow);
+  font-variant-numeric: tabular-nums; border: 1px solid #ddd7ce;
+}
+.genealogy-paper header { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-bottom: 12px; border-bottom: 2px solid #243b5a; color: #243b5a; }
+.genealogy-paper header span { font: 500 24px/1.1 var(--display-face); }
+.genealogy-paper header strong { text-transform: uppercase; text-align: right; font-size: .75em; letter-spacing: .11em; }
+.genealogy-paper h2 { margin: 20px 0 4px; font: 500 2.4em/1.1 var(--display-face); letter-spacing: -.03em; text-wrap: balance; }
+.genealogy-paper h3 { font: 500 1.55em/1.2 var(--display-face); margin: 1em 0 .25em; color: #243b5a; border-bottom: 1px solid #bfb8aa; padding-bottom: .25em; }
+.genealogy-paper h4 { margin-top: .7em; font-weight: 650; }
+.genealogy-paper small { color: #57534a; font-size: .92em; font-weight: 400; }
+.paper-event { display: grid; grid-template-columns: minmax(0, 24%) minmax(0, 24%) 1fr; gap: 1em; padding: .32em 0; }
+.paper-event strong { font-weight: 550; }
+.genealogy-paper b { color: #80531a; font-weight: 600; }
+.paper-citations > div { display: flex; align-items: baseline; gap: .7em; padding-block: .34em; font-size: .92em; }
+.paper-citations b { flex: none; }
+.genealogy-paper footer { color: #5a564f; font-size: .84em; margin-top: 2em; padding-top: .6em; border-top: 1px solid #bfb8aa; }
+.paper-output { display: none; }
+@media screen and (max-width: 620px) {
+  .report-view { width: 100%; height: 100dvh; max-height: none; border: none; border-radius: 0; }
+  .report-view > header { padding: max(10px, env(safe-area-inset-top)) 6px 10px 16px; }
+  .report-view > header h2 { font-size: 22px; }
+  .report-view .report-print { padding-inline: 12px; }
+  .report-page { padding: 14px 12px max(20px, env(safe-area-inset-bottom)); }
+  .genealogy-paper { font-size: 14px; padding: 18px 14px; }
+  .genealogy-paper h2 { font-size: 1.9em; }
+  .paper-event { grid-template-columns: 1fr 1fr; gap: 3px 10px; padding-block: .5em; }
+  .paper-event > span:last-child { grid-column: 1 / -1; }
+}
+@media print {
+  @page { margin: 16mm; }
+  html:has(.paper-output), body:has(.paper-output) {
+    margin: 0; padding: 0; height: auto !important; overflow: visible !important; background: white; color-scheme: light;
+  }
+  body:has(.paper-output) > :not(.paper-output), .report-view::backdrop { display: none !important; }
+  .paper-output { display: block; }
+  .genealogy-paper { font-size: 10.5pt; padding: 0; box-shadow: none; border: 0; }
+  .genealogy-paper :is(h2, h3, h4) { break-after: avoid; }
+  .paper-member, .paper-event, .paper-citations > div { break-inside: avoid; }
+}
