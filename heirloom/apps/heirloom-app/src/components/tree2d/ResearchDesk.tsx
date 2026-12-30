@@ -11,6 +11,7 @@ import { recommend, starter, type Fact, type Resource } from './discovery';
 import { maxBytes, readBook, saveBook, states, validate, type Book, type Entry } from './notebook';
 import type { TaskLinks } from './ResearchTasks';
 import './research-desk.css';
+import './section-tabs.css';
 
 const ResearchTasks = lazy(() => import('./ResearchTasks').catch(() => ({ default: TasksUnavailable })));
 function TasksUnavailable() {
@@ -213,9 +214,12 @@ export function ResearchDesk({ treeId, person, people, families, evidence, book,
             {data && <p>{fr ? 'Événements sans citation' : 'Uncited events'} · {facts.filter(f => !f.cited).length}
               {missing && (fr ? ' · Parents à vérifier' : ' · Parentage to review')}</p>}</div>
         </section>
-        <nav className="desk-nav" aria-label={fr ? 'Recherche' : 'Research'}>
+        <nav className="desk-nav section-tabs" data-sections={tabs.length} aria-label={fr ? 'Recherche' : 'Research'}>
           {tabs.map(([key, name]) => <button key={key} type="button" aria-pressed={view === key}
-            onClick={() => switchTo(key)}>{name}</button>)}
+            onClick={() => switchTo(key)} aria-label={key === 'log' ? name : undefined}>
+            {key === 'log' ? <><span className="desk-log-full">{name}</span>
+              <span className="desk-log-short">{fr ? 'Journal' : 'Log'}</span></> : name}
+          </button>)}
         </nav>
         {view === 'matches' && !!surname && book.leads.some(l => l.surnames.some(s => fold(s) === surname)) &&
           <button type="button" className="desk-related" onClick={() => switchTo('leads')}>

@@ -11,6 +11,7 @@ import type { TreePerson } from './layout';
 import { Portrait, shortDate } from './PersonCard';
 import type { EvidenceAccess } from './research';
 import './hint-review.css';
+import './section-tabs.css';
 
 type Status = 'new' | 'saved' | 'dismissed';
 export type Decisions = Map<string, Exclude<Status, 'new'>>;
@@ -206,14 +207,14 @@ export function HintReview({ treeId, people, evidence, current, initialPerson, d
         </> : <>
           <p className="hint-intro">{fr ? 'Comparez les événements sans citation aux sources de cet arbre. Vous décidez de chaque ajout.' :
             'Compare uncited events with sources already in this tree. You decide what to link.'}</p>
-          {subject && <div className="hint-scope">
+          {subject && <div className="hint-scope" role="group" aria-label={fr ? 'Portée' : 'Scope'}>
             <button type="button" aria-pressed={!scoped} onClick={() => { setScoped(false); setNotice(''); }}>
               {fr ? 'Tout l’arbre' : 'Whole tree'}</button>
             <button type="button" aria-pressed={scoped} aria-label={fr ? 'Cette personne' : 'This person'} aria-description={displayName(subject)}
               onClick={() => { setScoped(true); setNotice(''); }}>{displayName(subject)}
               {subject.birthDate && ' · ' + shortDate(subject.birthDate, fr)}</button>
           </div>}
-          <div className="hint-filters" data-focus tabIndex={-1}>
+          <div className="hint-filters section-tabs" role="group" aria-label={fr ? 'État des indices' : 'Hint status'} data-focus tabIndex={-1}>
             {tabs.map(([key, label]) => <button key={key} type="button" aria-pressed={status === key}
               onClick={() => { setStatus(key); setLimit(25); setNotice(''); }}>{label}
               {evidence.data && catalogue && <span>{filter(key).length}</span>}</button>)}

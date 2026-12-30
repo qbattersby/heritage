@@ -9,12 +9,13 @@ import type { TreePerson, TreeUnion } from './layout';
 import type { EvidenceAccess, ResearchEvent } from './research';
 import { exactDate } from './timeline/years';
 import './research-desk.css';
+import './section-tabs.css';
 import './record-library.css';
 
 type Tab = 'saved' | 'recent' | 'dates';
 type Mark = { personId?: string; unionId?: string; eventId?: string };
 type Changed = { id: string; updatedAt: string };
-type Row = { name: string; label: string; id: string; family: boolean; event?: ResearchEvent; stamp?: string };
+type Row = { name: string; label: string; id: string; family: boolean; event?: ResearchEvent; stamp?: string; editedAt?: string };
 export type LibraryVisit = { tab?: Tab; month?: number; top?: number; focus?: string; limit?: number };
 type Props = {
   treeId: string; person: TreePerson; people: Map<string, TreePerson>; unions: TreeUnion[];
@@ -86,8 +87,8 @@ export default function Library({ treeId, person, people, unions, evidence, visi
     if (tab === 'recent') {
       const fmt = new Intl.DateTimeFormat(lang, { dateStyle: 'medium', timeStyle: 'short' });
       for (const item of latest ?? []) if (people.has(item.id))
-        rows.push({ ...profile(item.id), label: [birthLabel(people.get(item.id)?.birthDate, fr),
-          fmt.format(new Date(item.updatedAt))].filter(Boolean).join(' · ') });
+        rows.push({ ...profile(item.id), editedAt: item.updatedAt,
+          label: fmt.format(new Date(item.updatedAt)).replace(/ (AM|PM)$/, '\u00a0$1') });
       return { rows, options };
     }
     if (!data) return { rows, options };
@@ -164,7 +165,7 @@ export default function Library({ treeId, person, people, unions, evidence, visi
         <button aria-label={t('close')} onClick={onClose}><Icon name="close" /></button>
       </header>
       <div className="desk-content" ref={body}>
-        <div className="desk-nav">{(Object.keys(tabs) as Tab[]).map(id =>
+        <div className="desk-nav section-tabs" role="group" aria-labelledby="library-heading">{(Object.keys(tabs) as Tab[]).map(id =>
           <button key={id} aria-pressed={tab === id} disabled={saving} onClick={() => {
             if (id !== tab) { setMarks(undefined); setLatest(undefined); }
             setTab(id); setNotice(''); setLimit(30); body.current!.scrollTop = 0;
@@ -199,7 +200,13 @@ export default function Library({ treeId, person, people, unions, evidence, visi
           {rows.slice(0, limit).map(row => <div className="library-row" key={key(row)}>
             <button className="library-link" ref={visit.focus === key(row) ? selected : null} onClick={() => open(row)}>
               {row.stamp ? <span className="library-date">{row.stamp}</span> : row.family ? <Icon name="family" /> : <Portrait person={people.get(row.id)!} />}
-              <span><strong>{row.name}</strong><small>{row.label}</small></span><Icon name="next" />
+              {row.editedAt ? <span>
+                <span className="library-identity"><strong>{row.name}</strong>
+                  {people.get(row.id)?.birthDate && <small>{birthLabel(people.get(row.id)?.birthDate, fr)}</small>}
+                </span>
+                <time dateTime={row.editedAt}>{row.label}</time>
+              </span> : <span><strong>{row.name}</strong><small>{row.label}</small></span>}
+              <Icon name="next" />
             </button>
             {tab === 'saved' && <button disabled={saving} aria-label={(fr ? 'Retirer' : 'Remove') + ' · ' + row.name + ' · ' + row.label}
               onClick={() => change(row, false)}>{fr ? 'Retirer' : 'Remove'}</button>}

@@ -331,6 +331,7 @@ async function exercise(br, phone) {
   assert((await p.locator('.atlas-timeline').innerText()).includes('Kingston, Canada'));
   await p.goBack();
   await tabs.nth(1).click();
+  await require('./section-tabs.cjs')(p.locator('.atlas-tabs'));
   assert.equal(await p.locator('.atlas-list li').count(),2);
   assert((await p.locator('.atlas-list').innerText()).includes('Ontario, USA'));
   await mode(false);

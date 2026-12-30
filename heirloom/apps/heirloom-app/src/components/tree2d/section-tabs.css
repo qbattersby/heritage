@@ -1,0 +1,47 @@
+/* Heritage. The same section controls in the library, research, hints and places. */
+.section-tabs {
+  display: flex;
+  align-items: stretch;
+  gap: 0 20px;
+  box-shadow: inset 0 -1px var(--line);
+  overflow-x: auto;
+  overscroll-behavior-inline: contain;
+}
+.section-tabs > button[aria-pressed] {
+  position: relative;
+  flex-shrink: 0;
+  justify-content: center;
+  gap: 6px;
+  min-width: 44px;
+  min-height: 50px;
+  padding: 8px 4px;
+  border-radius: 0;
+  color: var(--muted);
+  background: transparent;
+  font-size: var(--tab-size, 15px);
+  font-weight: 500;
+  letter-spacing: inherit;
+  line-height: 1.35;
+  white-space: nowrap;
+}
+.section-tabs > button[aria-pressed=true] { color: var(--teal); }
+.section-tabs > button[aria-pressed=true]::after {
+  content: "";
+  position: absolute;
+  inset: auto 3px 0;
+  height: 2px;
+  background: var(--brass);
+}
+.section-tabs > button[aria-pressed]:focus-visible { outline: 2px solid var(--focus); outline-offset: -3px; }
+.section-tabs > button:disabled { color: var(--muted); opacity: .7; }
+.section-tabs > button > span:only-child { font-variant-numeric: tabular-nums; font-size: .92em; font-weight: 450; }
+@media (hover: hover) {
+  .section-tabs > button[aria-pressed=false]:enabled:hover { color: var(--brass); }
+}
+@media (max-width: 550px) {
+  .section-tabs { --tab-size: 14px; justify-content: space-between; gap: 0; }
+  .section-tabs > button[aria-pressed] { min-height: 48px; }
+}
+@media (forced-colors: active) {
+  .section-tabs > button[aria-pressed=true] { border-bottom: 2px solid Highlight; }
+}
