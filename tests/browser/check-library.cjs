@@ -29,6 +29,11 @@ async function check(engine, width, fr, guest = false) {
     const shoot = async name => {
       assert(await dialog.evaluate(el => [el, ...el.querySelectorAll('.desk-content, button')].every(n =>
         n.scrollWidth <= n.clientWidth + 1) && el.matches(':modal')));
+      await dialog.evaluate(async el => {
+        await document.fonts.ready;
+        await Promise.all([...el.querySelectorAll('img')].filter(img => img.getBoundingClientRect().top < innerHeight)
+          .map(img => img.decode().catch(() => {})));
+      });
       if (process.env.LIBRARY_SHOTS) await page.screenshot({ path: process.env.LIBRARY_SHOTS + '/' + width + '-' + name + '.png' });
     };
     await page.goto(origin + '/trees/sample');
@@ -64,6 +69,9 @@ async function check(engine, width, fr, guest = false) {
     await rows.nth(2).waitFor({ state: 'detached' });
     await button(dialog, fr ? 'Modifications' : 'Recent changes').click();
     await rows.nth(4).waitFor();
+    const namesakes = rows.filter({ hasText: 'August Reed' });
+    assert.equal(await namesakes.filter({ hasText: '1930' }).count(), 1);
+    assert.equal(await namesakes.filter({ hasText: '1960' }).count(), 1);
     await shoot('recent');
     await button(dialog, fr ? 'Calendrier' : 'Calendar').click();
     await rows.filter({ hasText: 'August Reed' }).waitFor();

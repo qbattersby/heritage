@@ -4,7 +4,7 @@ import { useAuth } from '../../lib/auth';
 import { displayName, enumLabel } from '../../lib/genealogy';
 import { useI18n } from '../../lib/i18n';
 import { Icon } from '../Header';
-import { Portrait } from './PersonCard';
+import { Portrait, birthLabel } from './PersonCard';
 import type { TreePerson, TreeUnion } from './layout';
 import type { EvidenceAccess, ResearchEvent } from './research';
 import { exactDate } from './timeline/years';
@@ -80,12 +80,14 @@ export default function Library({ treeId, person, people, unions, evidence, visi
     new Date(2000, m, 1).toLocaleDateString(lang, { month: 'long' })), [lang]);
   const { rows, options } = useMemo(() => {
     const name = (id: string) => displayName(people.get(id)) || (fr ? 'Sans nom' : 'Unnamed');
-    const profile = (id: string): Row => ({ id, family: false, name: name(id), label: fr ? 'Profil' : 'Profile' });
+    const profile = (id: string): Row => ({ id, family: false, name: name(id),
+      label: [fr ? 'Profil' : 'Profile', birthLabel(people.get(id)?.birthDate, fr)].filter(Boolean).join(' · ') });
     const options: Row[] = [], rows: Row[] = [];
     if (tab === 'recent') {
       const fmt = new Intl.DateTimeFormat(lang, { dateStyle: 'medium', timeStyle: 'short' });
       for (const item of latest ?? []) if (people.has(item.id))
-        rows.push({ ...profile(item.id), label: fmt.format(new Date(item.updatedAt)) });
+        rows.push({ ...profile(item.id), label: [birthLabel(people.get(item.id)?.birthDate, fr),
+          fmt.format(new Date(item.updatedAt))].filter(Boolean).join(' · ') });
       return { rows, options };
     }
     if (!data) return { rows, options };
