@@ -33,7 +33,7 @@ import { Portrait, shortDate, sidebarBirthDate } from '../components/tree2d/Pers
 import '../components/tree2d/family.css';
 import '../components/tree2d/workspace.css';
 import { FanChart } from '../components/tree2d/FanChart';
-import { useTreeNavigation } from '../components/tree2d/navigation';
+import { isTimeline, useTreeNavigation } from '../components/tree2d/navigation';
 import { TreeCanvas } from '../components/tree2d/TreeCanvas';
 import {
   type TreePerson,
@@ -64,6 +64,29 @@ function PlacesUnavailable() {
 // A lost connection while fetching the optional bundle must never take down
 // the rest of the tree or discard a draft in this tab.
 const Places = lazy(() => import('../components/tree2d/places/Places').catch(() => ({ default: PlacesUnavailable })));
+
+function TimelineStatus({ onClose, failed }: { onClose(): void; failed?: boolean }) {
+  const { lang, t } = useI18n();
+  const fr = lang === 'fr';
+  const dialog = useRef<HTMLDialogElement>(null);
+  useLayoutEffect(() => {
+    const el = dialog.current!;
+    el.showModal();
+    return () => el.close();
+  }, []);
+  return <dialog ref={dialog} className="family-search" aria-label={fr ? 'Chronologie' : 'Timeline'}
+    onCancel={event => { event.preventDefault(); onClose(); }}>
+    <div className="family-row">
+      <p role={failed ? 'alert' : 'status'}>{failed ?
+        (fr ? 'Chronologie indisponible. Rechargez la page pour réessayer.' : 'Timeline unavailable. Reload the page to try again.') :
+        (fr ? 'Chargement…' : 'Loading…')}</p>
+      <button type="button" onClick={onClose} aria-label={t('close')}><Icon name="close" /></button>
+    </div>
+  </dialog>;
+}
+const Timeline = lazy(() => import('../components/tree2d/timeline/Timeline').catch(() => ({
+  default: (props: { onClose(): void }) => <TimelineStatus failed onClose={props.onClose} />,
+})));
 
 const addLabelClass =
   'flex flex-col gap-1 text-xs font-medium text-stone-500 dark:text-stone-400';
@@ -346,7 +369,7 @@ function TreeBrowser({ id }: { id: string }) {
   const {
     popup, setPopup, view: requestedView, setView, focus, jump, trail, fanGen, setFanGen, cameraRef,
     selected, select, recent, familyScroll, pedigreeRef, placesRef, setPlaceDrill, forPerson,
-    panel: requested, setPanel, priorProfile, setConnection, visitPerson, deleted, isActive, fanCameraRef,
+    panel: requested, setPanel, priorProfile, previousTimeline, setConnection, visitPerson, deleted, isActive, fanCameraRef,
   } = useTreeNavigation(id);
   const view = requestedView === 'places' && !canEdit ? 'family' : requestedView;
   const tree = error ? undefined : data?.tree;
@@ -532,7 +555,7 @@ function TreeBrowser({ id }: { id: string }) {
     setPanel(visit);
   }
   const gallery = {
-    photoId: popup && typeof popup === 'object' ? popup.photo : null,
+    photoId: popup && typeof popup === 'object' && 'photo' in popup ? popup.photo : null,
     onPhoto: (photo: string | null) => setPopup(photo ? { photo } : null),
   };
   function union(id: string, eventId?: string) { setPanel({ kind: 'union', id, eventId }); }
@@ -792,6 +815,11 @@ function TreeBrowser({ id }: { id: string }) {
             <p>{fr ? 'Aucun proche enregistré.' : 'No immediate relatives recorded.'}</p>}
         </div>}
       </div>}
+      {evidence && !editing && isTimeline(popup) && menuPerson &&
+        <Suspense fallback={<TimelineStatus onClose={() => setPopup(null)} />}>
+          <Timeline person={menuPerson} people={people} families={families} unions={treeUnions}
+            evidence={evidence} visit={popup.timeline} onClose={() => setPopup(null)} onProfile={profile} onUnion={union} />
+        </Suspense>}
       {evidence && !editing && popup === 'research' && menuPerson &&
         <ResearchDesk treeId={id} person={menuPerson} people={people} families={families}
           evidence={evidence} book={book} update={setBook} onClose={() => setPopup(null)} />}
@@ -823,6 +851,10 @@ function TreeBrowser({ id }: { id: string }) {
             <button type="button" aria-haspopup="dialog" onClick={() => setPopup('guide')}>
               {fr ? 'Guide de l’arbre' : 'Tree guide'}<Icon name="guide" />
             </button>
+            {canEdit && menuPerson && <button type="button" aria-haspopup="dialog" disabled={editing}
+              onClick={() => setPopup({ timeline: {} })}>
+              {fr ? 'Chronologie' : 'Timeline'}<Icon name="timeline" />
+            </button>}
             {canEdit && menuPerson && <button aria-haspopup="dialog" disabled={editing} onClick={() => setPopup('research')}>
               {fr ? 'Recherche' : 'Research'}<Icon name="guide" />
             </button>}
@@ -943,7 +975,10 @@ function TreeBrowser({ id }: { id: string }) {
             });
           }}>
           <div className="family-row">
-            {reading && <button className="profile-return" type="button"
+            {previousTimeline && canEdit ? <button type="button" className="profile-return" onClick={previousTimeline}
+              aria-label={fr ? 'Retour à la chronologie' : 'Back to timeline'}>
+              <Icon name="left" />{fr ? 'Chronologie' : 'Timeline'}
+            </button> : reading && <button className="profile-return" type="button"
               onClick={previousProfile ? previousProfile.back : () => setPanel(null)}>
               <Icon name="left" />
               {previousProfile ? (fr ? 'Profil précédent' : 'Previous profile') : (fr ? 'Retour à l’arbre' : 'Back to tree')}

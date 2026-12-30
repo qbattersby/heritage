@@ -234,6 +234,9 @@ heirloom/apps/heirloom-app/src/components/tree2d/research-desk.css
 heirloom/apps/heirloom-app/src/components/tree2d/research-tasks.css
 heirloom/apps/heirloom-app/src/components/tree2d/research.ts
 heirloom/apps/heirloom-app/src/components/tree2d/scene.ts
+heirloom/apps/heirloom-app/src/components/tree2d/timeline/Timeline.tsx
+heirloom/apps/heirloom-app/src/components/tree2d/timeline/timeline.css
+heirloom/apps/heirloom-app/src/components/tree2d/timeline/years.ts
 heirloom/apps/heirloom-app/src/components/tree2d/transitions.css
 heirloom/apps/heirloom-app/src/components/tree2d/viewport.ts
 heirloom/apps/heirloom-app/src/components/tree2d/workspace.css
@@ -333,6 +336,7 @@ tests/browser/check-relatives.cjs
 tests/browser/check-research-tasks.cjs
 tests/browser/check-research.cjs
 tests/browser/check-selects.cjs
+tests/browser/check-timeline.cjs
 tests/browser/check-web-backup.cjs
 tests/browser/check-workspace.cjs
 tests/browser/check.cjs

@@ -11,6 +11,7 @@ import { Portrait } from './tree2d/PersonCard';
 
 const shape = {
   locate: 'M4 12a8 8 0 1 0 16 0 8 8 0 1 0-16 0M12 1v5M12 18v5M1 12h5m12 0h5M10 12a2 2 0 1 0 4 0 2 2 0 1 0-4 0',
+  timeline: 'M5 3v18M3 6h4m-4 6h4m-4 6h4M11 6h10M11 12h6M11 18h8',
   hint: 'M4 20c1-5 5-10 11-12M6 15C2 6 12 4 20 3c0 10-3 17-12 15',
   home: 'M3 10 12 3l9 7v10H3V10Zm6 10v-7h6v7',
   sources: 'M6 3h12v18H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2ZM4 19a2 2 0 0 1 2-2h12M8 7h6M8 10h4',
