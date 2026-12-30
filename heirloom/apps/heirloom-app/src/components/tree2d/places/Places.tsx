@@ -293,9 +293,6 @@ function Explorer({ people, unions, families, focusId, selectedId, onSelect, onP
           </div>}
           <div className="atlas-summary">
             <span aria-live="polite">{empty ? '' : events(matches.count) + (subtotal < matches.count ? fr ? ' au total' : ' total' : '')}</span>
-            {!empty && matches.privateInScope && <button type="button" onClick={edit} aria-haspopup="dialog">
-              {fr ? 'Profils historiques' : 'Historical profiles'}
-            </button>}
           </div>
         </div>
         <div className="atlas-content">

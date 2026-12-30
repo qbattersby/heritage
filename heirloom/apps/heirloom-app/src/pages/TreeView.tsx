@@ -21,7 +21,6 @@ import { UnionPanel } from '../components/tree-edit/UnionPanel';
 import { useResearch } from '../components/tree2d/research';
 import { TreeIdentity, isReference, treeAccess } from '../components/tree2d/TreeIdentity';
 import { HintReview, type Decisions } from '../components/tree2d/HintReview';
-import { ResearchDesk } from '../components/tree2d/ResearchDesk';
 import type { Book } from '../components/tree2d/notebook';
 import { TreeGuide } from '../components/tree2d/TreeGuide';
 import { Finder, Connection } from '../components/tree2d/Finder';
@@ -65,7 +64,7 @@ function PlacesUnavailable() {
 // the rest of the tree or discard a draft in this tab.
 const Places = lazy(() => import('../components/tree2d/places/Places').catch(() => ({ default: PlacesUnavailable })));
 
-function TimelineStatus({ onClose, failed }: { onClose(): void; failed?: boolean }) {
+function ToolStatus({ title, onClose, failed }: { title: [string, string]; onClose(): void; failed?: boolean }) {
   const { lang, t } = useI18n();
   const fr = lang === 'fr';
   const dialog = useRef<HTMLDialogElement>(null);
@@ -74,18 +73,22 @@ function TimelineStatus({ onClose, failed }: { onClose(): void; failed?: boolean
     el.showModal();
     return () => el.close();
   }, []);
-  return <dialog ref={dialog} className="family-search" aria-label={fr ? 'Chronologie' : 'Timeline'}
+  const name = title[fr ? 1 : 0];
+  return <dialog ref={dialog} className="family-search" aria-label={name}
     onCancel={event => { event.preventDefault(); onClose(); }}>
     <div className="family-row">
       <p role={failed ? 'alert' : 'status'}>{failed ?
-        (fr ? 'Chronologie indisponible. Rechargez la page pour réessayer.' : 'Timeline unavailable. Reload the page to try again.') :
+        name + (fr ? ' indisponible. Enregistrez votre travail avant de recharger la page.' : ' unavailable. Save your work before reloading the page.') :
         (fr ? 'Chargement…' : 'Loading…')}</p>
       <button type="button" onClick={onClose} aria-label={t('close')}><Icon name="close" /></button>
     </div>
   </dialog>;
 }
+const ResearchDesk = lazy(() => import('../components/tree2d/ResearchDesk').then(module => ({ default: module.ResearchDesk })).catch(() => ({
+  default: (props: { onClose(): void }) => <ToolStatus title={['Research', 'Recherche']} failed onClose={props.onClose} />,
+})));
 const Timeline = lazy(() => import('../components/tree2d/timeline/Timeline').catch(() => ({
-  default: (props: { onClose(): void }) => <TimelineStatus failed onClose={props.onClose} />,
+  default: (props: { onClose(): void }) => <ToolStatus title={['Timeline', 'Chronologie']} failed onClose={props.onClose} />,
 })));
 
 const addLabelClass =
@@ -816,13 +819,15 @@ function TreeBrowser({ id }: { id: string }) {
         </div>}
       </div>}
       {evidence && !editing && isTimeline(popup) && menuPerson &&
-        <Suspense fallback={<TimelineStatus onClose={() => setPopup(null)} />}>
+        <Suspense fallback={<ToolStatus title={['Timeline', 'Chronologie']} onClose={() => setPopup(null)} />}>
           <Timeline person={menuPerson} people={people} families={families} unions={treeUnions}
             evidence={evidence} visit={popup.timeline} onClose={() => setPopup(null)} onProfile={profile} onUnion={union} />
         </Suspense>}
       {evidence && !editing && popup === 'research' && menuPerson &&
-        <ResearchDesk treeId={id} person={menuPerson} people={people} families={families}
-          evidence={evidence} book={book} update={setBook} onClose={() => setPopup(null)} />}
+        <Suspense fallback={<ToolStatus title={['Research', 'Recherche']} onClose={() => setPopup(null)} />}>
+          <ResearchDesk treeId={id} person={menuPerson} people={people} families={families}
+            evidence={evidence} book={book} update={setBook} onClose={() => setPopup(null)} />
+        </Suspense>}
       {evidence && !editing && (popup === 'hints' || (popup === 'personHints' && reading)) &&
         <HintReview treeId={id} people={people} evidence={evidence}
           initialPerson={popup === 'personHints' && reading ? panel.id : undefined}
