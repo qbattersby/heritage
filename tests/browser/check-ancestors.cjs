@@ -140,10 +140,10 @@ async function features(br) {
   await node(p,2).focus();
   await p.keyboard.press('ArrowUp');
   assert.equal(await p.locator('.ancestor-node:focus').getAttribute('data-slot'),'4');
-  await p.keyboard.press('Enter');
+  await p.keyboard.press('Space');
   await assertSelected(p,4,'Simon Reed');
   assert.match(await p.locator('.fan-preview').innerText(),/August Reed/);
-  await node(p,6).press('Enter');
+  await node(p,6).press('Space');
   await assertSelected(p,6,'Simon Reed');
   assert.match(await p.locator('.fan-preview').innerText(),/Diana Willow/);
   await snap(p,'selected');
@@ -201,6 +201,58 @@ async function features(br) {
   await p.close();
   console.log('Repeated and alternate branches, cycle, arrow navigation, evidence retry, list and Center passed');
 }
+async function visit(br) {
+  for (const width of [1280,390]) {
+    const {p,calls,errors}=await open(br,{width});
+    const root=name=>p.locator('.ancestor-node[aria-current=true][aria-label^="'+name+'"]').waitFor();
+    for(const view of ['Fan','Pedigree']){
+      if(view==='Pedigree'){
+        await button(p,view).click();
+        await p.locator('.ancestor-pedigree').waitFor();
+      }
+      await selectLens(p,'Birth years');
+      await root('Arlo Reed');
+      await paint(p);
+      const old=await zoomCoords(p);
+      const parent=node(p,2);
+      assert.equal(await parent.getAttribute('data-read-at'),null);
+      if(width===1280){
+        const r=await parent.boundingBox();
+        const x=r.x+r.width/2,y=r.y+r.height/2;
+        await p.mouse.move(x,y);
+        await p.mouse.down();
+        await p.mouse.move(x+22,y,{steps:4});
+        await p.mouse.up();
+        await paint(p);
+        await root('Arlo Reed');
+        assert.equal(await p.locator('.fan-preview').count(),0);
+        await parent.click();
+      }else await parent.tap();
+      await root('August Reed');
+      await p.getByText('Year unknown',{exact:true}).waitFor();
+      assert.equal(await p.locator('.fan-preview').count(),0);
+      await snap(p,'centered-'+view+'-'+width);
+      await node(p,2).focus();
+      await p.keyboard.down('Enter');
+      await root('Simon Reed');
+      await p.keyboard.down('Enter');
+      await p.keyboard.up('Enter');
+      await paint(p);
+      assert.deepEqual(calls,['TreeCanvas'],'Holding Enter opened a profile');
+      await p.locator('.ancestor-root:focus').waitFor();
+      await button(p,'Back').click();
+      await root('August Reed');
+      await button(p,'Back').click();
+      await root('Arlo Reed');
+      await paint(p);
+      assert.deepEqual(await zoomCoords(p),old);
+    }
+    assert.deepEqual(calls,['TreeCanvas']);
+    assert.deepEqual(errors,[]);
+    await p.close();
+  }
+  console.log('Direct click, touch, drag guard, Enter, focus, chart settings and two Back steps passed');
+}
 async function empty(br) {
   const {p,calls,errors}=await open(br,{depth:0,width:320,height:568});
   for (const view of ['Fan','Pedigree']) {
@@ -255,7 +307,7 @@ async function wheel(br) {
     await paint(p);
     const readable=await chart.boundingBox();
     assert((await node(p,2).locator('text tspan').allTextContents()).join(' ').includes('August Reed'));
-    await node(p,2).click();
+    await node(p,2).click({modifiers:['Shift']});
     await assertSelected(p,2,'August Reed');
     await paint(p);
     assert.deepEqual(await chart.boundingBox(),readable,'Selecting a readable name moved the chart');
@@ -421,7 +473,8 @@ async function compact(br) {
     await snap(p,'viewer-options-'+width);
     await p.keyboard.press('Escape');
     await p.locator('.ancestor-dialog').waitFor({state:'detached'});
-    await node(p,3).tap();
+    await button(p,'Ancestor list').tap();
+    await p.locator('.ancestor-matches b').nth(1).tap();
     await assertSelected(p,3);
     await snap(p,'viewer-selected-'+width);
     await button(p,'Pedigree').click();
@@ -442,9 +495,9 @@ async function compact(br) {
 async function main() {
   fs.mkdirSync(shots,{recursive:true});
   const br=await (process.env.WEBKIT?webkit.launch():chromium.launch(chromeOptions));
-  const cases={features,wheel,magnify,dense,compact,gallery,pinch,language,empty};
+  const cases={features,visit,wheel,magnify,dense,compact,gallery,pinch,language,empty};
   try {
-    const checks='features wheel magnify dense compact language empty'+(process.env.WEBKIT?'':' pinch');
+    const checks='features visit wheel magnify dense compact language empty'+(process.env.WEBKIT?'':' pinch');
     for(const test of (process.env.CHECKS||checks).split(' '))await cases[test](br);
   } finally { await br.close(); }
 }

@@ -564,7 +564,7 @@ function TreeBrowser({ id }: { id: string }) {
   while (history.length && history.at(-1)?.id === current?.id) history.pop();
   const previousPerson = history.at(-1);
   const activeProfile = useRef<HTMLButtonElement>(null);
-  const keyboardVisit = useRef(false);
+  const keyboardVisit = useRef<'chart' | 'profile' | null>(null);
   const previewOrigin = useRef<HTMLElement | null>(null);
   const preview = selected && selected !== current?.id ? people.get(selected) : undefined;
   const subject = preview ?? current;
@@ -577,7 +577,10 @@ function TreeBrowser({ id }: { id: string }) {
   }
   function visit(pid: string, back = false) {
     previewOrigin.current = null;
-    keyboardVisit.current = !!document.activeElement?.matches(':focus-visible');
+    const origin = document.activeElement;
+    keyboardVisit.current = origin?.matches(':focus-visible')
+      ? origin.matches('.ancestor-node') ? 'chart' : 'profile'
+      : null;
     visitPerson(current?.id, pid, back ? history : undefined);
   }
   function profile(pid: string, eventId?: string, source?: Element | null) {
@@ -670,12 +673,16 @@ function TreeBrowser({ id }: { id: string }) {
       }
     } else if (returnTo.current || keyboardVisit.current) {
       const previous = returnTo.current;
+      // Keep arrows working on the new generation. A held Enter must
+      // never activate the Profile button as the chart is replaced.
+      const chart = keyboardVisit.current === 'chart'
+        ? stage.current?.querySelector<SVGElement | HTMLElement>('.ancestor-root, .ancestor-empty') : null;
       const target = previous?.isConnected && previous !== document.body && previous.getClientRects().length
-        ? previous : activeProfile.current;
+        ? previous : chart ?? activeProfile.current;
       target?.focus({ preventScroll: true });
       returnTo.current = null;
     }
-    keyboardVisit.current = false;
+    keyboardVisit.current = null;
   }, [panel, jump]);
 
   // Leave Ant confirmation dialogs in their own portal. Within the overlay,

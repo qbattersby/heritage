@@ -1,4 +1,4 @@
-/* Heirloom Family, 2026-12-28. AGPL-3.0-only. */
+/* Heirloom Family, 2026-12-30. AGPL-3.0-only. */
 import {
   useEffect, useEffectEvent, useId, useLayoutEffect, useMemo, useRef, useState,
   type ComponentType, type KeyboardEvent, type PointerEvent, type SVGProps,
@@ -78,7 +78,7 @@ export type DiagramProps = {
 type ViewProps = AncestorProps & { horizontal?: boolean; Diagram: ComponentType<DiagramProps> };
 
 export function AncestorChart({
-  people, families, focusId, selectedId, onSelect, onGeneration, maxGen, fanCameraRef,
+  people, families, focusId, selectedId, onSelect, onFocus, onGeneration, maxGen, fanCameraRef,
   horizontal = false, Diagram, evidence, dialog, setDialog,
 }: ViewProps) {
   const fr = useI18n().lang === 'fr';
@@ -118,12 +118,12 @@ export function AncestorChart({
   const optionsLabel = fr ? 'Options du graphique' : 'Chart options';
   const generations = fr ? 'Générations' : 'Generations';
   const hint = fr
-    ? 'Utilisez les flèches pour parcourir les générations et Entrée pour sélectionner.'
-    : 'Use arrow keys to move through generations and Enter to select.';
+    ? 'Parcourez les générations avec les flèches. Entrée pour centrer, Espace pour un aperçu.'
+    : 'Use arrow keys to move through generations, Enter to center and Space to preview.';
   const groupOptions = tree.groups.size > 0 || tree.cycle || tree.extra;
 
   const frame = useRef<HTMLDivElement>(null);
-  const [size, setSize] = useState({ w: 0, h: 0 });
+  const [size, setSize] = useState(saved?.size ?? { w: 0, h: 0 });
   const [scale, setScale] = useState(saved?.zoom || undefined);
   const grid = useMemo(() => generationLayout(tree), [tree]);
   const shape = chartGeometry(size, grid, horizontal);
@@ -155,7 +155,10 @@ export function AncestorChart({
   useLayoutEffect(() => {
     const el = frame.current;
     if (!el) return;
-    const resize = () => setSize({ w: el.clientWidth, h: el.clientHeight });
+    const resize = () => {
+      const w = el.clientWidth, h = el.clientHeight;
+      setSize(old => old.w === w && old.h === h ? old : { w, h });
+    };
     const observer = new ResizeObserver(resize);
     observer.observe(el);
     resize();
@@ -211,7 +214,7 @@ export function AncestorChart({
   });
   useLayoutEffect(() => {
     if (!size.w || !size.h) return;
-    fanCameraRef.current = { focusId, zoom, parentChoice: choices, lens: appearance,
+    fanCameraRef.current = { focusId, zoom, size, parentChoice: choices, lens: appearance,
       occurrence: selected && String(selected.slot), selected: selected?.person.id,
       centre: centre.current ?? shape.centre };
   }, [fanCameraRef, focusId, zoom, choices, appearance, selected, size]);
@@ -302,13 +305,20 @@ export function AncestorChart({
     if (pointers.current.delete(event.pointerId)) startGesture(event.currentTarget);
   }
 
+  function activate(entry: Ancestor, preview: boolean) {
+    // A shape without a readable label must reveal its name before a visit.
+    if (preview || !entry.depth || slotNode(entry.slot)?.hasAttribute('data-read-at')) choose(entry);
+    else onFocus(entry.person.id);
+  }
+
   function keyDown(event: KeyboardEvent<SVGGElement>, entry: Ancestor) {
     const next = nextSlot(tree, entry, event.key, horizontal);
     if (next != null) {
       setCursor(next);
       focusSlot(next);
-    } else if (event.key === 'Enter' || event.key === ' ') choose(entry);
-    else if (event.key === '+' || event.key === '=') magnify(zoom * 1.5);
+    } else if (event.key === 'Enter' || event.key === ' ') {
+      if (!event.repeat) activate(entry, event.key === ' ' || event.shiftKey);
+    } else if (event.key === '+' || event.key === '=') magnify(zoom * 1.5);
     else if (event.key === '-') magnify(zoom / 1.5);
     else if (event.key === '0') fit();
     else if (event.key === 'Escape' && selected) onSelect(null);
@@ -327,7 +337,7 @@ export function AncestorChart({
       'aria-label': caption(person, fr), 'aria-description': detail,
       'aria-current': depth ? undefined : true, 'aria-pressed': selected?.slot === slot, style: { color: depth ? color(entry) : colors[0] },
       onFocus: () => setCursor(slot),
-      onClick: event => { if (!event.detail || !moved.current) choose(entry); },
+      onClick: event => { if (!event.detail || !moved.current) activate(entry, event.shiftKey); },
       onKeyDown: event => keyDown(event, entry),
     };
   }
@@ -384,7 +394,7 @@ export function AncestorChart({
           ? <div className="ancestor-paper" style={{ width: Math.min(shape.width * zoom, shape.maxWidth), height: Math.min(shape.height * zoom, shape.maxHeight) }}>
             <Diagram tree={tree} grid={grid} shape={shape} zoom={zoom} trace={trace} node={node} />
           </div>
-          : <div className="ancestor-empty"><strong>{tree.cycle ? (fr ? 'Boucle dans les liens familiaux' : 'Circular parent link') :
+          : <div className="ancestor-empty" tabIndex={-1}><strong>{tree.cycle ? (fr ? 'Boucle dans les liens familiaux' : 'Circular parent link') :
             (fr ? 'Aucun parent enregistré' : 'No parents recorded')}</strong>
             <span>{fr ? 'Choisissez une autre personne pour voir sa lignée.' : 'Choose another person to explore their ancestors.'}</span></div>)}
       </div>

@@ -1,4 +1,4 @@
-/* Modified 2026-12-28 for the private family browser. AGPL-3.0-only. */
+/* Modified 2026-12-30 for the private family browser. AGPL-3.0-only. */
 import { useLayoutEffect, useMemo } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useAuth, type AuthUser } from '../../lib/auth';
@@ -18,6 +18,7 @@ type Camera = { x: number; y: number; scale: number } | null;
 export type FanCamera = {
   focusId: string;
   zoom: number;
+  size?: { w: number; h: number };
   centre: { x: number; y: number };
   selected?: string;
   parentChoice: Map<string, string>;
@@ -257,6 +258,12 @@ export function useTreeNavigation(treeId: string) {
     if (back && before && !before.panel && !before.selected && before.focus === id && before.view === place.view)
       return retreat(1);
     const stop = back?.at(-1);
+    // Keep chart settings and seed the first render with the measured frame.
+    // Pan, zoom and occurrence belong to the old root and return with Back.
+    const chart = (saved: FanCamera | null) => !stop && saved ? {
+      focusId: id, parentChoice: saved.parentChoice, lens: saved.lens, size: saved.size,
+      zoom: 0, centre: { x: .5, y: .5 },
+    } : null;
     const trail = back ? back.slice(0, -1) : current && current !== id
       ? [...place.trail.slice(-99), {
           id: current, camera: place.cameraRef.current, family: place.familyScroll.current,
@@ -267,7 +274,8 @@ export function useTreeNavigation(treeId: string) {
     move({
       trail, focus: id, selected: null, jump: ++request, panel: null,
       cameraRef: { current: stop?.camera ?? null }, familyScroll: { current: stop?.family ?? 0 },
-      fanCameraRef: { current: stop?.fan ?? null }, pedigreeRef: { current: stop?.pedigree ?? null },
+      fanCameraRef: { current: stop?.fan ?? chart(place.fanCameraRef.current) },
+      pedigreeRef: { current: stop?.pedigree ?? chart(place.pedigreeRef.current) },
       placesRef: { current: stop?.places ?? null }, forPerson: stop?.forPerson ?? (place.view === 'places' && !stop ? id : undefined),
       fanGen: stop?.fanGen ?? place.fanGen,
     }, !!back || current === id || place.panel?.kind === 'add' ||
