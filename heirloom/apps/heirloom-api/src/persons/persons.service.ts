@@ -7,6 +7,8 @@ import {
 } from '@nestjs/common';
 import { rethrowAsNotFound } from '../common/prisma-errors';
 import { EventType, MediaType } from '../generated/prisma/enums';
+import type { UserModel } from '../generated/prisma/models';
+import { lockPerson, recordCorrection } from './revisions';
 import { MediaService } from '../media/media.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { CreatePersonInput, UpdatePersonInput } from './dto/person.inputs';
@@ -48,24 +50,15 @@ export class PersonsService {
     }
   }
 
-  async update(id: string, input: UpdatePersonInput, mayRemovePhoto = false) {
+  async update(id: string, input: UpdatePersonInput, user: UserModel) {
     const next = input.photoMediaId;
-    if (next === undefined) {
-      return this.prisma.person
-        .update({ where: { id }, data: input })
-        .catch((error): never => rethrowAsNotFound(error, 'Person', id));
-    }
-    if (next === null && !mayRemovePhoto) {
+    if (next === null && user.role !== 'ADMIN') {
       throw new ForbiddenException('Only administrators can remove a portrait');
     }
     const { updated, previous } = await this.prisma.$transaction(async (tx) => {
-      // Serialize competing portrait changes. Preserve each previous photo in
-      // the gallery when a new one is chosen, even for the first replacement.
-      const [person] = await tx.$queryRaw<{treeId: string; photoMediaId: string | null}[]>`
-        SELECT "treeId", "photoMediaId" FROM "Person" WHERE id = ${id} FOR UPDATE`;
-      if (!person) throw new NotFoundException(`Person ${id} not found`);
+      const person = await lockPerson(tx, id);
       const previous = person.photoMediaId;
-      if (next !== null) {
+      if (next != null) {
         const media = await tx.media.findUnique({
           where: { id: next, treeId: person.treeId, type: MediaType.IMAGE },
           select: { id: true },
@@ -82,7 +75,9 @@ export class PersonsService {
           }
         }
       }
-      return { updated: await tx.person.update({ where: { id }, data: input }), previous };
+      const updated = await tx.person.update({ where: { id }, data: input });
+      await recordCorrection(tx, user, person, updated);
+      return { updated, previous };
     });
     if (previous && next === null) await this.deleteMediaIfOrphan(previous);
     return updated;

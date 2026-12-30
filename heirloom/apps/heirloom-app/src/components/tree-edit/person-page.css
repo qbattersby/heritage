@@ -37,6 +37,10 @@
 }
 .family-drawer.profile-page > .family-row button { border-radius: 10px; }
 .family-drawer.profile-page > .family-row .profile-screen { display: none; }
+.family-drawer.profile-page > .family-row .profile-history { flex: none; min-width: 44px; }
+@media (max-width: 600px) {
+  .family-drawer.profile-page > .family-row .profile-history span { display: none; }
+}
 @media (max-width: 495px) {
   .family-drawer.profile-page > .family-row .profile-screen { display: inline-flex; width: 44px; flex: none; }
 }

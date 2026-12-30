@@ -26,6 +26,7 @@ const shape = {
   next: 'm9 5 7 7-7 7',
   user: 'M12 3a4 4 0 1 0 0 8 4 4 0 1 0 0-8M4 21v-2a8 6 0 0 1 16 0v2',
   plus: 'M5 12h14M12 5v14',
+  revisions: 'M3 4v6h6M3 10a9 9 0 1 1 1 7M12 7v5l3 2',
   back: 'M10 5 4 11l6 6M4 11h10a6 6 0 0 1 6 6v2',
   check: 'M4 12l5 5L20 6',
   close: 'M6 6l12 12M6 18 18 6',

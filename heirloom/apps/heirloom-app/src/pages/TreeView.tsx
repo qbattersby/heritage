@@ -93,6 +93,9 @@ const TreeReview = lazy(() => import('../components/tree2d/TreeReview').catch(()
 const Timeline = lazy(() => import('../components/tree2d/timeline/Timeline').catch(() => ({
   default: (props: { onClose(): void }) => <ToolStatus title={['Timeline', 'Chronologie']} failed onClose={props.onClose} />,
 })));
+const RevisionHistory = lazy(() => import('../components/tree-edit/RevisionHistory').catch(() => ({
+  default: (props: { onClose(): void }) => <ToolStatus title={['Revision history', 'Historique']} failed onClose={props.onClose} />,
+})));
 
 const addLabelClass =
   'flex flex-col gap-1 text-xs font-medium text-stone-500 dark:text-stone-400';
@@ -391,6 +394,11 @@ function TreeBrowser({ id }: { id: string }) {
     }
     return requested;
   }, [tree, requested, isAdmin, canEdit]);
+  const activeRecord = useRef<{ treeId: string; user: typeof user; panel: typeof panel } | null>(null);
+  useLayoutEffect(() => {
+    activeRecord.current = { treeId: id, user, panel };
+    return () => { activeRecord.current = null; };
+  }, [id, user, panel]);
   const needsSources = canEdit && (panel?.kind === 'editPerson' || panel?.kind === 'editUnion');
   const editing = needsSources || panel?.kind === 'add' || (canEdit && panel?.kind === 'sources');
   const { evidence, reset: resetEvidence } = useResearch(id, canEdit && !!tree, editing);
@@ -848,6 +856,23 @@ function TreeBrowser({ id }: { id: string }) {
             }
             else profile(pid, event);
           }} />}
+      {popup === 'revisions' && canEdit && panel?.kind === 'person' &&
+        <Suspense fallback={null}>
+          <RevisionHistory key={panel.id} treeId={id} personId={panel.id} name={title}
+            onClose={() => setPopup(null)} onRecordChange={() => {
+              const active = activeRecord.current;
+              if (!active || active.treeId !== id || active.user !== user) return;
+              resetEvidence();
+              setChanges(previous => {
+                const remaining = new Map(previous);
+                remaining.delete(panel.id);
+                return remaining;
+              });
+              if (active.panel?.kind === 'person' && active.panel.id === panel.id)
+                setCitationRevision(value => value + 1);
+              void refetch().catch(fail);
+            }} />
+        </Suspense>}
       {finding && <Finder directory={directory} evidence={evidence} recent={recent}
         onChoose={visit} onClose={() => setPopup(null)} />}
       {popup === 'guide' && tree && <TreeGuide access={access} view={view} onFind={current ? find : undefined} reference={isReference(tree.name)}
@@ -1005,6 +1030,15 @@ function TreeBrowser({ id }: { id: string }) {
             </button>}
             {reading ? <span className="profile-trail"><span>{fr ? 'Profil de ' : 'Profile of '}</span>{title}</span>
               : <h2 id="drawer-title">{title}</h2>}
+            {canEdit && panel.kind === 'person' && <button type="button" className="profile-history"
+              aria-label={fr ? 'Historique des modifications' : 'Revision history'} aria-haspopup="dialog"
+              title={fr ? 'Historique des modifications' : 'Revision history'}
+              onClick={event => {
+                event.currentTarget.focus({ preventScroll: true });
+                setPopup('revisions');
+              }}>
+              <Icon name="revisions" /><span>{fr ? 'Historique' : 'Revisions'}</span>
+            </button>}
             {reading && !expanded && <button type="button" className="profile-screen"
               onClick={toggle} aria-label={screenLabel} title={screenLabel}><Icon name="expand" /></button>}
             <button type="button" onClick={() => setPanel(null)} aria-label={t('close')}>

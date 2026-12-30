@@ -230,6 +230,30 @@ async function exercise(owner, editor, origin, email, password) {
   await denied(editor.request, 'mutation DeletePerson($id:ID!){deletePerson(id:$id){id}}', { id: saved.id }, 'Editor person deletion');
   const update = 'mutation UpdatePerson($id:ID!,$input:UpdatePersonInput!){updatePerson(id:$id,input:$input){id}}';
   await denied(editor.request, update, { id: saved.id, input: { photoMediaId: null } }, 'Editor portrait removal');
+  phase = 'check revision access and simultaneous undo on PostgreSQL';
+  const path = (treeId) => `/api/trees/${treeId}/people/${saved.id}/revisions`;
+  const revisions = await editor.request.get(path(editable.id));
+  check(revisions.ok(), 'The Editor could not read corrections.');
+  const { entries } = await revisions.json();
+  const latest = entries[0];
+  check(latest?.mine && latest.canUndo && latest.changes.some(c =>
+    c.field === 'firstName' && c.before === 'Rowan' && c.after === 'Rowan Updated'), 'Missing identity correction.');
+  for (const restricted of [viewable, privateTree]) {
+    check((await editor.request.get(path(restricted.id))).status() === 403, 'History exposed outside an editable tree.');
+    check((await editor.request.post(path(restricted.id) + `/${latest.id}/undo`, { data: { actor: me.id } })).status() === 403, 'Unscoped undo.');
+  }
+  const restore = path(editable.id) + `/${latest.id}/undo`;
+  const ownerMe = await (await owner.request.get('/api/auth/me')).json();
+  check((await owner.request.post(restore, { data: { actor: me.id } })).status() === 403, 'Undo accepted a stale account.');
+  const attempts = await Promise.all([
+    owner.request.post(restore, { data: { actor: ownerMe.id } }),
+    editor.request.post(restore, { data: { actor: me.id } }),
+  ]);
+  check(attempts.map(r => r.status()).sort().join(',') === '204,409', 'Concurrent undo was not atomic.');
+  const history = await (await owner.request.get(path(editable.id))).json();
+  check(history.entries[0].undoOf === latest.id && !history.entries[1].canUndo, 'Missing inverse revision.');
+  const restored = (await read(owner.request, queries.TreeCanvas, { id: editable.id })).tree.persons.find(p => p.id === saved.id);
+  check(restored?.firstName === 'Rowan' && restored.photoMediaId === media.id, 'Undo failed to preserve the portrait.');
   check((await owner.request.get(`/api/media/${previousPortrait.id}/file`)).ok(), 'The Editor’s replacement removed the prior portrait file.');
   check((await editor.request.get(`/api/trees/${editable.id}/gedcom`)).status() === 403, 'The Editor exported GEDCOM.');
   check((await editor.request.post('/api/auth/invitations', { data: { role: 'VIEWER', treeId: editable.id } })).status() === 403,

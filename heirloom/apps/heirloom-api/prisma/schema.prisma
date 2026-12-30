@@ -214,6 +214,7 @@ model Person {
   unions       UnionPartner[]
   parentLinks  ChildInUnion[]
   media        MediaLink[]
+  revisions PersonRevision[]
   // Members who identify as this person (see TreeMembership.selfPerson)
   membershipsSelf TreeMembership[] @relation("MembershipSelf")
   researchTasks ResearchTask[]
@@ -292,6 +293,7 @@ model Event {
   unionId  String?
   union    Union?  @relation(fields: [unionId], references: [id], onDelete: Cascade)
 
+  revisions PersonRevision[]
   citations Citation[]
   researchTasks ResearchTask[]
   media     MediaLink[]
@@ -471,4 +473,23 @@ model ResearchTask {
   @@index([eventId])
   @@index([assigneeId])
   @@index([editorId])
+}
+
+// Corrections to a person or one of their personal events. Keep the byline
+// as it was at edit time, independently of later account changes.
+model PersonRevision {
+  id        Int      @id @default(autoincrement())
+  personId  String
+  person    Person   @relation(fields: [personId], references: [id], onDelete: Cascade)
+  eventId   String?
+  event     Event?   @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  eventType String?
+  actorId   String
+  actorName String?
+  createdAt DateTime @default(now())
+  changes   Json
+  undoOf    Int?
+
+  @@index([personId, id])
+  @@index([eventId, id])
 }

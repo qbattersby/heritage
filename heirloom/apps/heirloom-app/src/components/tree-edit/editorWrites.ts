@@ -18,6 +18,30 @@ type Store = {
 // history. Only the same signed-in owner in this tab can recover field edits.
 const sessions = new WeakMap<AuthUser, Store>();
 
+function editorStore(user?: AuthUser | null) {
+  const current = user && sessions.get(user);
+  if (current) return current;
+  const next: Store = { writes: new Map(), drafts: new Map() };
+  if (user) sessions.set(user, next);
+  return next;
+}
+
+export class PendingDraftError extends Error {}
+
+// Browser Back can reopen the editor while a restore is still in flight.
+// Use the same per-person queue as autosave and wait before reading again.
+export function queuePersonCorrection(user: AuthUser, personId: string, write: Write) {
+  const store = editorStore(user);
+  const key = 'person/' + personId;
+  return enqueue(store, key, async () => {
+    if (store.drafts.has(key)) throw new PendingDraftError();
+    const leave = (event: BeforeUnloadEvent) => { event.preventDefault(); event.returnValue = true; };
+    window.addEventListener('beforeunload', leave);
+    try { await write(); }
+    finally { window.removeEventListener('beforeunload', leave); }
+  });
+}
+
 // A return to Places may follow an unmount that just flushed a field edit.
 // Wait for all of this user's queued writes before taking the new snapshot.
 export async function settleEdits(user: AuthUser) {
@@ -63,13 +87,7 @@ function enqueue(store: Store, key: string, write: Write) {
 // last keystroke. Recheck after cleanup before starting a fresh detail query.
 export function useRecordReady(kind: Kind, id: string) {
   const { user } = useAuth();
-  const store = useMemo<Store>(() => {
-    const current = user && sessions.get(user);
-    if (current) return current;
-    const next: Store = { writes: new Map(), drafts: new Map() };
-    if (user) sessions.set(user, next);
-    return next;
-  }, [user]);
+  const store = useMemo(() => editorStore(user), [user]);
   const key = kind + '/' + id;
   const visit = useMemo(() => ({ store, key }), [store, key]);
   const [ready, setReady] = useState<typeof visit>();

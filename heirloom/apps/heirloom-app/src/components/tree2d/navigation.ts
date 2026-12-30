@@ -26,7 +26,7 @@ export type FanCamera = {
 export type View = 'family' | 'tree' | 'fan' | 'pedigree' | 'places';
 // A gallery is one visit. Paging replaces the current photo in this private
 // tab's history, so one Back always returns to the same open profile.
-export type Popup = 'find' | 'more' | 'guide' | 'hints' | 'personHints' | 'research' | 'pick' | 'list' | 'options' | 'about' | 'filters' | { photo: string } | { timeline: TimelineVisit } | { review: ReviewVisit } | null;
+export type Popup = 'find' | 'more' | 'guide' | 'hints' | 'personHints' | 'revisions' | 'research' | 'pick' | 'list' | 'options' | 'about' | 'filters' | { photo: string } | { timeline: TimelineVisit } | { review: ReviewVisit } | null;
 type Stop = {
   id: string; camera: Camera; fan: FanCamera | null; pedigree: FanCamera | null;
   places: PlaceCamera | null; forPerson?: string; family: number; fanGen: number;

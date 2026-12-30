@@ -290,7 +290,36 @@ function write(trees, op, args, next) {
 
 function previewData(guest, trees = [makeTree(false), makeTree(true)], cardDate = firstDate) {
   let serial = 0;
+  const history = [];
+  function record(personId, target, prior, undoOf = null) {
+    const event = target.__typename === 'Event';
+    const changes = (event ? eventFields : personFields).filter(key => prior[key] !== target[key])
+      .map(field => ({ field, before: prior[field] ?? null, after: target[field] ?? null }));
+    if (changes.length) history.unshift({ id: history.length + 1, personId, eventId: event ? target.id : null,
+      eventType: event ? target.type : null, actorName: 'Preview', actorRef: 'owner', mine: true, undoOf,
+      createdAt: new Date().toISOString(), changes });
+  }
   return {
+    revisions(treeId, personId, before, undo) {
+      const person = byId(byId(trees, treeId)?.persons || [], personId);
+      if (!person) return { status: 404 };
+      const all = history.filter(item => item.personId === person.id);
+      const latest = row => all.find(item => item.eventId === row.eventId) === row;
+      if (!undo) {
+        const rows = all.filter(row => !before || row.id < +before);
+        return { status: 200, body: { more: rows.length > 20, entries: rows.slice(0, 20)
+          .map(row => ({ ...row, canUndo: latest(row) })) } };
+      }
+      const row = all.find(item => item.id === +undo);
+      if (!row) return { status: 404 };
+      const target = row.eventId ? byId(person.events, row.eventId) : person;
+      if (!target || !latest(row) || row.changes.some(c => (target[c.field] ?? null) !== c.after))
+        return { status: 409 };
+      const prior = { ...target };
+      for (const change of row.changes) target[change.field] = change.before;
+      record(personId, target, prior, row.id);
+      return { status: 204 };
+    },
     hasTree: id => !!byId(trees, id),
     request({ operationName: op, variables = {}, query }) {
       if (typeof op !== 'string' || !variables || typeof variables !== 'object' || Array.isArray(variables))
@@ -303,8 +332,13 @@ function previewData(guest, trees = [makeTree(false), makeTree(true)], cardDate 
         const data = read(trees, guest, op, variables.id, cardDate);
         return data ? { data } : { status: 404, message: 'Record unavailable.' };
       }
+      const owner = op === 'UpdatePerson' || op === 'UpdateEvent' ? trees.flatMap(t => t.persons)
+        .find(row => op === 'UpdatePerson' ? row.id === variables.id : byId(row.events, variables.id)) : null;
+      const target = owner && (op === 'UpdatePerson' ? owner : byId(owner.events, variables.id));
+      const prior = target && { ...target };
       const result = write(trees, op, variables, () => 'local-' + (++serial));
       if (!result) return { status: 400, message: 'This change is unavailable in the local preview.' };
+      if (target) record(owner.id, target, prior);
       return { data: { [op[0].toLowerCase() + op.slice(1)]: result } };
     },
   };

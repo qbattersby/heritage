@@ -56,6 +56,7 @@ heirloom/apps/heirloom-api/prisma/migrations/20261229010300_standalone_passkeys/
 heirloom/apps/heirloom-api/prisma/migrations/20261229010400_standalone_administration/migration.sql
 heirloom/apps/heirloom-api/prisma/migrations/20261229010500_add_unknown_sex/migration.sql
 heirloom/apps/heirloom-api/prisma/migrations/20261229010600_default_unknown_sex/migration.sql
+heirloom/apps/heirloom-api/prisma/migrations/20261230072000_person_revisions/migration.sql
 heirloom/apps/heirloom-api/prisma/migrations/20261230110000_research_tasks/migration.sql
 heirloom/apps/heirloom-api/prisma/migrations/migration_lock.toml
 heirloom/apps/heirloom-api/prisma/schema.prisma
@@ -108,6 +109,8 @@ heirloom/apps/heirloom-api/src/persons/models/person.model.ts
 heirloom/apps/heirloom-api/src/persons/persons.module.ts
 heirloom/apps/heirloom-api/src/persons/persons.resolver.ts
 heirloom/apps/heirloom-api/src/persons/persons.service.ts
+heirloom/apps/heirloom-api/src/persons/revisions.controller.ts
+heirloom/apps/heirloom-api/src/persons/revisions.ts
 heirloom/apps/heirloom-api/src/prisma/prisma.module.ts
 heirloom/apps/heirloom-api/src/prisma/prisma.service.ts
 heirloom/apps/heirloom-api/src/recover.ts
@@ -172,6 +175,7 @@ heirloom/apps/heirloom-app/src/components/tree-edit/ProfileFamily.tsx
 heirloom/apps/heirloom-app/src/components/tree-edit/RecordMedia.tsx
 heirloom/apps/heirloom-app/src/components/tree-edit/RecordNotes.tsx
 heirloom/apps/heirloom-app/src/components/tree-edit/Relatives.tsx
+heirloom/apps/heirloom-app/src/components/tree-edit/RevisionHistory.tsx
 heirloom/apps/heirloom-app/src/components/tree-edit/SourcesPanel.tsx
 heirloom/apps/heirloom-app/src/components/tree-edit/UnionPanel.tsx
 heirloom/apps/heirloom-app/src/components/tree-edit/editorWrites.ts
@@ -182,6 +186,7 @@ heirloom/apps/heirloom-app/src/components/tree-edit/person-page.css
 heirloom/apps/heirloom-app/src/components/tree-edit/profile.css
 heirloom/apps/heirloom-app/src/components/tree-edit/record-media.css
 heirloom/apps/heirloom-app/src/components/tree-edit/record-notes.css
+heirloom/apps/heirloom-app/src/components/tree-edit/revision-history.css
 heirloom/apps/heirloom-app/src/components/tree-edit/ui.tsx
 heirloom/apps/heirloom-app/src/components/tree2d/Family.tsx
 heirloom/apps/heirloom-app/src/components/tree2d/FanChart.tsx
@@ -339,6 +344,7 @@ tests/browser/check-relatives.cjs
 tests/browser/check-research-tasks.cjs
 tests/browser/check-research.cjs
 tests/browser/check-review.cjs
+tests/browser/check-revisions.cjs
 tests/browser/check-selects.cjs
 tests/browser/check-timeline.cjs
 tests/browser/check-web-backup.cjs
@@ -346,6 +352,7 @@ tests/browser/check-workspace.cjs
 tests/browser/check.cjs
 tests/check-regions.mjs
 tests/gedcom.test.cjs
+tests/person-revisions.test.cjs
 tests/preview/README.md
 tests/preview/check-workspace.cjs
 tests/preview/check.cjs

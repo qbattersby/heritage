@@ -5,6 +5,8 @@ import {
 } from '@nestjs/common';
 import { rethrowAsNotFound } from '../common/prisma-errors';
 import { EventType } from '../generated/prisma/enums';
+import type { UserModel } from '../generated/prisma/models';
+import { lockEvent, recordCorrection } from '../persons/revisions';
 import { PrismaService } from '../prisma/prisma.service';
 import { CreateEventInput, UpdateEventInput } from './dto/event.inputs';
 
@@ -52,14 +54,16 @@ export class EventsService {
     }
   }
 
-  async update(id: string, input: UpdateEventInput) {
-    const event = await this.findOne(id);
-    const type = input.type ?? event.type;
-    const description =
-      input.description !== undefined ? input.description : event.description;
-    this.checkTypeMatchesOwner(type, Boolean(event.unionId), description);
-
-    return this.prisma.event.update({ where: { id }, data: input });
+  async update(id: string, input: UpdateEventInput, user: UserModel) {
+    return this.prisma.$transaction(async tx => {
+      const event = await lockEvent(tx, id);
+      const type = input.type ?? event.type;
+      const description = input.description !== undefined ? input.description : event.description;
+      this.checkTypeMatchesOwner(type, Boolean(event.unionId), description);
+      const updated = await tx.event.update({ where: { id }, data: input });
+      await recordCorrection(tx, user, event, updated);
+      return updated;
+    });
   }
 
   async delete(id: string) {

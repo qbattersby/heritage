@@ -143,6 +143,14 @@ function createPreview({ dist, guest = false, workspace }) {
       if (req.method === 'POST' && req.headers.origin !== 'http://' + address) return json({}, 403);
       return tasks(req, taskPath[1], records, user, json);
     }
+    const history = /^\/api\/trees\/([\w-]+)\/people\/([\w-]+)\/revisions(?:\?before=(\d+)|\/(\d+)\/undo)?$/.exec(route);
+    if (history && req.method === (history[4] ? 'POST' : 'GET')) {
+      if (signedOut || guest) return json({ message: 'Editor access required.' }, signedOut ? 401 : 403);
+      if (!history[4]) {
+        const { status, body } = records.revisions(...history.slice(1));
+        return json(body || { message: 'Revision unavailable.' }, status);
+      }
+    }
     if (req.method === 'GET' || req.method === 'HEAD') {
       const guideAsset = lesson.get(route);
       if (guideAsset) return send(200, guideAsset.type, guideAsset.data);
@@ -177,7 +185,7 @@ function createPreview({ dist, guest = false, workspace }) {
     }
     if (req.method === 'POST' && route === '/api/auth/logout')
       return json({ ok: true }, 200, { 'Set-Cookie': previewSession + '=out; Path=/; HttpOnly; SameSite=Strict' });
-    if (req.method !== 'POST' || route !== '/graphql') return unavailable();
+    if (req.method !== 'POST' || (route !== '/graphql' && !history?.[4])) return unavailable();
     if (signedOut) return json({ errors: [{ message: 'Sign in required.' }] }, 401);
     if (!/^application\/json(?:;|$)/i.test(req.headers['content-type'] ?? ''))
       return json({ message: 'Use a JSON request.' }, 415);
@@ -189,7 +197,13 @@ function createPreview({ dist, guest = false, workspace }) {
         if (size > 65536) return json({ message: 'Request too large.' }, 413);
         chunks.push(chunk);
       }
-      const { data, status, message } = records.request(JSON.parse(Buffer.concat(chunks).toString('utf8')));
+      const payload = JSON.parse(Buffer.concat(chunks).toString('utf8'));
+      if (history?.[4]) {
+        if (payload?.actor !== user.id) return json({ message: 'Sign in again.' }, 403);
+        const { status } = records.revisions(...history.slice(1));
+        return status === 204 ? send(204, 'text/plain', '') : json({ message: 'Revision unavailable.' }, status);
+      }
+      const { data, status, message } = records.request(payload);
       return data ? json({ data }) : json({ errors: [{ message }] }, status);
     } catch {
       return json({ errors: [{ message: 'Invalid local preview request.' }] }, 400);

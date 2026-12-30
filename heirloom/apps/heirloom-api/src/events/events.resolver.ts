@@ -7,6 +7,8 @@ import {
   ResolveField,
   Resolver,
 } from '@nestjs/graphql';
+import { CurrentUser } from '../auth/decorators';
+import type { UserModel } from '../generated/prisma/models';
 import { EntityLoaders } from '../common/dataloaders/entity-loaders';
 import { EventType } from '../generated/prisma/enums';
 import { Person } from '../persons/models/person.model';
@@ -44,10 +46,11 @@ export class EventsResolver {
 
   @Mutation(() => Event)
   updateEvent(
+    @CurrentUser() user: UserModel,
     @Args('id', { type: () => ID }) id: string,
     @Args('input') input: UpdateEventInput,
   ) {
-    return this.eventsService.update(id, input);
+    return this.eventsService.update(id, input, user);
   }
 
   @Mutation(() => Event)

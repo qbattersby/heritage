@@ -52,7 +52,7 @@ export class PersonsResolver {
     @Args('id', { type: () => ID }) id: string,
     @Args('input') input: UpdatePersonInput,
   ) {
-    return this.personsService.update(id, input, user.role === 'ADMIN');
+    return this.personsService.update(id, input, user);
   }
 
   @Mutation(() => Person)
