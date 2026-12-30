@@ -9,7 +9,7 @@ const characters = new Map(Object.entries({
   amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ', ndash: '–', mdash: '—',
   lsquo: '‘', rsquo: '’', ldquo: '“', rdquo: '”', hellip: '…', bull: '•', middot: '·',
 }));
-function decode(text: string) {
+export function decode(text: string) {
   return text.replace(/&(#(?:[xX][0-9a-fA-F]{1,6}|\d{1,7})|[a-z]{2,8});/g, (all, key: string) => {
     if (key[0] !== '#') return characters.get(key) ?? all;
     const code = Number('0' + key.slice(1));

@@ -3,9 +3,10 @@ import { useQuery } from '@apollo/client/react';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { PersonDetailQuery, UnionDetailQuery } from '../../generated/graphql';
-import { displayName, enumLabel, gedcomToSortIso } from '../../lib/genealogy';
+import { displayName, enumLabel } from '../../lib/genealogy';
 import { useI18n } from '../../lib/i18n';
 import { icons } from '../../lib/icons';
+import { CopyMark, eventOrder as order, personText, referenceText, useRecordCopy } from './RecordCopy';
 import { RecordNotes, RecordText } from './RecordNotes';
 import { Media, Portrait, PhotoViewer, usePreviews, type Gallery } from './RecordMedia';
 import type { EventItem } from './EventList';
@@ -77,9 +78,6 @@ function DraftNotice() {
 }
 
 type Entry = EventItem & { union?: { id: string; names: string } };
-const order = (event: EventItem) => typeof event.dateSort === 'string' && event.dateSort
-  ? event.dateSort : gedcomToSortIso(event.dateValue ?? '') ?? '\uffff';
-
 type PlaceNames = ReadonlyMap<string, PlaceResolution> | undefined;
 
 // Reuse an already loaded owner catalogue. Opening a profile on its own
@@ -98,7 +96,21 @@ function RecordedPlace({ value, names, original }: { value: string; names: Place
   return <MapLookup value={value} address={address} label={address || original ? undefined : place?.label} />;
 }
 
-function Timeline({ treeId, places, entries, eventId, openUnion, citations }: Pick<ProfileProps, 'treeId' | 'eventId' | 'openUnion'> & {
+function useCitationSources(treeId: string, record?: Person | Union) {
+  const cited = !!record?.events.some(entry => entry.citations.length);
+  // The record only includes title, page and reliability. Resolve the remaining
+  // fields once per cited profile before offering a disclosure. Plain records
+  // and chart navigation need no catalogue request.
+  const { data, loading, error, refetch } = useQuery(TREE_SOURCES, {
+    variables: { id: treeId }, skip: !cited, fetchPolicy: 'no-cache',
+  });
+  const sources = useMemo(() => data?.tree?.id === treeId && !error
+    ? new Map(data.tree.sources.map(source => [source.id, source])) : undefined, [data, treeId, error]);
+  return { sources, cited, loading, refetch };
+}
+
+function Timeline({ catalogue, places, entries, eventId, openUnion, citations }: Pick<ProfileProps, 'eventId' | 'openUnion'> & {
+  catalogue: ReturnType<typeof useCitationSources>;
   entries: Entry[];
   places: PlaceNames;
   citations?: Map<string, HTMLDivElement>;
@@ -111,15 +123,8 @@ function Timeline({ treeId, places, entries, eventId, openUnion, citations }: Pi
   const reference = useRef<HTMLDivElement>(null);
   const [active, setActive] = useState<string>();
   const evidenceId = useId();
-  // The record only includes title, page and reliability. Resolve the remaining
-  // fields once per cited profile before offering a disclosure. Plain records
-  // and chart navigation need no catalogue request.
-  const cited = entries.some(entry => !entry.union && !!entry.citations?.length);
-  const { data, loading, error, refetch } = useQuery(TREE_SOURCES, {
-    variables: { id: treeId }, skip: !cited, fetchPolicy: 'no-cache',
-  });
-  const sources = useMemo(() => data?.tree?.id === treeId && !error
-    ? new Map(data.tree.sources.map(source => [source.id, source])) : undefined, [data, treeId, error]);
+  const { sources, cited, loading, refetch } = catalogue;
+  const { copy, fallback } = useRecordCopy();
   useEffect(() => {
     const item = selected.current;
     if (!item || !eventId) return;
@@ -212,42 +217,51 @@ function Timeline({ treeId, places, entries, eventId, openUnion, citations }: Pi
             const name = citation.source.title?.trim() || t('citationsLabel');
             const hint = labels.slice(0, 2).join(' · ') + (labels.length > 2
               ? ' · ' + (labels.length - 2) + (fr ? ' de plus' : ' more') : '');
-            return <div className="record-reference" key={citation.id} tabIndex={-1} ref={node => {
-              if (expanded) reference.current = node;
-              if (node) citations?.set(citation.id, node);
-              else citations?.delete(citation.id);
-            }}>
-              {labels.length ? (
-                <button type="button" aria-expanded={expanded} aria-controls={expanded ? evidenceId : undefined}
-                  className="record-citation" onClick={event => {
-                    delete event.currentTarget.dataset.sourceJump;
-                    setActive(expanded ? undefined : citation.id);
-                  }}>
-                  <FontAwesomeIcon icon={icons.book} />
-                  <span>{name}<small>{hint}</small></span>
-                  <span className="record-chevron" aria-hidden="true" />
-                </button>
-              ) : (
-                <div className="record-source-title">
-                  <FontAwesomeIcon icon={icons.book} />
-                  <span><span className="record-source-label">Source · </span>{name}</span>
-                </div>
-              )}
-              {page && <div className="record-page"><RecordText text={page} /></div>}
-              {sources && !source && <small className="record-page" role="status">
-                {fr ? 'Source indisponible.' : 'Source unavailable.'}
-              </small>}
-              {expanded && <div className="record-evidence" id={evidenceId}>
-                {notes && <div className="record-source-notes">
-                  <h5>{t('notesL')}</h5><RecordNotes text={notes} compact />
+            return <div className="reference-row" key={citation.id}>
+              <div className="record-reference" tabIndex={-1} ref={node => {
+                if (expanded) reference.current = node;
+                if (node) citations?.set(citation.id, node);
+                else citations?.delete(citation.id);
+              }}>
+                {labels.length ? (
+                  <button type="button" aria-expanded={expanded} aria-controls={expanded ? evidenceId : undefined}
+                    className="record-citation" onClick={event => {
+                      delete event.currentTarget.dataset.sourceJump;
+                      setActive(expanded ? undefined : citation.id);
+                    }}>
+                    <FontAwesomeIcon icon={icons.book} />
+                    <span>{name}<small>{hint}</small></span>
+                    <span className="record-chevron" aria-hidden="true" />
+                  </button>
+                ) : (
+                  <div className="record-source-title">
+                    <FontAwesomeIcon icon={icons.book} />
+                    <span><span className="record-source-label">Source · </span>{name}</span>
+                  </div>
+                )}
+                {page && <div className="record-page"><RecordText text={page} /></div>}
+                {sources && !source && <small className="record-page" role="status">
+                  {fr ? 'Source indisponible.' : 'Source unavailable.'}
+                </small>}
+                {expanded && <div className="record-evidence" id={evidenceId}>
+                  {notes && <div className="record-source-notes">
+                    <h5>{t('notesL')}</h5><RecordNotes text={notes} compact />
+                  </div>}
+                  {facts.some(([, value]) => value) && <Facts rows={facts} />}
                 </div>}
-                {facts.some(([, value]) => value) && <Facts rows={facts} />}
-              </div>}
+              </div>
+              <button type="button" className="reference-copy"
+                aria-label={(fr ? 'Copier la citation' : 'Copy citation') + ' · ' + name}
+                title={fr ? 'Copier la citation' : 'Copy citation'}
+                onClick={e => void copy(e.currentTarget, referenceText(citation, sources, lang), fr ? 'Citation copiée' : 'Citation copied')}>
+                <CopyMark />
+              </button>
             </div>;
           }) : <small className="record-muted">{t('noCitations')}</small>}
         </li>;
       })}
     </ol>
+    {fallback}
   </section>;
 }
 
@@ -329,6 +343,8 @@ export function PersonProfile({ id, treeId, eventId, catalogue, onEdit, openPers
   const p = data?.person;
   const ready = !waiting && !error && p?.id === id && p.treeId === treeId;
   const places = useProfilePlaces(ready && onEdit ? p : undefined, catalogue);
+  const citationSources = useCitationSources(treeId, ready ? p : undefined);
+  const { copy, fallback } = useRecordCopy();
   const position = useMemo(() => returnPositions.get(visit), [visit]);
   const [section, setSection] = useState(position ? 'family' : 'events');
   // Show the compact title only after the main name scrolls under the
@@ -426,9 +442,15 @@ export function PersonProfile({ id, treeId, eventId, catalogue, onEdit, openPers
             {showPlaces && <ProfileAction icon="places" action={() => onPlaces(id)}
               label={fr ? 'Voir les lieux' : 'View places'} short={fr ? 'Lieux' : 'Places'} />}
             <Edit onEdit={onEdit} />
+            <button type="button" className="profile-copy" aria-label={fr ? 'Copier les détails de la personne' : 'Copy person details'}
+              onClick={e => void copy(e.currentTarget, personText(p, citationSources.sources, lang),
+                fr ? 'Détails de la personne copiés' : 'Person details copied')}>
+              <CopyMark /><span>{fr ? 'Copier' : 'Copy'}</span>
+            </button>
           </div>
         </div>
       </div>
+      {fallback}
       {onEdit && failed && <DraftNotice />}
       <nav className="profile-parts" aria-label={fr ? 'Dans ce profil' : 'On this profile'}>
         <div className="profile-index">
@@ -468,7 +490,7 @@ export function PersonProfile({ id, treeId, eventId, catalogue, onEdit, openPers
         </div>
       </nav>
       <div className="profile-columns">
-        <Timeline treeId={treeId} places={places} entries={entries} eventId={position ? undefined : eventId} openUnion={openUnion} citations={citations.current} />
+        <Timeline catalogue={citationSources} places={places} entries={entries} eventId={position ? undefined : eventId} openUnion={openUnion} citations={citations.current} />
         <div className="profile-archive">
           <section className="profile-sources" data-part="sources">
             <h3 tabIndex={-1}>{t('sourcesTitle')}</h3>
@@ -514,6 +536,7 @@ export function UnionProfile({ id, treeId, eventId, catalogue, onEdit, openPerso
   const union = data?.union;
   const ready = !waiting && !error && union?.id === id && union.treeId === treeId;
   const places = useProfilePlaces(ready && onEdit ? union : undefined, catalogue);
+  const citationSources = useCitationSources(treeId, ready ? union : undefined);
   if (!ready)
     return <ReadStatus loading={waiting || loading} retry={refetch} />;
   return <div className="family-reader record-profile">
@@ -528,7 +551,7 @@ export function UnionProfile({ id, treeId, eventId, catalogue, onEdit, openPerso
       <People relatives={union.partners} openPerson={openPerson} />
       <Children children={union.children} openPerson={openPerson} />
     </section>
-    <Timeline treeId={treeId} places={places} entries={union.events} eventId={eventId} openUnion={openUnion} />
+    <Timeline catalogue={citationSources} places={places} entries={union.events} eventId={eventId} openUnion={openUnion} />
     {union.notes?.trim() && <section><h3>{t('notesL')}</h3><RecordNotes text={union.notes} /></section>}
   </div>;
 }

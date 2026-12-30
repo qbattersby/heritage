@@ -174,6 +174,7 @@ heirloom/apps/heirloom-app/src/components/tree-edit/PhotoStage.tsx
 heirloom/apps/heirloom-app/src/components/tree-edit/PrintedText.tsx
 heirloom/apps/heirloom-app/src/components/tree-edit/Profile.tsx
 heirloom/apps/heirloom-app/src/components/tree-edit/ProfileFamily.tsx
+heirloom/apps/heirloom-app/src/components/tree-edit/RecordCopy.tsx
 heirloom/apps/heirloom-app/src/components/tree-edit/RecordMedia.tsx
 heirloom/apps/heirloom-app/src/components/tree-edit/RecordNotes.tsx
 heirloom/apps/heirloom-app/src/components/tree-edit/Relatives.tsx
@@ -187,6 +188,7 @@ heirloom/apps/heirloom-app/src/components/tree-edit/operations.ts
 heirloom/apps/heirloom-app/src/components/tree-edit/person-page.css
 heirloom/apps/heirloom-app/src/components/tree-edit/printed-text.css
 heirloom/apps/heirloom-app/src/components/tree-edit/profile.css
+heirloom/apps/heirloom-app/src/components/tree-edit/record-copy.css
 heirloom/apps/heirloom-app/src/components/tree-edit/record-media.css
 heirloom/apps/heirloom-app/src/components/tree-edit/record-notes.css
 heirloom/apps/heirloom-app/src/components/tree-edit/revision-history.css
@@ -327,6 +329,7 @@ tests/auth-races.test.cjs
 tests/browser/check-account.cjs
 tests/browser/check-admin.cjs
 tests/browser/check-ancestors.cjs
+tests/browser/check-copy.cjs
 tests/browser/check-discovery-logic.cjs
 tests/browser/check-editor.cjs
 tests/browser/check-entry.cjs
