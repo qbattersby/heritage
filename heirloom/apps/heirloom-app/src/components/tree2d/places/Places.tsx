@@ -148,7 +148,7 @@ function Explorer({ people, unions, families, focusId, selectedId, onSelect, onP
       : filter.scope !== 'all' && scopes.find(s => s[0] === filter.scope)?.[1],
     filter.type && enumLabel('eventType', filter.type, lang), period,
     filter.evidence !== 'all' && sourceLabel(filter.evidence),
-    filter.includeAll && (fr ? 'Profils récents inclus' : 'Recent profiles included'),
+    !filter.includeAll && (fr ? 'Profils historiques seulement' : 'Historical profiles only'),
   ].filter(Boolean).join(' · ');
   const invalid = !!draft.start && !!draft.end && +draft.start > +draft.end;
   const empty = !matches.count;
@@ -286,8 +286,8 @@ function Explorer({ people, unions, families, focusId, selectedId, onSelect, onP
           {active && <div className="atlas-active">
             <button type="button" onClick={edit} aria-haspopup="dialog">{active}</button>
             {linked ? <button type="button" onClick={showTree}
-              aria-description={fr ? 'Rétablit la confidentialité par défaut et conserve les filtres applicables.'
-                : 'Restores the privacy default and keeps applicable filters.'}>
+              aria-description={fr ? 'Conserve les autres filtres.'
+                : 'Keeps the other filters in place.'}>
               {fr ? 'Arbre entier' : 'Show entire tree'}
             </button> : <button type="button" onClick={reset}>{fr ? 'Tout effacer' : 'Clear all'}</button>}
           </div>}
@@ -459,8 +459,8 @@ function Explorer({ people, unions, families, focusId, selectedId, onSelect, onP
               onChange={e => setDraft(availableFilter({ ...draft, includeAll: e.target.checked }, records))} />
             {fr ? 'Inclure les personnes possiblement en vie' : 'Include people who may be living'}
           </label>
-          <p>{fr ? 'Par défaut, seuls les profils avec un décès enregistré ou une naissance datant de plus de 120 ans sont affichés. Pour une union, chaque partenaire doit remplir cette condition.'
-            : 'By default, only people with a recorded death or a birth more than 120 years ago are shown. For a shared event, every partner must qualify.'}</p>
+          <p>{fr ? 'Décochez cette case pour afficher uniquement les profils avec un décès enregistré ou une naissance datant de plus de 120 ans. Pour une union, chaque partenaire doit remplir cette condition.'
+            : 'Clear this option to show only people with a recorded death or a birth more than 120 years ago. For a shared event, every partner must qualify.'}</p>
           <footer>
             <button type="button" onClick={() => setDraft(defaults)}>{fr ? 'Réinitialiser' : 'Reset'}</button>
             <button className="atlas-primary" type="submit" disabled={invalid}>{fr ? 'Appliquer' : 'Apply filters'}</button>

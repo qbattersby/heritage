@@ -160,11 +160,11 @@ export function useTreeNavigation(treeId: string) {
     }
     // View places links one preview to a person filter. Clear just that
     // link, never an independent scope or a different selected partner.
-    // A single person's privacy opt-in must not widen to the entire tree.
+    // Preserve the user's explicit display filters when clearing this person.
     const saved = place.placesRef.current;
     if (!selected && place.forPerson === place.selected && (!saved || saved.profileScope)) {
       const current = saved && {
-        ...saved, profileScope: false, filters: { ...saved.filters, scope: 'all', includeAll: false },
+        ...saved, profileScope: false, filters: { ...saved.filters, scope: 'all' },
         open: null, cluster: null, position: null, unplaced: false, top: 0,
         returnTo: saved.returnTo === 'filters' ? 'filters' : undefined,
       };

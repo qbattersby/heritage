@@ -249,6 +249,15 @@ async function pinch(p) {
   } finally { await cdp.detach(); }
 }
 
+async function historicalOnly(p) {
+  await button(p,'Filters').click();
+  const include=p.getByLabel('Include people who may be living');
+  assert(await include.isChecked(),'All accessible people are included by default');
+  await include.uncheck();
+  await button(p,'Apply filters').click();
+  await p.locator('.atlas-dialog[open]').waitFor({state:'detached'});
+}
+
 // Small interactions. Event counts on the map and place counts on the tabs
 // intentionally differ. A shared marriage is a single event.
 async function exercise(br, phone) {
@@ -265,6 +274,8 @@ async function exercise(br, phone) {
     else await btn(regional?'Regions':'Localities').click();
     await paint(p);
   };
+  await waitForMap();
+  await historicalOnly(p);
   await waitForMap();
   assert.equal(await p.locator('.atlas-pin[tabindex="0"]').count(),1);
   assert((await p.locator('.atlas-total').textContent()).includes('7 places'));
@@ -408,13 +419,12 @@ async function exercise(br, phone) {
   assert((await p.locator('.atlas-list').textContent()).includes('Paris'));
   await btn('Clear all').first().click();
   await btn('Filters').click();
-  await dialog.locator('input[type=checkbox]').check();
+  assert(await dialog.locator('input[type=checkbox]').isChecked());
   await btn('Apply filters').click();
   await showList();
   await tabs.nth(1).click();
   const visible=await p.locator('.atlas-list').innerText();
   for (const label of ['Hidden town','Approximate birth','Private union']) assert(visible.includes(label), label);
-  await btn('Clear all').first().click();
   await showMap();
   await waitForMap();
   assert.equal(requests.filter(r=>r.endsWith('.bin')).length,2);
@@ -445,6 +455,7 @@ async function aliases(br,phone) {
     assert(await trigger.evaluate(el=>el===document.activeElement));
   }
   try {
+    await historicalOnly(p);
     const pin = btn(town+' · 5 events');
     await pin.waitFor();
     assert.equal(await p.locator('.atlas-pin').count(),1);
@@ -511,9 +522,12 @@ async function aliases(br,phone) {
     await list.filter({hasText:'7 events'}).click();
     await timeline.waitFor();
     assert.match(await timeline.innerText(),/48 Private Lane[\s\S]*26 Hidden Road/);
-    await btn('Clear all').click();
+    await back();
+    await list.filter({hasText:'7 events'}).waitFor();
+    await historicalOnly(p);
     await list.filter({hasText:'5 events'}).waitFor();
-    assert(!hidden.test(await p.locator('.atlas').textContent()));
+    await btn('Clear all').click();
+    await list.filter({hasText:'7 events'}).waitFor();
     assert.equal(requests.filter(r=>r.endsWith('.bin')).length,2);
     assert.deepEqual(calls,['TreeCanvas','TreeResearch']);
     assert.deepEqual(errors,[]);
@@ -603,6 +617,8 @@ async function profilesFirst(br) {
     }
     await enter('Jo Sample');
     await button(profile,'View places').click();
+    await p.locator('.atlas-list button').filter({hasText:'Hidden town'}).waitFor();
+    await historicalOnly(p);
     await p.getByText('Places hidden for privacy').waitFor();
     assert.equal(assets('gazetteer'),1);
     assert.equal(assets('basemap'),1);
@@ -624,12 +640,10 @@ async function profilesFirst(br) {
     await btn('Apply filters').click();
     await p.locator('.atlas-active').filter({hasText:'Naturalization'}).waitFor();
     await btn('Show entire tree').click();
-    await p.locator('.atlas-pin').first().waitFor();
-    assert.equal(await hiddenTypes.count(),0);
-    assert(!/Naturalization|Divorce|Hidden town/.test(await p.locator('.atlas').textContent()));
+    await p.locator('.atlas-list button').filter({hasText:'Hidden town'}).waitFor();
     await btn('Filters').click();
-    assert.equal(await type.inputValue(),'');
-    assert(!await include.isChecked());
+    assert.equal(await type.inputValue(),'NATURALIZATION');
+    assert(await include.isChecked());
     assert.deepEqual(errors,[]);
   } finally {await p.close();}
 }
@@ -639,7 +653,7 @@ async function resilience(br) {
     if (options.viewer) assert.deepEqual(calls,['TreeCanvas']);
     if (options.blocked || options.indexFailure) {
       await button(p,'Retry map').waitFor();
-      assert.equal(await p.locator('.atlas-list li').count(),10);
+      assert.equal(await p.locator('.atlas-list li').count(),13,'All locations remain visible during a map failure');
       await button(p,'Retry map').click();
       await p.locator('.atlas-pin').first().waitFor();
       assert.equal(requests.filter(url=>url.includes('/gazetteer-')).length,options.indexFailure?2:1);
@@ -678,6 +692,10 @@ async function profileFilters(br, phone) {
     await button(preview,'Profile').click();
     await button(p.locator('.profile-page'),'View places').click();
     await active.filter({hasText:name}).waitFor();
+    if(name!=='Ari Sample') {
+      if(name==='Jo Sample') await p.locator('.atlas-list button').filter({hasText:'Hidden town'}).waitFor();
+      await historicalOnly(p);
+    }
     await heading.waitFor();
   };
   const clear=async()=>{
@@ -738,7 +756,7 @@ async function profileFilters(br, phone) {
     assert(await btn('Filters').evaluate(el=>el===document.activeElement),'Show entire tree lost keyboard focus');
   } else {
     // Map state survives view changes. Clearing a linked preview in another
-    // chart must also end that person's private Places session.
+    // chart clears the person scope and preserves the selected filters.
     await btn('Fan').click();
     await p.locator('.family-browser[data-view=fan]').waitFor();
     await clear();
@@ -747,10 +765,9 @@ async function profileFilters(br, phone) {
   }
   assert.equal(await input.inputValue(),'Canada');
   assert(!/Jo Sample|Recent profiles included/.test(await active.innerText()));
-  assert(!/Hidden town/.test(await p.locator('.atlas').textContent()));
   await btn('Filters').click();
   assert.equal(await people.inputValue(),'all');
-  assert(!await include.isChecked(),'A profile-only opt-in must not expose the entire tree');
+  assert(await include.isChecked(),'Clearing a profile preserves the selected filter');
   assert.equal(await select('Event').inputValue(),'BIRTH');
   assert.equal(await dialog.getByLabel('From year').inputValue(),'1800');
   assert.equal(await select('Evidence').inputValue(),'cited');

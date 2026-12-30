@@ -127,13 +127,13 @@ export function guideTopics(fr: boolean, access: TreeAccess): Chapter[] {
         terms: fr ? 'carte emplacement localiser ville région événement adresse contact Google Maps Street View' : 'map locations towns cities events filter unplaced address contact Google Maps Street View',
         steps: fr ? [
           'Dans **Lieux**, la carte utilise les lieux des événements. Les adresses sous **Contact** restent dans la fiche.',
-          'Pour voir les événements masqués, ouvrez **Filtres**, cochez **Inclure les personnes possiblement en vie** et choisissez **Appliquer**.',
+          'Pour limiter la carte aux profils historiques, ouvrez **Filtres**, décochez **Inclure les personnes possiblement en vie** et choisissez **Appliquer**.',
           'Dans **Localités**, cherchez une ville ou son comté. Les variantes confirmées se retrouvent ensemble. Chaque événement conserve le nom inscrit dans la fiche.',
           'Consultez **Non situés** si un lieu manque. Essayez **Régions** pour élargir la recherche. Ouvrez un événement pour vérifier la source.',
           ...(admin ? ['Sélectionnez un lieu ou une adresse sous **Contact**. Vérifiez le texte. Seul **Ouvrir dans Google Maps** l’envoie à Google dans un nouvel onglet. Vous y trouverez Street View si des images existent.'] : []),
         ] : [
           '**Places** maps event locations. Addresses under **Contact** stay on the profile.',
-          'To see events hidden for privacy, open **Filters**, check **Include people who may be living** and choose **Apply filters**.',
+          'To limit the map to historical profiles, open **Filters**, clear **Include people who may be living** and choose **Apply filters**.',
           'In **Localities**, search for a town or county. Open the town to see matching spellings together. Each event keeps the wording in its record.',
           'Missing a place? Check **Unplaced** or use **Regions** for a wider view. Pins are approximate. Choose **Open event** to check the source.',
           ...(admin ? ['Select a place or the address under **Contact**. Check the wording. Only **Open in Google Maps** sends that text to Google in a new tab. Look there for Street View where available.'] : []),

@@ -128,7 +128,7 @@ export type Filters = {
   includeAll: boolean;
 };
 export const defaults: Filters = {
-  scope: 'all', type: '', start: '', end: '', evidence: 'all', includeAll: false,
+  scope: 'all', type: '', start: '', end: '', evidence: 'all', includeAll: true,
 };
 export type Entry = {
   event: ResearchEvent;
@@ -157,7 +157,7 @@ export function indexEvents(data: ResearchData, people: Map<string, TreePerson>,
   const visibleTypes = new Set<string>();
   const places = new Set<string>();
   const historical = new Set<string>();
-  // Unknown is private by default. A missing death record does not establish
+  // The optional historical filter treats uncertain dates conservatively. A missing death does not establish
   // living status. Only allow an exact birth year over 120 years ago as a fallback.
   const cutoff = new Date().getUTCFullYear() - 120;
   for (const person of people.values()) {
