@@ -259,6 +259,7 @@ heirloom/apps/heirloom-app/src/index.css
 heirloom/apps/heirloom-app/src/indigo.css
 heirloom/apps/heirloom-app/src/lib/apollo.ts
 heirloom/apps/heirloom-app/src/lib/auth.tsx
+heirloom/apps/heirloom-app/src/lib/csv.ts
 heirloom/apps/heirloom-app/src/lib/genealogy.ts
 heirloom/apps/heirloom-app/src/lib/i18n.tsx
 heirloom/apps/heirloom-app/src/lib/icons.ts
