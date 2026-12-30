@@ -307,8 +307,18 @@ export function useTreeNavigation(treeId: string) {
     preceding.treeId === treeId && preceding.panel.id !== place.panel.id ?
     { id: preceding.panel.id, back: () => { if (isActive()) retreat(1); } } : null;
 
+  // A photo opened from the editor adds one more stop above it.
+  const origin = place.popup && preceding?.previous ? cache.get(preceding.previous) : preceding;
+  const editingProfile = place.panel?.kind === 'editPerson' && origin?.treeId === treeId &&
+    origin.panel?.kind === 'person' && origin.panel.id === place.panel.id ? origin.panel : null;
+
   return {
-    ...place, key, priorProfile,
+    ...place, key, priorProfile, editingProfile,
+    closePanel: () => {
+      if (!isActive()) return;
+      if (editingProfile && !place.popup) retreat(1);
+      else setPanel(null);
+    },
     previousLibrary: isLibrary(preceding?.popup) ? () => { if (isActive()) retreat(1); } : null,
     previousTasks: isResearch(preceding?.popup) ? () => { if (isActive()) retreat(1); } : null,
     previousReview: isReview(preceding?.popup) ? () => { if (isActive()) retreat(1); } : null,

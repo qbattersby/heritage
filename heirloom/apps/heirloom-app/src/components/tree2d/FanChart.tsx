@@ -120,7 +120,8 @@ export function AncestorChart({
   const hint = fr
     ? 'Parcourez les générations avec les flèches. Entrée pour centrer, Espace pour un aperçu.'
     : 'Use arrow keys to move through generations, Enter to center and Space to preview.';
-  const groupOptions = tree.groups.size > 0 || tree.cycle || tree.extra;
+  const parentLabel = fr ? 'Groupes parentaux' : 'Parent groups';
+  const alternate = tree.groups.size > 0;
 
   const frame = useRef<HTMLDivElement>(null);
   const [size, setSize] = useState(saved?.size ?? { w: 0, h: 0 });
@@ -355,12 +356,14 @@ export function AncestorChart({
             {[2, 3, 4, 5, 6, 7, 8].map(n => <option key={n}>{n}</option>)}
           </select>
         </label>
-        <button className="ancestor-options" aria-haspopup="dialog" aria-label={optionsLabel} title={optionsLabel}
+        <button className="ancestor-options" aria-haspopup="dialog" aria-label={optionsLabel} aria-description={alternate ? parentLabel : undefined} title={optionsLabel}
           onClick={() => setDialog('options')}>
-          <StrokeIcon /><span className="ancestor-option-label">{labels[appearance]}</span>
-          {groupOptions && <><i aria-hidden="true" /><span className="ancestor-choices">
-            {tree.groups.size ? (fr ? 'Groupes parentaux' : 'Parent groups') : (fr ? 'À vérifier' : 'Review links')}
-          </span></>}
+          <StrokeIcon />
+          {alternate ? <span className="ancestor-parent-label">{parentLabel}</span> :
+            <span className="ancestor-option-label">{labels[appearance]}</span>}
+          {alternate && <span className="ancestor-parent-short">Parents</span>}
+          {(tree.cycle || tree.extra) && !alternate && <><i aria-hidden="true" />
+            <span className="ancestor-choices">{fr ? 'À vérifier' : 'Review links'}</span></>}
         </button>
         <button className="ancestor-list" aria-haspopup="dialog" aria-label={listLabel} title={listLabel}
           disabled={!entries.length} onClick={() => setDialog('list')}>
@@ -427,13 +430,11 @@ export function AncestorChart({
       close={() => setDialog(null)} fr={fr} tree={tree} color={color} entries={entries}
       select={reveal}
       detail={entry => category(entry)?.label}>
-      <fieldset className="ancestor-lenses">
-        <legend>{fr ? 'Couleurs' : 'Colour by'}</legend>
-        {(Object.keys(labels) as Lens[]).filter(lens => lens !== 'sources' || evidence).map(lens =>
-          <label key={lens}><input type="radio" name="appearance" value={lens} checked={appearance === lens}
-            onChange={() => setAppearance(lens)} />{labels[lens]}</label>)}
-      </fieldset>
-      {tree.groups.size > 0 && <h3>{fr ? 'Groupes parentaux' : 'Parent groups'}</h3>}
+      {alternate && <>
+        <h3>{parentLabel}</h3>
+        <p>{fr ? 'Choisissez les parents à afficher. Ce choix ne modifie pas les liens enregistrés.' :
+          'Choose which parents to show on the chart. This leaves the recorded relationships unchanged.'}</p>
+      </>}
       {Array.from(tree.groups, ([p, groups]) =>
         <label className="fan-branch" key={p.id}>{fr ? 'Parents de ' : 'Parents of '}{personName(p)}
           <select value={choices.get(p.id) ?? groups[0].id} onChange={event => {
@@ -447,6 +448,12 @@ export function AncestorChart({
             </option>)}
           </select>
         </label>)}
+      <fieldset className="ancestor-lenses">
+        <legend>{fr ? 'Couleurs' : 'Colour by'}</legend>
+        {(Object.keys(labels) as Lens[]).filter(lens => lens !== 'sources' || evidence).map(lens =>
+          <label key={lens}><input type="radio" name="appearance" value={lens} checked={appearance === lens}
+            onChange={() => setAppearance(lens)} />{labels[lens]}</label>)}
+      </fieldset>
       {tree.extra && <p>{fr ? 'Deux parents par branche. La vue Famille affiche tous les parents.' :
         'Two parents are shown per branch. Family shows all recorded parents.'}</p>}
       {tree.cycle && <p>{fr ? 'Une boucle dans les liens familiaux interrompt une branche.' :

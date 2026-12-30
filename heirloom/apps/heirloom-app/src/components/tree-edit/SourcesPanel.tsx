@@ -19,83 +19,79 @@ import { PAGE_SIZE, PageControls, sourceSearch, useDirectoryPage, type SourceIte
 
 const REFETCH = ['TreeSources', 'PersonDetail', 'UnionDetail'];
 
-function SourceForm({
-  initial,
-  busy,
-  onSubmit,
-  onCancel,
-}: {
+export type SourceFields = Omit<CreateSourceInput, 'treeId'>;
+
+// Web references stay readable in the existing notes field, including in
+// exports. Recognize only our own two-line prefix when editing a saved record.
+function webDetails(notes = '') {
+  const match = /^URL (https?:\/\/\S+)\n(?:(?:Accessed|Consulté le) (\d{4}-\d{2}-\d{2})\n)?(?:\n|$)/i.exec(notes + '\n');
+  return match ? { url: match[1], date: match[2] ?? '', notes: notes.slice(match[0].length) } :
+    { url: '', date: '', notes };
+}
+
+export function SourceForm({ initial, busy, onSubmit, onCancel, children, submitLabel }: {
   initial?: SourceItem;
   busy: boolean;
-  onSubmit(values: Record<string, unknown>): void;
+  onSubmit(values: SourceFields): void;
   onCancel(): void;
+  children?: React.ReactNode;
+  submitLabel?: string;
 }) {
-  const { t } = useI18n();
-  const [title, setTitle] = useState(initial?.title ?? '');
-  const [author, setAuthor] = useState(initial?.author ?? '');
-  const [publication, setPublication] = useState(initial?.publication ?? '');
-  const [repository, setRepository] = useState(initial?.repository ?? '');
-  const [notes, setNotes] = useState(initial?.notes ?? '');
-
+  const { t, lang } = useI18n();
+  const fr = lang === 'fr';
+  const web = webDetails(initial?.notes ?? '');
+  const [address, setAddress] = useState(web.url);
+  const [error, setError] = useState('');
   return (
-    <form
-      className="flex flex-col gap-2 rounded-xl bg-amber-50/60 p-3 dark:bg-stone-800/60"
-      onSubmit={(event) => {
-        event.preventDefault();
-        onSubmit({
-          title,
-          author: author || null,
-          publication: publication || null,
-          repository: repository || null,
-          notes: notes || null,
-        });
-      }}
-    >
-      <input
-        required
-        aria-label={t('titleL')}
-        placeholder={t('titleL')}
-        value={title}
-        onChange={(e) => setTitle(e.target.value)}
-        className={fieldClass}
-      />
-      <input
-        aria-label={t('authorL')}
-        placeholder={t('authorL')}
-        value={author}
-        onChange={(e) => setAuthor(e.target.value)}
-        className={fieldClass}
-      />
-      <input
-        aria-label={t('publicationL')}
-        placeholder={t('publicationL')}
-        value={publication}
-        onChange={(e) => setPublication(e.target.value)}
-        className={fieldClass}
-      />
-      <input
-        aria-label={t('repositoryL')}
-        placeholder={t('repositoryL')}
-        value={repository}
-        onChange={(e) => setRepository(e.target.value)}
-        className={fieldClass}
-      />
-      <textarea
-        aria-label={t('notesL')}
-        placeholder={t('notesL')}
-        rows={2}
-        value={notes}
-        onChange={(e) => setNotes(e.target.value)}
-        className={fieldClass}
-      />
-      <div className="flex gap-2">
-        <button type="submit" disabled={busy} className={smallButton}>
-          {busy ? t('submitting') : t('save')}
-        </button>
-        <button type="button" disabled={busy} onClick={onCancel} className={ghostButton}>
-          {t('cancel')}
-        </button>
-      </div>
+    <form className="source-form" autoComplete="off" onInput={() => setError('')} onSubmit={event => {
+      event.preventDefault();
+      if (busy) return;
+      const values = new FormData(event.currentTarget);
+      const field = (key: string) => String(values.get(key) ?? '');
+      const title = field('title').trim();
+      const url = address.trim();
+      if (!title) return setError(fr ? 'Ajoutez un titre.' : 'Enter a title.');
+      if (url) {
+        try {
+          const parsed = new URL(url);
+          if (!/^https?:\/\//i.test(url) || /[\s\\<>"']/.test(url) || parsed.username || parsed.password) throw Error();
+        } catch {
+          return setError(fr ? 'Utilisez une adresse http ou https sans identifiants.' :
+            'Use an http or https address without a username or password.');
+        }
+      }
+      const date = field('date');
+      const reference = url && ['URL ' + url, date && (fr ? 'Consulté le ' : 'Accessed ') + date].filter(Boolean).join('\n');
+      const notes = [reference, field('notes')].filter(Boolean).join('\n\n');
+      if (notes.length > 20000) return setError(fr ? 'Raccourcissez les notes ou le lien.' : 'Shorten the notes or the link.');
+      setError('');
+      onSubmit({ title, author: field('author') || null, publication: field('publication') || null,
+        repository: field('repository') || null, notes: notes || null });
+    }}>
+      <fieldset disabled={busy}>
+        <label>{t('titleL')}<input name="title" required maxLength={500} defaultValue={initial?.title ?? ''} /></label>
+        <label>{fr ? 'Adresse web' : 'Web address'}
+          <input type="url" name="url" placeholder="https://" spellCheck={false} autoCapitalize="none"
+            value={address} onChange={e => setAddress(e.target.value)} />
+        </label>
+        {address.trim() && <label>{fr ? 'Consulté le' : 'Date accessed'}
+          <input type="date" name="date" defaultValue={web.date} /></label>}
+        <div className="source-pair">
+          <label>{t('authorL')}<input name="author" maxLength={500} defaultValue={initial?.author ?? ''} /></label>
+          <label>{t('publicationL')}<input name="publication" maxLength={500} defaultValue={initial?.publication ?? ''} /></label>
+        </div>
+        <details open={!!initial || !submitLabel}>
+          <summary className="record-disclosure">{fr ? 'Dépôt et notes' : 'Repository and notes'}</summary>
+          <label>{t('repositoryL')}<input name="repository" maxLength={500} defaultValue={initial?.repository ?? ''} /></label>
+          <label>{t('notesL')}<textarea name="notes" maxLength={20000} rows={3} defaultValue={web.notes} /></label>
+        </details>
+        {children}
+      </fieldset>
+      {error && <p role="alert">{error}</p>}
+      <footer className="source-actions">
+        <button type="button" disabled={busy} onClick={onCancel}>{t('cancel')}</button>
+        <button type="submit" disabled={busy} className="family-primary">{busy ? t('submitting') : submitLabel ?? t('save')}</button>
+      </footer>
     </form>
   );
 }
@@ -155,7 +151,7 @@ export function SourcesPanel({ treeId, readOnly, isAdmin, openPerson, openUnion 
             onSubmit={(values) =>
               void createSource({
                 variables: {
-                  input: { treeId, ...values } as unknown as CreateSourceInput,
+                  input: { treeId, ...values },
                 },
               }).then(() => {
                 setAdding(false);

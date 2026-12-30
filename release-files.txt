@@ -170,6 +170,7 @@ heirloom/apps/heirloom-app/src/components/backup-account.css
 heirloom/apps/heirloom-app/src/components/forms.tsx
 heirloom/apps/heirloom-app/src/components/passkey-client.ts
 heirloom/apps/heirloom-app/src/components/tree-edit/AddressField.tsx
+heirloom/apps/heirloom-app/src/components/tree-edit/CitationPicker.tsx
 heirloom/apps/heirloom-app/src/components/tree-edit/DirectoryPicker.tsx
 heirloom/apps/heirloom-app/src/components/tree-edit/EventList.tsx
 heirloom/apps/heirloom-app/src/components/tree-edit/FamilyReview.tsx

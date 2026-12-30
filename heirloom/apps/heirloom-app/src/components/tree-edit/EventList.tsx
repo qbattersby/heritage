@@ -1,7 +1,8 @@
 /* Modified 2026-12-27 for the private family browser. AGPL-3.0-only. */
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { useMutation } from '@apollo/client/react';
-import { useState } from 'react';
+import { lazy, Suspense, useState } from 'react';
+import { Icon } from '../Header';
 import {
   enumLabel,
   gedcomToSortIso,
@@ -13,7 +14,6 @@ import { EVENT_ICON, icons } from '../../lib/icons';
 import { useI18n } from '../../lib/i18n';
 import { useNotify } from '../../lib/notify';
 import {
-  CREATE_CITATION,
   CREATE_EVENT,
   DELETE_CITATION,
   DELETE_EVENT,
@@ -21,7 +21,15 @@ import {
 } from './operations';
 import type { CreateEventInput, UpdateEventInput } from '../../generated/graphql';
 import { Chip, fieldClass, ghostButton, Section, smallButton } from './ui';
-import { DirectoryPicker, sourceSearch, type SourceItem } from './DirectoryPicker';
+import type { SourceItem } from './DirectoryPicker';
+
+const CitationPicker = lazy(() => import('./CitationPicker').catch(() => ({
+  default: function Unavailable() {
+    const { lang } = useI18n();
+    return <p role="alert">{lang === 'fr' ? 'Sources indisponibles. Enregistrez vos modifications avant de recharger la page.' :
+      'Sources unavailable. Save your edits before reloading the page.'}</p>;
+  },
+})));
 
 interface Citation {
   id: string;
@@ -185,22 +193,25 @@ function EventForm({
 }
 
 function Citations({
+  treeId, ownerType, ownerId, eventLabel,
   event,
   sources,
   isAdmin,
   onChange,
   onError,
 }: {
+  treeId: string;
+  ownerType: 'person' | 'union';
+  ownerId: string;
+  eventLabel: string;
   event: EventItem;
-  sources: SourceItem[];
+  sources?: SourceItem[];
   isAdmin: boolean;
   onChange(): void;
   onError(error?: unknown): void;
 }) {
   const { t, lang } = useI18n();
-  const [createCitation, creating] = useMutation(CREATE_CITATION, {
-    refetchQueries: DETAILS,
-  });
+  const [open, setOpen] = useState(false);
   const [deleteCitation] = useMutation(DELETE_CITATION, {
     refetchQueries: DETAILS,
   });
@@ -225,30 +236,23 @@ function Citations({
           {citation.page ? ` · ${citation.page}` : ''}
         </Chip>
       ))}
-      {sources.length > 0 && (
-        <DirectoryPicker
-          items={sources}
-          getSearch={sourceSearch}
-          label={t('addCitation')}
-          placeholder={lang === 'fr' ? 'Rechercher une source' : 'Search sources'}
-          format={s => [s.title, s.author, s.publication].filter(Boolean).join(' · ')}
-          disabled={creating.loading}
-          className="max-w-full rounded-xl border border-dashed border-stone-300 bg-transparent px-2 py-1 text-sm text-stone-500 dark:border-stone-600"
-          onSelect={sourceId => {
-            if (!sourceId) return;
-            void createCitation({
-              variables: { input: { eventId: event.id, sourceId } },
-            })
-              .then(onChange)
-              .catch(onError);
-          }}
-        />
-      )}
+      <button type="button" aria-haspopup="dialog" disabled={!sources && !open}
+        aria-label={t('addCitation')} className="inline-flex min-h-11 items-center gap-1.5 rounded-md px-2 text-sm font-semibold text-(--teal) hover:bg-(--soft) disabled:opacity-50" onClick={e => {
+          e.currentTarget.focus({ preventScroll: true });
+          setOpen(true);
+        }}>
+        <Icon name="plus" />{t('addCitation')}
+      </button>
+      {open && <Suspense fallback={<span role="status">{t('submitting')}</span>}>
+        <CitationPicker treeId={treeId} ownerType={ownerType} ownerId={ownerId} eventLabel={eventLabel}
+          event={event} sources={sources} close={() => setOpen(false)} />
+      </Suspense>}
     </div>
   );
 }
 
 export function EventList({
+  treeId,
   ownerType,
   ownerId,
   events,
@@ -260,9 +264,10 @@ export function EventList({
 }: {
   ownerType: 'person' | 'union';
   ownerId: string;
+  treeId: string;
   events: EventItem[];
   extraEvents?: ExtraEvent[];
-  sources: SourceItem[];
+  sources?: SourceItem[];
   isAdmin: boolean;
   onChange(): void;
   onError(error?: unknown): void;
@@ -364,10 +369,8 @@ export function EventList({
             );
           }
           const event = row.ev;
-          const eventLabel = [
-            event.type === 'OTHER' && event.description ? event.description : enumLabel('eventType', event.type, lang),
-            event.dateValue,
-          ].filter(Boolean).join(' ');
+          const name = event.type === 'OTHER' && event.description ? event.description : enumLabel('eventType', event.type, lang);
+          const eventLabel = [name, event.dateValue].filter(Boolean).join(' ');
           return editingId === event.id ? (
             <EventForm
               key={event.id}
@@ -453,6 +456,7 @@ export function EventList({
                 </div>
               </div>
               <Citations
+                treeId={treeId} ownerType={ownerType} ownerId={ownerId} eventLabel={[name, event.dateValue].filter(Boolean).join(' · ')}
                 event={event}
                 sources={sources}
                 isAdmin={isAdmin}

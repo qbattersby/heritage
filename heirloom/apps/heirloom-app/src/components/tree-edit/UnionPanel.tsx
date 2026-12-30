@@ -29,7 +29,7 @@ export function UnionPanel({
   onDeleted,
 }: {
   unionId: string;
-  sources: { id: string; title: string }[];
+  sources?: { id: string; title: string }[];
   isAdmin: boolean;
   onError(error?: unknown): void;
   onSelectPerson(id: string): void;
@@ -215,6 +215,7 @@ export function UnionPanel({
       )}
 
       <EventList
+        treeId={union.treeId}
         ownerType="union"
         ownerId={union.id}
         events={union.events as never}

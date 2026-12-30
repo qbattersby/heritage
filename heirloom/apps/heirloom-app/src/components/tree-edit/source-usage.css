@@ -28,3 +28,56 @@
 .source-record > span { min-width: 0; }
 .source-usage svg { width: 16px; height: 16px; flex: none; }
 .source-usage small, .source-usage p { display: block; margin-top: 2px; font-size: 13px; font-weight: 400; color: var(--muted); }
+
+/* The source library and event editor share the same source form. */
+.source-form, .source-form fieldset, .source-pair {
+  display: grid; min-width: 0; grid-template-columns: minmax(0, 1fr); gap: 14px;
+}
+.source-form label { display: grid; min-width: 0; gap: 5px; font-weight: 500; }
+.source-form :is(input, textarea), .citation-picker input[type="search"] {
+  box-sizing: border-box; width: 100%; margin: 0; min-width: 0; font: 400 16px/1.4 var(--family-font);
+}
+.source-form textarea { padding-block: 9px; }
+.source-form details { border-block: 1px solid var(--line); }
+.source-form summary { font-size: 14px; font-weight: 600; color: var(--teal); }
+.source-form details label { margin-bottom: 12px; }
+.source-form details label:first-of-type { margin-top: 6px; }
+.source-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; }
+.source-actions button, .citation-picker button {
+  border-radius: 6px; min-height: 44px; color: var(--teal); font-size: 14px; font-weight: 600;
+}
+.source-actions button { padding: 7px 14px; }
+.source-actions button:disabled { opacity: .58; cursor: default; }
+.source-form [role="alert"], .citation-picker [role="alert"] { color: var(--clay); font-size: 14px; }
+.citation-picker { width: min(480px, 94vw); overflow-wrap: anywhere; }
+.citation-picker > div { padding: 18px 24px 22px; }
+.citation-picker header { display: flex; justify-content: space-between; align-items: start; gap: 12px; margin-bottom: 18px; }
+.citation-picker header p { color: var(--brass); font-weight: 630; font-size: 13px; }
+.citation-picker header h2 { margin-top: 3px; font: 500 30px/1.18 var(--display-face); letter-spacing: -.03em; }
+.citation-picker header button { flex: none; width: 44px; display: grid; place-items: center; margin-right: -10px; }
+.citation-picker > div > p { margin-block: 10px; }
+.citation-picker [role="status"] { color: var(--muted); font-size: 14px; }
+.citation-picker .source-new, .source-choice { display: flex; align-items: center; gap: 10px; }
+.citation-picker .source-new { padding-inline: 6px; margin: 6px -4px; }
+.citation-picker .family-results button {
+  border-block: 1px solid var(--line); border-radius: 0; padding: 12px 4px;
+}
+.citation-picker .family-results button + button { border-top: none; }
+.citation-picker .family-results strong, .source-choice strong { font-size: 15px; font-weight: 600; }
+.citation-picker :is(.family-results, .source-choice) small {
+  display: block; margin-top: 3px; color: var(--muted); font-size: 13px; font-weight: 400;
+}
+.citation-picker .family-icon { width: 18px; height: 18px; flex: none; }
+.citation-picker .source-choice { align-items: flex-start; }
+.source-choice .family-icon { color: var(--brass); margin-top: 2px; }
+@media (hover: hover) {
+  .citation-picker :is(header button,.source-new):hover, .source-actions button:not(.family-primary):enabled:hover { background: var(--soft); }
+}
+@media (min-width: 440px) {
+  .source-pair { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 440px) {
+  .citation-picker > div { padding: 16px; }
+  .citation-picker header h2 { font-size: 27px; }
+  .source-actions button { padding-inline: 10px; }
+}

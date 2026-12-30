@@ -55,7 +55,7 @@ export function PersonPanel({
   selfPersonId: string | null;
   persons: TreePerson[];
   unions: TreeUnion[];
-  sources: { id: string; title: string }[];
+  sources?: { id: string; title: string }[];
   isAdmin: boolean;
   onError(error?: unknown): void;
   onOpenUnion(id: string): void;
@@ -355,6 +355,7 @@ export function PersonPanel({
         onOpenPerson={onOpenPerson} onOpenUnion={onOpenUnion} />
 
       <EventList
+        treeId={treeId}
         ownerType="person"
         ownerId={person.id}
         events={person.events as never}

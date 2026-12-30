@@ -1,4 +1,4 @@
-/* Modified 2026-12-28 for the private family browser. AGPL-3.0-only. */
+/* Modified 2026-12-30 for the private family browser. AGPL-3.0-only. */
 :root {
   --ink: #0e1a2b;
   --muted: #4a5b72;
@@ -275,6 +275,22 @@
 .family-search::backdrop { background: #07142770; }
 .family-search > div { padding: 12px 18px 18px; }
 .family-drawer { position: absolute; z-index: 30; top: 12px; bottom: 16px; right: var(--inset); width: min(456px, calc(100% - var(--inset) * 2)); padding: 0 20px 20px; }
+.family-drawer.person-editor[aria-modal="true"] {
+  box-shadow: 0 12px 54px #091c3524, 0 0 0 100vmax var(--veil);
+}
+.family-drawer.person-editor > .family-row h2 {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font: 500 24px/1.2 var(--display-face);
+  letter-spacing: -.03em;
+}
+.heirloom .family-drawer.person-editor:focus-visible {
+  outline-offset: -3px;
+  outline-color: transparent;
+}
+.person-editor:focus-visible > .family-row h2 { box-shadow: -10px 0 var(--panel), -13px 0 var(--focus); }
 .family-drawer > .family-row { position: sticky; top: 0; z-index: 2; background: var(--panel); padding: 10px 0; margin-bottom: 16px; border-bottom: 1px solid var(--line); }
 .family-drawer .family-row button, .family-search .family-row button { padding-inline: 8px; }
 .family-drawer h2, .family-search h2 { margin-right: auto; font-size: 19px; font-weight: 650; }
@@ -347,6 +363,17 @@
   .family-drawer {
     position: fixed; inset: auto 0 0; width: 100%; max-height: 84dvh;
     padding: 0 16px max(16px, env(safe-area-inset-bottom)); border-radius: 20px 20px 0 0;
+  }
+  /* Cover the whole profile toolbar instead of cutting across its actions. */
+  .family-drawer.person-editor[aria-modal="true"] {
+    position: absolute;
+    inset: 0;
+    max-height: none;
+    border: none;
+    border-radius: 0;
+  }
+  .family-browser[data-fullscreen] .person-editor[aria-modal="true"] {
+    top: calc(60px + env(safe-area-inset-top));
   }
 }
 @media (max-width: 370px) {

@@ -37,6 +37,10 @@ export function ProfileFamily({ person, people, families, openPerson, openUnion 
     <h3 tabIndex={-1}>{fr ? 'Famille' : 'Family'}</h3>
     {!!person.parentUnions.length && <section>
       <h4>{t('parentsLabel')}</h4>
+      {person.parentUnions.length > 1 && <p className="record-muted">
+        {fr ? 'Plusieurs groupes parentaux sont enregistrés. Dans les graphiques, utilisez « Groupes parentaux » pour changer de branche.' :
+          'More than one set of parents is recorded. In Pedigree or Fan, choose Parent groups to switch branches.'}
+      </p>}
       {person.parentUnions.map((u, index) => <div key={u.id} className="record-family">
         <div className="record-people">{u.partners.map(p => row(p))}</div>
         <button type="button" className="record-union" onClick={() => openUnion(u.id)}>

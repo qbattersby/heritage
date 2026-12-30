@@ -17,8 +17,8 @@
 .family-browser[data-fullscreen] .profile-page.family-drawer { top: calc(60px + env(safe-area-inset-top)); }
 .family-drawer.profile-page > .family-row {
   justify-content: space-between;
-  height: 50px;
-  padding: 4px max(8px, var(--page-edge) - 8px);
+  height: 64px;
+  padding: 10px max(8px, var(--page-edge) - 8px);
   gap: 12px;
   margin: 0;
 }
@@ -142,9 +142,9 @@
 .profile-index { display: flex; gap: 12px; }
 .profile-parts {
   display: flex;
-  align-items: baseline;
+  align-items: center;
   flex-wrap: wrap;
-  gap: 2px 12px;
+  gap: 0 12px;
   background: var(--panel);
   border-bottom: 1px solid var(--line);
   padding: 6px max(8px, var(--page-edge) - 10px);
@@ -162,44 +162,47 @@
   line-height: 1.6;
   padding: 0 4px;
 }
-.profile-parts .record-more { margin-left: auto; gap: 0 12px; }
+.profile-page .profile-parts .record-more {
+  margin-left: auto;
+  gap: 0 8px;
+  align-items: center;
+  justify-content: flex-end;
+  padding-block: 10px;
+}
 .profile-parts .record-details summary { margin: 0; }
-.profile-parts .record-more:has([open]) { flex-basis: 100%; }
-.profile-parts .record-facts { padding: 4px 12px 0; max-width: 650px; }
-/* Keep both native disclosure controls on the same line. Only the open
-   facts join the next flex row, even when the address wraps. */
-@supports selector(details::details-content) {
-  .profile-page .profile-parts .record-more {
-    flex: 1 0 auto;
-    justify-content: flex-end;
-    align-items: center;
-    padding: 0;
-    min-width: 0;
-    max-width: 100%;
-  }
-  .profile-page .profile-parts .record-details { display: contents; }
-  .profile-page .profile-parts .record-details:not([open])::details-content { display: none; }
-  .profile-page .profile-parts .record-details[open]::details-content {
-    order: 1;
-    flex: 0 0 100%;
-    contain: inline-size;
-    min-width: 0;
-    padding-block: 6px 12px;
-  }
-  .profile-page .profile-parts .record-details[open] summary {
-    color: var(--teal);
-    background: var(--soft);
-  }
-  .profile-page .profile-parts .record-more .record-facts {
-    max-width: 42rem;
-    padding: 16px;
-    margin-inline-start: auto;
-    background: var(--paper);
+.profile-parts .record-details[open] { flex-basis: auto; padding: 0; }
+.profile-parts .record-details[open] summary { color: var(--teal); background: var(--soft); }
+.profile-parts .record-facts { gap: 0; padding: 6px 18px; }
+.profile-parts .record-facts > div { grid-template-columns: minmax(0, 34%) minmax(0, 1fr); padding-block: 10px; }
+.profile-parts .record-facts > div + div { border-top: 1px solid var(--line); }
+.profile-parts .record-facts dd { font-weight: 540; }
+.profile-page .profile-parts .record-facts button.map-lookup { margin-block: -8px; font: inherit; }
+@media (min-width: 701px) {
+  .profile-parts .record-details { position: relative; }
+  .profile-parts .record-facts {
+    position: absolute;
+    inset-block-start: calc(100% + 6px);
+    inset-inline-end: 0;
+    z-index: 1;
+    width: 22rem;
+    max-width: 48vw;
+    background: var(--panel);
+    border: 1px solid var(--line);
     border-radius: 10px;
+    box-shadow: var(--shadow), 0 12px 32px #0d19371a;
   }
-  .profile-page .profile-parts .record-facts button.map-lookup {
-    margin-block: -8px;
-    font: inherit;
+}
+@media (max-width: 700px) {
+  .profile-parts .record-facts { padding-inline: 10px; }
+  @supports selector(details::details-content) {
+    .profile-parts .record-details { display: contents; }
+    .profile-parts .record-details:not([open])::details-content { display: none; }
+    .profile-parts .record-details[open]::details-content {
+      order: 1;
+      flex: 0 0 100%;
+      min-width: 0;
+      padding-block: 6px;
+    }
   }
 }
 .profile-columns {
@@ -320,6 +323,17 @@
   .profile-family { grid-area: 1 / 2; }
   .profile-archive { grid-column: 1 / -1; grid-template-columns: repeat(2, minmax(0,1fr)); align-items: start; gap: 14px; }
 }
+@media (min-width: 701px) and (max-width: 975px) {
+  .profile-page .profile-index { flex: 1 0 100%; justify-content: space-between; }
+  .profile-page .profile-parts .record-more {
+    flex: 1 0 100%;
+    justify-content: flex-start;
+    border-top: 1px solid var(--line);
+    padding-block: 6px;
+  }
+  .profile-parts .profile-hints + .record-details { margin-inline-start: auto; }
+  .profile-parts .record-more:not(:has(.profile-hints)) .record-facts { inset-inline: 0 auto; }
+}
 @media (min-width: 701px) and (max-width: 890px) {
   .profile-page .record-actions button { flex: 1 1 auto; padding-inline: 6px; }
 }
@@ -374,13 +388,13 @@
   .profile-page .profile-parts .record-more {
     flex: 1 0 100%;
     margin: 0;
-    padding-inline: 6px;
+    padding: 4px 6px;
     gap: 0;
     justify-content: space-between;
     align-items: center;
     border-top: 1px solid var(--line);
   }
-  .profile-page .profile-parts .record-more .record-facts { padding: 12px; }
+  .profile-page .profile-parts .record-more .record-facts { background: var(--paper); border-radius: 8px; }
   .profile-page .profile-parts .record-details summary { padding-inline: 4px; gap: 5px; }
   .profile-page .profile-parts .record-more:not(:has(.profile-hints)) { justify-content: flex-start; gap: 0 14px; }
   .profile-columns, .profile-archive { grid-template-columns: minmax(0,1fr); }

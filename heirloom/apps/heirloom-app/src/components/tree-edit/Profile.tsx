@@ -63,6 +63,40 @@ function Facts({ rows }: { rows: [string, ReactNode][] }) {
   </dl>;
 }
 
+// One set of facts at a time. Native summaries keep keyboard and touch behaviour.
+function ProfileDetails({ label, children }: { label: string; children: ReactNode }) {
+  const ref = useRef<HTMLDetailsElement>(null);
+  useEffect(() => {
+    const details = ref.current;
+    if (!details) return;
+    const outside = (event: Event) => {
+      const target = event.target;
+      if (!details.open || !(target instanceof Node) || details.contains(target)) return;
+      // WebKit briefly focuses the enclosing drawer when a touch lands on a button.
+      if (event.type === 'focusin' && target === details.closest('.family-drawer')) return;
+      if (!document.querySelector('dialog[open]')) details.open = false;
+    };
+    const close = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape' || !details.open || document.querySelector('dialog[open]')) return;
+      event.preventDefault();
+      details.open = false;
+      details.querySelector('summary')?.focus({ preventScroll: true });
+    };
+    document.addEventListener('pointerdown', outside);
+    document.addEventListener('focusin', outside);
+    document.addEventListener('keydown', close, true);
+    return () => {
+      document.removeEventListener('pointerdown', outside);
+      document.removeEventListener('focusin', outside);
+      document.removeEventListener('keydown', close, true);
+    };
+  }, []);
+  return <details className="record-details" name="profile-facts" ref={ref}>
+    <summary className="record-disclosure">{label}</summary>
+    {children}
+  </details>;
+}
+
 function Edit({ onEdit }: Pick<ProfileProps, 'onEdit'>) {
   const { lang } = useI18n();
   return onEdit && <button type="button" className="record-edit" onClick={onEdit}>
@@ -326,7 +360,8 @@ function indexCitations(events: Person['events']) {
 
 // A single private navigation entry owns this position. Visiting the same person
 // independently starts at the top. No profile data enters the URL or storage.
-const returnPositions = new WeakMap<object, { relative: string; index: number; top: number; offset: number }>();
+const returnPositions = new WeakMap<object,
+  { relative: string; index: number; top: number; offset: number } | { edit: true; top: number; section: string }>();
 
 export function PersonProfile({ id, treeId, eventId, catalogue, onEdit, openPerson, openUnion, people, families, visit,
   onCenter, onConnect, onPlaces, onHints, onResearch, relationship, gallery: navigation }: ProfileProps & Roster & {
@@ -346,7 +381,7 @@ export function PersonProfile({ id, treeId, eventId, catalogue, onEdit, openPers
   const places = useProfilePlaces(ready && onEdit ? p : undefined, catalogue);
   const citationSources = useCitationSources(treeId, ready ? p : undefined);
   const position = useMemo(() => returnPositions.get(visit), [visit]);
-  const [section, setSection] = useState(position ? 'family' : 'events');
+  const [section, setSection] = useState(position ? 'edit' in position ? position.section : 'family' : 'events');
   // Show the compact title only after the main name scrolls under the
   // return bar. Let the browser observe it instead of reading every frame.
   useLayoutEffect(() => {
@@ -371,6 +406,15 @@ export function PersonProfile({ id, treeId, eventId, catalogue, onEdit, openPers
       return () => entry?.cancel();
     }
     const frame = requestAnimationFrame(() => {
+      if ('edit' in position) {
+        drawer.scrollTop = position.top;
+        const edit = page.querySelector<HTMLButtonElement>('.record-edit');
+        if (edit) {
+          revealInDrawer(edit);
+          edit.focus({ preventScroll: true });
+        }
+        return;
+      }
       const rows = Array.from(page.querySelectorAll<HTMLElement>('[data-relative]'));
       const row = rows[position.index]?.dataset.relative === position.relative ? rows[position.index] :
         rows.find(node => node.dataset.relative === position.relative);
@@ -411,6 +455,12 @@ export function PersonProfile({ id, treeId, eventId, catalogue, onEdit, openPers
     revealInDrawer(item);
   }
 
+  function edit() {
+    const drawer = root.current?.closest('.family-drawer');
+    if (drawer) returnPositions.set(visit, { edit: true, top: drawer.scrollTop, section });
+    onEdit?.();
+  }
+
   function follow(relative: string, origin: HTMLButtonElement) {
     const drawer = origin.closest('.family-drawer');
     if (drawer && root.current) {
@@ -441,7 +491,7 @@ export function PersonProfile({ id, treeId, eventId, catalogue, onEdit, openPers
               label={fr ? 'Voir le lien' : 'Show connection'} short={fr ? 'Lien' : 'Connection'} />}
             {showPlaces && <ProfileAction icon="places" action={() => onPlaces(id)}
               label={fr ? 'Voir les lieux' : 'View places'} short={fr ? 'Lieux' : 'Places'} />}
-            <Edit onEdit={onEdit} />
+            <Edit onEdit={onEdit && edit} />
             <RecordTools person={p} sources={citationSources.sources} />
           </div>
         </div>
@@ -470,19 +520,17 @@ export function PersonProfile({ id, treeId, eventId, catalogue, onEdit, openPers
             <Icon name="hint" /><span className="profile-wide">{fr ? 'Ses indices' : 'Person hints'}</span>
             <span className="profile-short">{fr ? 'Indices' : 'Hints'}</span>
           </button>}
-          <details className="record-details">
-            <summary className="record-disclosure">{t('identityLabel')}</summary>
+          <ProfileDetails label={t('identityLabel')}>
             <Facts rows={[
               [t('prefixL'), p.namePrefix], [t('firstNameL'), p.firstName], [t('lastNameL'), p.lastName],
               [t('suffixL'), p.nameSuffix], [t('maidenNameL'), p.birthName], [t('nicknameL'), p.nickname],
               [t('sexL'), enumLabel('sex', p.sex, lang)],
             ]} />
-          </details>
-          {(p.address || p.email || p.phone) && <details className="record-details">
-            <summary className="record-disclosure">{t('contactL')}</summary>
+          </ProfileDetails>
+          {(p.address || p.email || p.phone) && <ProfileDetails label={t('contactL')}>
             <Facts rows={[[t('addressL'), p.address && <MapLookup address value={p.address} />],
               [t('emailL'), p.email], [t('phoneL'), p.phone]]} />
-          </details>}
+          </ProfileDetails>}
         </div>
       </nav>
       <div className="profile-columns">

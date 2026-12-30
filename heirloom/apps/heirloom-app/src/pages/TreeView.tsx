@@ -395,7 +395,7 @@ function TreeBrowser({ id }: { id: string }) {
   const {
     popup, setPopup, view: requestedView, setView, focus, jump, trail, fanGen, setFanGen, cameraRef,
     selected, select, recent, familyScroll, pedigreeRef, placesRef, setPlaceDrill, forPerson,
-    panel: requested, setPanel, priorProfile, previousLibrary, previousTasks, previousReview, previousTimeline, setConnection, visitPerson, deleted, isActive, fanCameraRef,
+    panel: requested, setPanel, closePanel, editingProfile, priorProfile, previousLibrary, previousTasks, previousReview, previousTimeline, setConnection, visitPerson, deleted, isActive, fanCameraRef,
   } = useTreeNavigation(id);
   const view = requestedView === 'places' && !canEdit ? 'family' : requestedView;
   const tree = error ? undefined : data?.tree;
@@ -553,7 +553,7 @@ function TreeBrowser({ id }: { id: string }) {
   function updated(change: Patch) {
     setChanges(previous => new Map(previous).set(change.id, change));
   }
-  const sources = sourcesData?.tree.sources ?? [];
+  const sources = sourcesError ? undefined : sourcesData?.tree.sources;
 
   // Kinship of every person relative to the administrator’s own card.
   const selfId = isAdmin ? tree?.mySelfPersonId ?? null : null;
@@ -690,7 +690,7 @@ function TreeBrowser({ id }: { id: string }) {
   function drawerKey(event: React.KeyboardEvent<HTMLElement>) {
     if (event.defaultPrevented || !event.currentTarget.contains(event.target as Node) ||
         (event.target as Element).closest('dialog[open]')) return;
-    if (event.key === 'Escape') { setPanel(null); return; }
+    if (event.key === 'Escape') { closePanel(); return; }
     // A profile leaves the global header active. Only the chart is inert.
     // Editors still keep Tab inside the open form.
     if (event.key !== 'Tab') return;
@@ -710,6 +710,20 @@ function TreeBrowser({ id }: { id: string }) {
       (event.shiftKey ? last : first)?.focus();
     }
   }
+  function drawerFocus(event: React.FocusEvent<HTMLElement>) {
+    const item = event.target;
+    if (item === drawer.current || item.closest('dialog, .family-drawer > .family-row')) return;
+    requestAnimationFrame(() => {
+      if (item.isConnected && document.activeElement === item && item.matches(':focus-visible'))
+        revealInDrawer(item);
+    });
+  }
+  const sourceError = sourcesError && <p role="alert">
+    {fr ? 'Sources indisponibles. ' : 'Sources unavailable. '}
+    <button className="underline" onClick={() => void retrySources().catch(fail)}>
+      {fr ? 'Réessayer' : 'Retry'}
+    </button>
+  </p>;
   const find = () => setPopup('find');
   const findLabel = fr ? 'Rechercher' : 'Find person';
   const connectLabel = fr ? 'Lien de parenté' : 'Show connection';
@@ -767,7 +781,22 @@ function TreeBrowser({ id }: { id: string }) {
   const partners = inspectFamily ? [...new Set(inspectFamily.own.flatMap(group => group.partnerIds))].filter(pid => pid !== preview?.id) : [];
   const children = inspectFamily ? [...new Set(inspectFamily.own.flatMap(group => group.childIds))] : [];
   const reading = panel?.kind === 'person';
-  const menuPerson = reading ? people.get(panel.id) : subject;
+  const underlay = panel?.kind === 'editPerson' ? editingProfile : null;
+  const reader = reading ? panel : underlay;
+  const menuPerson = reader ? people.get(reader.id) : subject;
+  // Keep the exact profile mounted behind its editor. On return, remount
+  // the reader so it waits for queued writes and fetches current details.
+  const edited = useRef<typeof underlay>(null);
+  useLayoutEffect(() => {
+    if (reading && panel === edited.current) setCitationRevision(value => value + 1);
+    edited.current = underlay;
+  }, [panel, reading, underlay]);
+  useLayoutEffect(() => {
+    const header = underlay && drawer.current?.closest('.heirloom')?.querySelector('header');
+    if (!header) return;
+    header.inert = true;
+    return () => { header.inert = false; };
+  }, [underlay, expanded]);
   const previousProfile = priorProfile && people.has(priorProfile.id) ? priorProfile : null;
   const stage = useRef<HTMLDivElement>(null);
   const leavingProfile = useRef(false);
@@ -783,7 +812,7 @@ function TreeBrowser({ id }: { id: string }) {
         if (e.key === 'Escape' && preview && !panel && !finding && !e.defaultPrevented &&
             !(e.target as Element).closest('dialog[open]')) clearSelection();
       }}>
-      <div className="family-heading" inert={reading && !expanded}>
+      <div className="family-heading" inert={!!underlay || (reading && !expanded)}>
         {expanded && crumb}
         {current && <div role="group" aria-label={fr ? 'Affichage' : 'View'} className="family-switch">
           {views.map(mode => (
@@ -801,7 +830,7 @@ function TreeBrowser({ id }: { id: string }) {
         </label>}
         {expanded && actions}
       </div>
-      {subject && current && <div className="family-row family-current" inert={reading} data-preview={!!preview || undefined}
+      {subject && current && <div className="family-row family-current" inert={!!reader} data-preview={!!preview || undefined}
         data-lineage={lineage || undefined}>
         <div className="family-history">
           {inspected && <span className="inspect-label">{fr ? 'Aperçu' : 'Person preview'}</span>}
@@ -975,7 +1004,7 @@ function TreeBrowser({ id }: { id: string }) {
           });
         }} />}
 
-      <div className="family-stage" ref={stage} inert={reading}>
+      <div className="family-stage" ref={stage} inert={!!reader}>
         {error ? (
           <div role="alert" className="grid h-full place-items-center">
             <div className="p-4 text-center">
@@ -1041,16 +1070,11 @@ function TreeBrowser({ id }: { id: string }) {
         )}
       </div>
 
-      {panel && (
-        <aside className={reading ? 'family-drawer profile-page' : 'family-drawer'} role="dialog" ref={drawer} tabIndex={-1} aria-label={reading ? title : undefined} aria-labelledby={!reading ? 'drawer-title' : undefined}
-          onKeyDown={drawerKey} onFocus={e => {
-            const item = e.target;
-            if (item === drawer.current || item.closest('dialog') || item.closest('.family-drawer > .family-row')) return;
-            requestAnimationFrame(() => {
-              if (item.isConnected && document.activeElement === item && item.matches(':focus-visible'))
-                revealInDrawer(item);
-            });
-          }}>
+      {panel && (panel.kind !== 'editPerson' || underlay) && (
+        <aside className={reader ? 'family-drawer profile-page' : 'family-drawer'} role="dialog"
+          inert={!!underlay} aria-hidden={underlay ? true : undefined} ref={underlay ? undefined : drawer} tabIndex={-1}
+          aria-label={reader ? title : undefined} aria-labelledby={!reader ? 'drawer-title' : undefined}
+          onKeyDown={drawerKey} onFocus={drawerFocus}>
           <div className="family-row">
             {previousLibrary && canEdit ? <button type="button" className="profile-return" onClick={previousLibrary}
               aria-label={fr ? 'Retour aux signets et dates' : 'Back to bookmarks and dates'}>
@@ -1064,14 +1088,14 @@ function TreeBrowser({ id }: { id: string }) {
             </button> : previousTimeline && canEdit ? <button type="button" className="profile-return" onClick={previousTimeline}
               aria-label={fr ? 'Retour à la chronologie' : 'Back to timeline'}>
               <Icon name="left" />{fr ? 'Chronologie' : 'Timeline'}
-            </button> : reading && <button className="profile-return" type="button"
+            </button> : reader && <button className="profile-return" type="button"
               onClick={previousProfile ? previousProfile.back : () => setPanel(null)}>
               <Icon name="left" />
               {previousProfile ? (fr ? 'Profil précédent' : 'Previous profile') : (fr ? 'Retour à l’arbre' : 'Back to tree')}
             </button>}
-            {reading ? <span className="profile-trail"><span>{fr ? 'Profil de ' : 'Profile of '}</span>{title}</span>
+            {reader ? <span className="profile-trail"><span>{fr ? 'Profil de ' : 'Profile of '}</span>{title}</span>
               : <h2 id="drawer-title">{title}</h2>}
-            {canEdit && panel.kind === 'person' && <button type="button" className="profile-history"
+            {canEdit && reader && <button type="button" className="profile-history"
               aria-label={fr ? 'Historique des modifications' : 'Revision history'} aria-haspopup="dialog"
               title={fr ? 'Historique des modifications' : 'Revision history'}
               onClick={event => {
@@ -1080,26 +1104,21 @@ function TreeBrowser({ id }: { id: string }) {
               }}>
               <Icon name="revisions" /><span>{fr ? 'Historique' : 'Revisions'}</span>
             </button>}
-            {reading && !expanded && <button type="button" className="profile-screen"
+            {reader && !expanded && <button type="button" className="profile-screen"
               onClick={toggle} aria-label={screenLabel} title={screenLabel}><Icon name="expand" /></button>}
             <button type="button" onClick={() => setPanel(null)} aria-label={t('close')}>
               <FontAwesomeIcon icon={icons.xmark} />
             </button>
           </div>
-          {needsSources && sourcesError && <p role="alert">
-            {fr ? 'Sources indisponibles. ' : 'Sources unavailable. '}
-            <button className="underline" onClick={() => void retrySources().catch(fail)}>
-              {fr ? 'Réessayer' : 'Retry'}
-            </button>
-          </p>}
-          {panel.kind === 'person' && <PersonProfile key={panel.id + ':' + citationRevision} id={panel.id} treeId={id} visit={panel}
-            gallery={gallery} people={people} families={families} catalogue={evidence?.data}
-            eventId={panel.eventId} relationship={kinship.get(panel.id)}
+          {panel.kind === 'editUnion' && sourceError}
+          {reader && <PersonProfile key={reader.id + ':' + citationRevision} id={reader.id} treeId={id} visit={reader}
+            gallery={underlay ? { ...gallery, photoId: null } : gallery} people={people} families={families} catalogue={evidence?.data}
+            eventId={reader.eventId} relationship={kinship.get(reader.id)}
             openPerson={(pid, source) => profile(pid, undefined, source)} openUnion={union} onConnect={connect} onCenter={visit}
             onHints={canEdit ? () => setPopup('personHints') : undefined}
             onResearch={canEdit ? () => setPopup({ research: {} }) : undefined}
             onPlaces={canEdit ? pid => setView('places', pid) : undefined}
-            onEdit={canEdit ? () => setPanel({ kind: 'editPerson', id: panel.id }) : undefined} />}
+            onEdit={canEdit ? () => setPanel({ kind: 'editPerson', id: reader.id }) : undefined} />}
           {panel.kind === 'union' && <UnionProfile key={panel.id} id={panel.id} treeId={id} catalogue={evidence?.data}
             eventId={panel.eventId} openPerson={pid => profile(pid)} openUnion={union}
             onEdit={canEdit ? () => setPanel({ kind: 'editUnion', id: panel.id }) : undefined} />}
@@ -1122,24 +1141,6 @@ function TreeBrowser({ id }: { id: string }) {
               onDone={pid => { if (isActive()) profile(pid); }}
             />
           )}
-          {canEdit && panel.kind === 'editPerson' && (
-            <PersonPanel
-              key={panel.id}
-              gallery={gallery}
-              personId={panel.id}
-              onUpdated={updated}
-              treeId={id}
-              selfPersonId={selfId}
-              persons={others}
-              unions={treeUnions}
-              sources={sources}
-              isAdmin={isAdmin}
-              onError={fail}
-              onOpenUnion={(unionId) => setPanel({ kind: 'union', id: unionId })}
-              onOpenPerson={profile}
-              onDeleted={deleted}
-            />
-          )}
           {canEdit && panel.kind === 'editUnion' && (
             <UnionPanel
               key={panel.id}
@@ -1151,6 +1152,35 @@ function TreeBrowser({ id }: { id: string }) {
               onDeleted={deleted}
             />
           )}
+        </aside>
+      )}
+      {canEdit && panel?.kind === 'editPerson' && (
+        <aside className="family-drawer person-editor" role="dialog" aria-modal={!!underlay}
+          ref={drawer} tabIndex={-1} aria-labelledby="drawer-title" onKeyDown={drawerKey} onFocus={drawerFocus}>
+          <div className="family-row">
+            <h2 id="drawer-title">{title}</h2>
+            <button type="button" onClick={closePanel} aria-label={t('close')}
+              title={fr ? 'Retour au profil' : 'Back to profile'}>
+              <FontAwesomeIcon icon={icons.xmark} />
+            </button>
+          </div>
+          {sourceError}
+          <PersonPanel
+            key={panel.id}
+            gallery={gallery}
+            personId={panel.id}
+            onUpdated={updated}
+            treeId={id}
+            selfPersonId={selfId}
+            persons={others}
+            unions={treeUnions}
+            sources={sources}
+            isAdmin={isAdmin}
+            onError={fail}
+            onOpenUnion={(unionId) => setPanel({ kind: 'union', id: unionId })}
+            onOpenPerson={profile}
+            onDeleted={deleted}
+          />
         </aside>
       )}
     </main>
