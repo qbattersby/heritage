@@ -387,6 +387,9 @@ async function exercise(br, width, height, viewer=false, failed=false) {
     await hit(rows.first());
     await waitHead('August Reed');
     await click('Places');
+    // The full tree includes mapped events. On a phone the map opens first.
+    await see('.atlas:not([aria-busy="true"]) .atlas-results[aria-busy="false"], .atlas-map');
+    if (touch && await button(page,'List').isVisible()) await click('List');
     await see('.atlas-results');
     await click('Filters');
     await see('.atlas-dialog[open]');
