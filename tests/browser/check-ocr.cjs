@@ -45,6 +45,18 @@ async function checkReader(page, url, imagePath, fr = false, detailed = false) {
       shares.push(req);
       return;
     }
+    // The signed-in app sends its initial TreeCanvas query to a dedicated route.
+    // Only allow the fixed read for this tree, with no extra variables or upload.
+    const tree = new URL(url);
+    if (/^\/trees\/[a-zA-Z0-9_-]+$/.test(tree.pathname) && req.method() === 'POST'
+        && req.url() === tree.origin + '/api' + tree.pathname + '/canvas') {
+      const body = req.postDataJSON();
+      const expected = require('../../heirloom/apps/heirloom-api/src/auth/viewer-queries.json').TreeCanvas;
+      const compact = query => query.replace(/\s+/g, '');
+      if (body.operationName === 'TreeCanvas' && compact(body.query) === compact(expected)
+          && JSON.stringify(body.variables) === JSON.stringify({ id: tree.pathname.split('/').pop() })
+          && Object.keys(body).every(key => ['operationName', 'query', 'variables'].includes(key))) return;
+    }
     if (new URL(req.url()).origin !== new URL(url).origin ||
       (req.method() !== 'GET' && !(path === '/graphql' && /^\s*query\b/.test(req.postDataJSON().query)))) errors.push(path);
   });
