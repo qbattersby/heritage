@@ -188,6 +188,12 @@ async function install({ owner, viewer, guest, origin, setupCode, email, viewerE
   check(counts.persons === 2 && counts.unions === 1 && counts.sources === 1 && counts.citations === 1, 'GEDCOM import counts differ.');
   const fixture = await readFixture(owner.request);
 
+  phase = 'browser-only printed text under the nginx worker policy';
+  const scan = await owner.newPage();
+  try {
+    await require('./check-ocr.cjs').checkReader(scan, origin + sharedPath, fixture.filePath);
+  } finally { await scan.close(); }
+
   phase = 'read-only invitation and viewer browser';
   const invitation = await expectStatus(await owner.request.post('/api/auth/invitations', {
     data: { treeId: sharedId, role: 'VIEWER' },

@@ -142,6 +142,7 @@ heirloom/apps/heirloom-app/nginx.conf
 heirloom/apps/heirloom-app/package.json
 heirloom/apps/heirloom-app/public/apple-touch-icon.png
 heirloom/apps/heirloom-app/public/assets/heirloom-theme-v1.js
+heirloom/apps/heirloom-app/public/assets/ocr-worker.js
 heirloom/apps/heirloom-app/public/favicon-16.png
 heirloom/apps/heirloom-app/public/favicon-32.png
 heirloom/apps/heirloom-app/public/favicon.svg
@@ -170,6 +171,7 @@ heirloom/apps/heirloom-app/src/components/tree-edit/MapLookup.tsx
 heirloom/apps/heirloom-app/src/components/tree-edit/MediaList.tsx
 heirloom/apps/heirloom-app/src/components/tree-edit/PersonPanel.tsx
 heirloom/apps/heirloom-app/src/components/tree-edit/PhotoStage.tsx
+heirloom/apps/heirloom-app/src/components/tree-edit/PrintedText.tsx
 heirloom/apps/heirloom-app/src/components/tree-edit/Profile.tsx
 heirloom/apps/heirloom-app/src/components/tree-edit/ProfileFamily.tsx
 heirloom/apps/heirloom-app/src/components/tree-edit/RecordMedia.tsx
@@ -183,6 +185,7 @@ heirloom/apps/heirloom-app/src/components/tree-edit/family-review.css
 heirloom/apps/heirloom-app/src/components/tree-edit/map-lookup.css
 heirloom/apps/heirloom-app/src/components/tree-edit/operations.ts
 heirloom/apps/heirloom-app/src/components/tree-edit/person-page.css
+heirloom/apps/heirloom-app/src/components/tree-edit/printed-text.css
 heirloom/apps/heirloom-app/src/components/tree-edit/profile.css
 heirloom/apps/heirloom-app/src/components/tree-edit/record-media.css
 heirloom/apps/heirloom-app/src/components/tree-edit/record-notes.css
@@ -337,6 +340,7 @@ tests/browser/check-large.cjs
 tests/browser/check-layout.cjs
 tests/browser/check-map-links.cjs
 tests/browser/check-motion.cjs
+tests/browser/check-ocr.cjs
 tests/browser/check-passkey.cjs
 tests/browser/check-places.cjs
 tests/browser/check-profile.cjs

@@ -11,6 +11,7 @@ const viewerQueries = require('../../heirloom/apps/heirloom-api/src/auth/viewer-
 
 const host = '127.0.0.1';
 const sourceArchive = 'heritage-source.tar.gz';
+const ocrData = /^\/assets\/ocr-(?:core|eng|fra)\.bin$/;
 const staticAsset = /^\/assets\/[\w.-]+\.(?:js|css|woff2?)$/;
 const cover = /^\/assets\/(?:(?:morning-tree|loch-shiel)(?:-compact)?|archive-desk)-[\w-]{8}\.webp$/;
 const types = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8',
@@ -127,7 +128,8 @@ function createPreview({ dist, guest = false, workspace }) {
     const route = req.url;
     const send = (status, type, body, extra) => {
       res.writeHead(status, { 'Content-Type': type, 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff',
-        'Content-Security-Policy': csp,
+        'Content-Security-Policy': route === '/assets/ocr-worker.js' ?
+          csp.replace("script-src 'self'", "script-src 'self' 'wasm-unsafe-eval'") : csp,
         'Cross-Origin-Resource-Policy': 'same-origin', 'Referrer-Policy': 'no-referrer', ...extra });
       res.end(body);
     };
@@ -176,7 +178,7 @@ function createPreview({ dist, guest = false, workspace }) {
       if (!guest && tools && records.hasTree(tools[1])) return json([]);
       const tree = route.match(/^\/trees\/([\w-]+)\/?$/);
       const app = ['/', '/account', '/administration', '/login', '/trees', '/trees/'].includes(route) || (tree && records.hasTree(tree[1]));
-      if (guest && route.startsWith('/assets/') && !staticAsset.test(route) && !cover.test(route)) return unavailable();
+      if (guest && route.startsWith('/assets/') && !staticAsset.test(route) && !cover.test(route) && !ocrData.test(route)) return unavailable();
       const asset = files.get(app ? '/index.html' : route);
       if (asset) return send(200, asset.type, asset.data, route === '/' + sourceArchive ? {
         'Content-Disposition': 'attachment; filename="' + sourceArchive + '"',

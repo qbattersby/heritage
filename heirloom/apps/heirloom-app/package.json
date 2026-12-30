@@ -18,11 +18,14 @@
     "@fortawesome/free-solid-svg-icons": "^7.3.1",
     "@fortawesome/react-fontawesome": "^3.5.0",
     "@simplewebauthn/browser": "14.2.0",
+    "@tesseract.js-data/eng": "1.0.0",
+    "@tesseract.js-data/fra": "1.0.0",
     "antd": "6.5.1",
     "graphql": "^17.0.2",
     "react": "^19.2.7",
     "react-dom": "^19.2.7",
-    "react-router-dom": "^7.18.5"
+    "react-router-dom": "^7.18.5",
+    "tesseract.js-core": "6.1.2"
   },
   "devDependencies": {
     "@graphql-codegen/cli": "^7.4.6",

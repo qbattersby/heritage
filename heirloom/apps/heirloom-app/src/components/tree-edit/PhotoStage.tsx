@@ -9,15 +9,14 @@ const fit: View = { x: 0, y: 0, zoom: 1 };
 const limit = 8;
 const constrain = (value: number, slack: number) => slack <= 0 ? 0 : Math.min(slack, Math.max(-slack, value));
 
-export function PhotoStage({ src, title, turn, closeButton, onLoaded }: {
-  src: string; title: string; turn?: (step: number) => void; closeButton: RefObject<HTMLButtonElement | null>;
+export function PhotoStage({ image, src, title, turn, closeButton, onLoaded }: {
+  image: RefObject<HTMLImageElement | null>; src: string; title: string; turn?: (step: number) => void; closeButton: RefObject<HTMLButtonElement | null>;
   onLoaded(): void;
 }) {
   const fr = useI18n().lang === 'fr';
   const [status, setStatus] = useState<'loading' | 'failed' | 'ready'>('loading');
   const [view, setView] = useState(fit);
   const canvas = useRef<HTMLDivElement>(null);
-  const image = useRef<HTMLImageElement>(null);
   const fitButton = useRef<HTMLButtonElement>(null);
   const points = useRef(new Map<number, Point>());
   const swipe = useRef<Point | null>(null);
@@ -56,6 +55,7 @@ export function PhotoStage({ src, title, turn, closeButton, onLoaded }: {
       { x: event.clientX, y: event.clientY });
   });
   const shortcut = useEffectEvent((event: KeyboardEvent) => {
+    if (event.target instanceof HTMLTextAreaElement || event.target instanceof HTMLSelectElement) return;
     if (!ready || event.ctrlKey || event.metaKey || event.altKey || event.defaultPrevented) return;
     if (event.key === '+' || event.key === '=') change(1.5);
     else if (event.key === '-') change(1 / 1.5);

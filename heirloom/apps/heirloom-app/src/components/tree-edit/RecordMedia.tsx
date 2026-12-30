@@ -1,6 +1,6 @@
 /* Heirloom Family, 2026-12-28. AGPL-3.0-only. */
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
-import { useLayoutEffect, useRef, useState, type MouseEvent } from 'react';
+import { lazy, Suspense, useLayoutEffect, useRef, useState, type MouseEvent } from 'react';
 import type { PersonDetailQuery } from '../../generated/graphql';
 import { displayName, enumLabel } from '../../lib/genealogy';
 import { useI18n } from '../../lib/i18n';
@@ -9,6 +9,12 @@ import { Icon } from '../Header';
 import { PortraitFallback } from '../tree2d/PersonCard';
 import { PhotoStage } from './PhotoStage';
 import './record-media.css';
+
+const PrintedText = lazy(() => import('./PrintedText').catch(() => ({ default: ReadingUnavailable })));
+function ReadingUnavailable() {
+  return <p className="photo-reading-status" role="alert">{useI18n().lang === 'fr' ?
+    'Lecture indisponible. Rechargez la page.' : 'Text reader unavailable. Reload the page.'}</p>;
+}
 
 type Person = PersonDetailQuery['person'];
 type Item = Pick<Person['media'][number], 'id' | 'type'> & { title?: string | null };
@@ -98,6 +104,10 @@ export function PhotoViewer({ gallery, media, portraitId }: {
   const fr = lang === 'fr';
   const dialog = useRef<HTMLDialogElement>(null);
   const closeButton = useRef<HTMLButtonElement>(null);
+  const image = useRef<HTMLImageElement>(null);
+  const readerButton = useRef<HTMLButtonElement>(null);
+  const edited = useRef(false);
+  const [reading, setReading] = useState(false);
   const [photoId, setPhotoId] = useState(gallery.photoId);
   // Resolve the saved selection only against this authorized record. No
   // media URL, title, or person identifier is put in history.state.
@@ -111,12 +121,21 @@ export function PhotoViewer({ gallery, media, portraitId }: {
   const current = pictures[index];
   const multiple = pictures.length > 1;
   function turn(step: number) {
-    if (!multiple) return;
+    if (!multiple || reading) return;
     const next = pictures[(index + step + pictures.length) % pictures.length].id;
     setPhotoId(next);
     gallery.onPhoto(next);
   }
-  const close = () => gallery.onPhoto(null);
+  function canLeave() {
+    return !edited.current || window.confirm(fr ? 'Abandonner les corrections du texte ?' : 'Discard your text corrections?');
+  }
+  function toggleReader() {
+    if (reading && !canLeave()) return;
+    edited.current = false;
+    if (reading) readerButton.current?.focus({ preventScroll: true });
+    setReading(!reading);
+  }
+  const close = () => { if (canLeave()) gallery.onPhoto(null); };
   useLayoutEffect(() => {
     const modal = dialog.current!;
     const drawer = modal.closest('aside');
@@ -128,11 +147,11 @@ export function PhotoViewer({ gallery, media, portraitId }: {
       if (drawer && top != null) drawer.scrollTop = top;
     };
   }, []);
-  return <dialog ref={dialog} className="photo-viewer" aria-labelledby="photo-title"
-    onCancel={event => { event.preventDefault(); close(); }}
+  return <dialog ref={dialog} className="photo-viewer" data-reading={reading || undefined} aria-labelledby="photo-title"
+    onCancel={event => { event.preventDefault(); if (reading) toggleReader(); else close(); }}
     onClick={event => { if (event.target === dialog.current) close(); }}
     onKeyDown={event => {
-      if (event.altKey || event.metaKey || event.ctrlKey || event.defaultPrevented) return;
+      if (reading || event.altKey || event.metaKey || event.ctrlKey || event.defaultPrevented) return;
       if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
         event.preventDefault();
         turn(event.key === 'ArrowLeft' ? -1 : 1);
@@ -143,12 +162,19 @@ export function PhotoViewer({ gallery, media, portraitId }: {
         <h3 id="photo-title" title={current?.title}>{current?.title ?? (fr ? 'Photo indisponible' : 'Photo unavailable')}</h3>
         {current && multiple && <small>{index + 1}{fr ? ' sur ' : ' of '}{pictures.length}</small>}
       </div>
+      {current && <button type="button" ref={readerButton} aria-expanded={reading} onClick={toggleReader}
+        aria-label={fr ? 'Lire le texte (OCR)' : 'Read text (OCR)'}>
+        <span>{fr ? 'Lire le texte' : 'Read text'}</span><span>OCR</span>
+      </button>}
       {current && <a href={fileUrl(current.id)} target="_blank" rel="noopener noreferrer">
         {fr ? 'Original' : 'Open original'}<span className="sr-only">{fr ? ' (nouvel onglet)' : ' (new tab)'}</span>
       </a>}
       <button type="button" ref={closeButton} aria-label={t('close')} title={t('close')} onClick={close}><Icon name="close" /></button>
     </header>
-    {current && <PhotoStage src={fileUrl(current.id)} title={current.title} closeButton={closeButton}
-      onLoaded={() => gallery.mark(current.id, false)} turn={multiple ? turn : undefined} />}
+    {current && <PhotoStage image={image} src={fileUrl(current.id)} title={current.title} closeButton={closeButton}
+      onLoaded={() => gallery.mark(current.id, false)} turn={multiple && !reading ? turn : undefined} />}
+    {current && reading && <Suspense fallback={<p className="photo-reading-status" role="status">{fr ? 'Chargement…' : 'Loading…'}</p>}>
+      <PrintedText image={image} edited={edited} done={toggleReader} />
+    </Suspense>}
   </dialog>;
 }

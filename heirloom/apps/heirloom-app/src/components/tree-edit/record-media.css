@@ -173,3 +173,10 @@
   .photo-viewer > :is(header,footer) { padding-block: 3px; }
   .family-drawer .photo-viewer h3 { -webkit-line-clamp: 1; }
 }
+.photo-viewer header button[aria-expanded] span:last-child { display: none; }
+.photo-viewer header button[aria-expanded="true"] { color: var(--on-action); background: var(--teal); }
+.photo-reading-status { padding: 16px; }
+@media (max-width: 460px) {
+  .photo-viewer header button[aria-expanded] span:first-child { display: none; }
+  .photo-viewer header button[aria-expanded] span:last-child { display: inline; }
+}
