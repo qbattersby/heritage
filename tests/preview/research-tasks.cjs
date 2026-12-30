@@ -6,10 +6,32 @@ function previewTasks() {
   const tasks = new Map();
   return async (req, treeId, records, user, json) => {
     if (user.role !== 'ADMIN' || !records.hasTree(treeId)) return json({}, 403);
-    if (req.method === 'GET') {
+    const search = req.url.split('?')[0].endsWith('/search');
+    if (search || req.method === 'GET') {
+      let words = [];
+      const names = new Map();
+      if (search) {
+        if (req.method !== 'POST') return json({}, 405);
+        try {
+          let body = '';
+          req.setEncoding('utf8');
+          for await (const part of req) {
+            body += part;
+            if (body.length > 4096) return json({}, 413);
+          }
+          const { term } = JSON.parse(body);
+          if (typeof term !== 'string' || !term.trim() || term.length > 160) return json({}, 400);
+          words = term.toLowerCase().trim().split(/\s+/u);
+          if (words.length > 8) words.push(words.splice(7).join(' '));
+          const tree = records.request({ operationName: 'TreeCanvas', query: 'query TreeCanvas', variables: { id: treeId } }).data.tree;
+          for (const p of tree.persons) names.set(p.id, [p.firstName, p.lastName]);
+        } catch { return json({}, 400); }
+      }
       const q = new URL(req.url, 'http://localhost').searchParams;
       const offset = Number(q.get('page')) * 25;
       const rows = [...tasks.values()].filter(row => row.treeId === treeId &&
+        words.every(word => [row.question, row.collection, row.reference, row.notes, ...names.get(row.personId) ?? []]
+          .some(field => field?.toLowerCase().includes(word))) &&
         (!q.has('person') || row.personId === q.get('person')) &&
         (!q.has('status') || row.status === q.get('status')) &&
         (!q.has('overdueBefore') || (row.dueDate && row.dueDate < q.get('overdueBefore') && row.status !== 'DONE')) &&

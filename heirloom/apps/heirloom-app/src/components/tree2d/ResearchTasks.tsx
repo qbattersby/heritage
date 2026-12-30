@@ -48,7 +48,7 @@ type Props = TaskLinks & {
 // interrupted edits only in the same signed-in tab and original tree/profile.
 const interrupted = new WeakMap<AuthUser, Map<string, Draft>>();
 const request = { credentials: 'same-origin', cache: 'no-store', redirect: 'error' } as const;
-const initial = { status: '', priority: '', scope: '', outcome: '', order: '', page: 0 };
+const initial = { status: '', priority: '', scope: '', outcome: '', order: '', term: '', page: 0 };
 
 function today() {
   const now = new Date();
@@ -63,7 +63,11 @@ async function readPage(endpoint: string, person: string, filters: typeof initia
   else if (filters.status) query.set('status', filters.status);
   for (const key of ['priority', 'outcome', 'order'] as const)
     if (filters[key]) query.set(key, filters[key]);
-  const res = await fetch(endpoint + '?' + query, { ...request, signal });
+  const term = filters.term.trim();
+  const res = await fetch(endpoint + (term ? '/search?' : '?') + query, {
+    ...request, signal, ...(term ? { method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ term }) } : {}),
+  });
   if (!res.ok) throw Error();
   const result = await res.json();
   if (!Array.isArray(result.tasks) || typeof result.more !== 'boolean') throw Error();
@@ -116,10 +120,13 @@ export default function ResearchTasks({ treeId, person, people, data, families, 
     const active = new AbortController();
     setFailed(false);
     setList(undefined);
-    void readPage(endpoint, person.id, filters, active.signal)
+    const load = () => void readPage(endpoint, person.id, filters, active.signal)
       .then(result => { if (!active.signal.aborted) setList(result); })
       .catch(() => { if (!active.signal.aborted) setFailed(true); });
+    const delay = filters.term.trim() ? window.setTimeout(load, 250) : undefined;
+    if (delay === undefined) load();
     return () => {
+      window.clearTimeout(delay);
       active.abort();
       downloading.current?.abort();
     };
@@ -155,6 +162,7 @@ export default function ResearchTasks({ treeId, person, people, data, families, 
   const editing = !!draft;
   useLayoutEffect(() => {
     const panel = section.current!;
+    if (!editing && panel.querySelector('input[type=search]:focus')) return;
     panel.closest('.desk-content')?.scrollTo(0, 0);
     panel.querySelector<HTMLElement>(editing ? 'input' : 'h4')?.focus({ preventScroll: true });
   }, [editing, filters.page]);
@@ -270,7 +278,7 @@ export default function ResearchTasks({ treeId, person, people, data, families, 
   const priority = fr ? 'Priorité' : 'Priority';
   const shared = fr ? 'Les éditeurs et administrateurs de cet arbre peuvent lire et modifier ces tâches.' :
     'Editors and administrators of this tree can read and edit these tasks.';
-  const hasFilter = !!(filters.scope || filters.status || filters.priority || filters.outcome || filters.order || filters.page);
+  const hasFilter = !!(filters.term || filters.scope || filters.status || filters.priority || filters.outcome || filters.order || filters.page);
   return <section className="research-tasks" ref={section} aria-labelledby="tasks-heading">
     <header>
       <h4 id="tasks-heading" tabIndex={-1}>{draft ? (draft.version ? (fr ? 'Modifier la tâche' : 'Edit task') :
@@ -334,6 +342,14 @@ export default function ResearchTasks({ treeId, person, people, data, families, 
       </footer>
     </form> : <>
       {notice && <p className="desk-notice" role="status">{notice}</p>}
+      <div className="desk-filter task-search">
+        <label><Icon name="search" />
+          <input type="search" autoComplete="off" spellCheck={false} maxLength={160} value={filters.term}
+            aria-label={fr ? 'Rechercher dans les tâches et notes partagées' : 'Search shared tasks and notes'}
+            placeholder={fr ? 'Nom, tâche ou note partagée' : 'Name, task or shared note'}
+            onChange={e => { setNotice(''); setFilters({ ...filters, term: e.target.value, page: 0 }); }} />
+        </label>
+      </div>
       <div className="task-grid">
         <select aria-label={scope} value={filters.scope} onChange={e => setFilters({ ...filters, scope: e.target.value, page: 0 })}>
           <option value="">{fr ? 'Tout l’arbre' : 'Whole tree'}</option>

@@ -146,7 +146,7 @@ function createPreview({ dist, guest = false, workspace }) {
       if (guest || reviewing || (req.method === 'POST' && req.headers.origin !== 'http://' + address)) return json({}, 403);
       return recordTools(req, toolsPath, records, user, json);
     }
-    const taskPath = route.match(/^\/api\/trees\/([\w-]+)\/tasks(?:\?.*)?$/);
+    const taskPath = route.match(/^\/api\/trees\/([\w-]+)\/tasks(?:\/search)?(?:\?.*)?$/);
     if (taskPath) {
       if (signedOut) return json({}, 401);
       if (req.method === 'POST' && req.headers.origin !== 'http://' + address) return json({}, 403);

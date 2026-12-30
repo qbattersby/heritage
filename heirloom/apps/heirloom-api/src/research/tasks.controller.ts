@@ -1,7 +1,7 @@
 // Heritage shared research. AGPL-3.0-only.
 import {
   BadRequestException, Body, ConflictException, Controller, ForbiddenException,
-  Get, Param, Post, Query,
+  Get, HttpCode, Param, Post, Query,
 } from '@nestjs/common';
 import { CurrentUser } from '../auth/decorators';
 import { TreeAccessService } from '../auth/tree-access.service';
@@ -43,10 +43,38 @@ export class ResearchTasksController {
     if (!await this.access.canContribute(user, treeId)) throw new ForbiddenException('Editor access required');
   }
 
+  // Keep search text out of request URLs and access logs. Both paths use the
+  // same permission check, pagination and filters as CSV export.
+  @Post('search')
+  @HttpCode(200)
+  async search(@CurrentUser() user: UserModel, @Param('treeId') treeId: string,
+    @Query() query: Record<string, unknown>, @Body() body: unknown) {
+    await this.authorize(user, treeId);
+    if (!body || typeof body !== 'object' || !('term' in body)) invalid();
+    const term = text(body.term, 160);
+    if (!term) invalid();
+    return this.read(user, treeId, query, term);
+  }
+
   @Get()
   async list(@CurrentUser() user: UserModel, @Param('treeId') treeId: string,
     @Query() query: Record<string, unknown>) {
     await this.authorize(user, treeId);
+    return this.read(user, treeId, query);
+  }
+
+  private async read(user: UserModel, treeId: string, query: Record<string, unknown>, term?: string) {
+    // Bound the SQL expression for long pasted phrases, keeping their tail
+    // together. Prisma's contains uses LIKE, so escape wildcard characters.
+    const words = term?.split(/\s+/u) ?? [];
+    if (words.length > 8) words.push(words.splice(7).join(' '));
+    const matches = words.map(word => {
+      const field = { contains: word.replace(/[\\%_]/g, '\\$&'), mode: 'insensitive' as const };
+      return { OR: [
+        { question: field }, { collection: field }, { reference: field }, { notes: field },
+        { person: { is: { treeId, OR: [{ firstName: field }, { lastName: field }, { birthName: field }] } } },
+      ] };
+    });
     const page = query.page ?? '0';
     if (typeof page !== 'string' || !/^\d{1,5}$/.test(page)) invalid();
     if (query.order !== undefined && query.order !== 'oldest' && query.order !== 'due') invalid();
@@ -54,6 +82,7 @@ export class ResearchTasksController {
     const deadline = query.overdueBefore === undefined ? undefined : calendarDate(query.overdueBefore);
     const where = {
       treeId,
+      ...(matches.length ? { AND: matches } : {}),
       personId: query.person === undefined ? undefined : id(query.person),
       status: deadline ? { not: TaskStatus.DONE } : query.status === undefined ? undefined : choice(TaskStatus, query.status),
       dueDate: deadline ? { lt: deadline } : undefined,

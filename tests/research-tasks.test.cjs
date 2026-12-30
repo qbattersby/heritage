@@ -13,6 +13,7 @@ const task = { actor: user.id, id: 'task1', personId: 'a', eventId: 'event1', qu
 
 function setup() {
   const saved = new Map();
+  const searches = [];
   const roles = { shared: 'CONTRIBUTOR', viewing: 'VIEWER' };
   const db = {
     treeMembership: { findUnique: async ({ where }) => ({ role: roles[where.userId_treeId.treeId] }) },
@@ -36,12 +37,14 @@ function setup() {
       findMany: async ({ where, skip, take, include }) => {
         assert.equal(where.treeId, 'shared');
         assert.deepEqual(include.assignee, { select: { displayName: true } });
-        return [...saved.values()].filter(row => Object.entries(where).every(([key, value]) =>
+        const { AND, ...fields } = where;
+        if (AND) searches.push(AND);
+        return [...saved.values()].filter(row => Object.entries(fields).every(([key, value]) =>
           value === undefined || (value?.not ? row[key] !== value.not : value?.lt ? !!row[key] && row[key] < value.lt : row[key] === value))).slice(skip, skip + take);
       },
     },
   };
-  return { controller: new ResearchTasksController(db, new TreeAccessService(db)), roles, saved };
+  return { controller: new ResearchTasksController(db, new TreeAccessService(db)), roles, saved, searches };
 }
 
 test('Tasks recheck editor membership and reject foreign entities, invalid data and attribution', async () => {
@@ -110,4 +113,17 @@ test('Task due dates are optional calendar days and overdue excludes completed w
   await controller.save(user, 'shared', { ...task, version: 2, dueDate: null });
   assert.equal((await list('2028-03-01')).tasks.length, 0);
   await assert.rejects(list('2028-02-31'), { status: 400 });
+});
+
+test('Shared search scopes every word, treats wildcard text literally and rejects unauthorized access', async () => {
+  const { controller, searches } = setup();
+  for (const tree of ['viewing', 'private'])
+    await assert.rejects(controller.search(user, tree, {}, { term: 'Register' }), { status: 403 });
+  for (const body of [{term: ' '}, {term: {}}, null, {term: 'a'.repeat(161)}])
+    await assert.rejects(controller.search(user, 'shared', {}, body), { status: 400 });
+  await controller.search(user, 'shared', {}, { term: '  Reed   90%_\\  ' });
+  const [[name, token]] = searches;
+  assert.equal(name.OR[0].question.contains, 'Reed');
+  assert.equal(name.OR.at(-1).person.is.treeId, 'shared');
+  assert.deepEqual(token.OR[3].notes, { contains: '90\\%\\_\\\\', mode: 'insensitive' });
 });

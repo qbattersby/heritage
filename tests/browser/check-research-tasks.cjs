@@ -17,11 +17,15 @@ async function exercise(engine, width, fr) {
       reducedMotion: 'reduce', locale: fr ? 'fr-CA' : 'en-CA', serviceWorkers: 'block' });
     if (fr) await page.addInitScript(() => localStorage.setItem('heirloom-theme', 'dark'));
     page.setDefaultTimeout(5000);
-    const errors = [], loads = [], posts = [];
+    const errors = [], loads = [], posts = [], searches = [];
     page.on('pageerror', e => errors.push(e.message));
     await page.route('**/*', route => {
       const req = route.request(), url = new URL(req.url());
       if (url.origin !== base) { errors.push('Offsite request'); return route.abort(); }
+      if (url.pathname.endsWith('/tasks/search')) {
+        searches.push(req.postDataJSON().term);
+        assert(!req.url().toLowerCase().includes('register'));
+      }
       if (/ResearchTasks-|\/tasks$/.test(url.pathname)) loads.push(url.pathname);
       if (req.method() === 'POST' && url.pathname.endsWith('/tasks')) posts.push(req.postDataJSON());
       return route.continue();
@@ -196,6 +200,30 @@ async function exercise(engine, width, fr) {
     assert.equal(await desk.getByRole('article').last().locator('time[data-overdue]').count(), 0);
     await sort.selectOption('due');
     await desk.getByRole('article').first().getByText('Register 1', {exact:true}).waitFor();
+    const term = desk.getByRole('searchbox');
+    await term.fill('Register 25');
+    await desk.getByRole('article').first().getByText('Register 25', {exact:true}).waitFor();
+    assert.equal(await desk.getByRole('article').count(), 1);
+    assert.deepEqual(searches, ['Register 25']);
+    await term.fill('August ' + (fr ? 'album' : 'ALBUM'));
+    await desk.getByRole('article').first().getByText(/1956/).waitFor();
+    await term.blur();
+    await capture('shared-search');
+    await event.click();
+    await page.locator('.record-event[aria-current=true]').filter({ hasText: 'Page 207' }).waitFor();
+    await back.click();
+    await event.waitFor();
+    assert.equal(await term.inputValue(), searches.at(-1));
+    assert(!JSON.stringify(await page.evaluate(() => [localStorage, sessionStorage, history.state])).includes('August'));
+    const found = page.waitForEvent('download');
+    await button(fr ? 'Exporter en CSV' : 'Export CSV').click();
+    const hit = await found;
+    const single = await fs.readFile(await hit.path(), 'utf8');
+    assert(single.includes('1956') && !single.includes('Register 25'));
+    await hit.delete();
+    await term.fill('%');
+    await button(fr ? 'Effacer les filtres' : 'Clear filters').click();
+    assert.equal(await term.inputValue(), '');
     await page.keyboard.press('Escape');
     await desk.waitFor({ state: 'hidden' });
     assert.deepEqual(errors, []);

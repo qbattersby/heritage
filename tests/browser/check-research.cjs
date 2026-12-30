@@ -19,10 +19,11 @@ async function check(browser, width, fr, guest) {
   const context = await browser.newContext({ locale: fr ? 'fr-CA' : 'en-CA', hasTouch: width < 600,
     serviceWorkers: 'block', viewport: { width, height: 860 }, reducedMotion: 'reduce' });
   context.setDefaultTimeout(5000);
-  const problems = [];
+  const problems = [], requests = [];
   context.on('weberror', e => problems.push(e.error().message));
   await context.route('**/*', route => {
     const request = route.request(), url = new URL(request.url());
+    requests.push(url.href + (request.postData() || ""));
     if (url.origin !== base || (url.pathname === '/graphql' && request.method() === 'POST' &&
         !/^\s*query\b/.test(request.postDataJSON().query))) {
       problems.push(url.origin + url.pathname);
@@ -119,10 +120,27 @@ async function check(browser, width, fr, guest) {
     await button(page.locator('.family-current'), fr ? 'Profil' : 'Profile').click();
     await launch.click();
     await files.click();
-    await send(desk, book);
+    const privateEntry = { ...book.entries[0], person: 'a', event: 'birth-a', context: 'Kingston · 1982',
+      title: 'Kingston register', note: 'Cahier privé · Folio 93' };
+    await send(desk, { ...book, entries: [...book.entries, privateEntry] });
     await desk.getByText('School register', {exact:true}).waitFor();
     await button(desk, /^(Private log|Journal privé)/).click();
     assert.equal(await desk.locator('textarea').inputValue(), 'Folio 8');
+    const beforeLog = requests.length;
+    await filter.fill('Arlo prive');
+    assert.equal(await desk.locator('article').count(), 0);
+    await desk.getByRole('combobox', {name: fr ? 'Portée du journal privé' : 'Private log scope'}).selectOption('tree');
+    await desk.getByText('Kingston register', { exact: true }).waitFor();
+    assert.equal(await desk.locator('textarea').inputValue(), privateEntry.note);
+    await capture('private-search');
+    await desk.locator('textarea').fill('Cahier');
+    await desk.locator('textarea').pressSequentially(' 2026');
+    await desk.locator('textarea').blur();
+    assert.equal(await desk.locator('article').count(), 0);
+    await filter.fill('cahier');
+    assert.equal(await desk.locator('textarea').inputValue(), 'Cahier 2026');
+    assert.equal(requests.length, beforeLog, 'Searching private notes generated a request');
+    assert(!JSON.stringify(await page.evaluate(() => [localStorage, sessionStorage, history.state])).includes('Cahier'));
     await page.keyboard.press('Escape');
     if (width === 320) {
       for (const summary of await profile.locator('.record-more summary').all()) {

@@ -12,12 +12,12 @@
 .research-tasks .task-deadline { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .research-tasks .task-summary time { color: var(--ink); font-weight: 550; }
 .research-tasks .task-summary time[data-overdue] { color: var(--clay); }
-.research-tasks > .task-grid { margin: 18px 0; }
-.research-tasks fieldset, .research-tasks label { min-width: 0; display: grid; gap: 16px; color: var(--teal); }
+.research-tasks > .task-grid { margin: 12px 0 18px; }
+.research-tasks fieldset, .research-tasks form label { min-width: 0; display: grid; gap: 16px; color: var(--teal); }
 .research-tasks fieldset { grid-template-columns: minmax(0, 1fr); }
 .research-tasks legend { padding: 18px 0 12px; color: var(--brass); font-weight: 600; }
-.research-tasks label { gap: 6px; grid-template-columns: minmax(0, 1fr); font-size: 14px; font-weight: 600; }
-.research-tasks :is(input, textarea) {
+.research-tasks form label { gap: 6px; grid-template-columns: minmax(0, 1fr); font-size: 14px; font-weight: 600; }
+.research-tasks form :is(input, textarea) {
   border: 1px solid var(--field); border-radius: 9px; color: var(--ink); background: var(--panel);
   padding: 9px 12px; font-family: inherit; line-height: 1.5; font-weight: 400; font-size: 16px; min-height: 44px;
 }
@@ -45,6 +45,7 @@
   text-underline-offset: 4px; text-decoration-color: var(--edge); line-height: 1.5;
 }
 .research-tasks .task-links button:hover { text-decoration-color: currentColor; background: transparent; }
+.research-tasks .task-search { margin-top: 16px; }
 .research-tasks .task-export { border: 1px solid var(--edge); }
 @media (min-width: 380px) and (max-width: 640px) {
   .research-tasks > .task-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }

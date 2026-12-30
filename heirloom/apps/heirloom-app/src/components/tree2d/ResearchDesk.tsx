@@ -21,7 +21,7 @@ function TasksUnavailable() {
 
 type View = 'matches' | 'library' | 'leads' | 'log' | 'tasks';
 type Row = Pick<Resource, 'title' | 'url'> & {
-  event?: string; context?: string; label: string; text: string; reason?: string; credits?: string[]; languages?: string[]; fact?: Fact;
+  entry?: Entry; event?: string; context?: string; label: string; text: string; reason?: string; credits?: string[]; languages?: string[]; fact?: Fact;
 };
 type Props = TaskLinks & {
   treeId: string; person: TreePerson; people: Map<string, TreePerson>; families: FamilyIndex;
@@ -41,6 +41,8 @@ export function ResearchDesk({ treeId, person, people, families, evidence, book,
   const [view, setView] = useState<View>(visit.target ? 'tasks' : 'matches');
   const [seed, setSeed] = useState<{ title: string; event?: string; reference: string }>();
   const [term, setTerm] = useState('');
+  const [wholeLog, setWholeLog] = useState(false);
+  const [activeNote, setActiveNote] = useState<Entry>();
   const [filter, setFilter] = useState('');
   const [limit, setLimit] = useState(12);
   const [notice, setNotice] = useState('');
@@ -63,7 +65,7 @@ export function ResearchDesk({ treeId, person, people, families, evidence, book,
   useLayoutEffect(() => {
     setLimit(12);
     if (results.current) results.current.scrollTop = 0;
-  }, [view, term, filter]);
+  }, [view, term, filter, wholeLog]);
   const { facts, missing } = useMemo(() => {
     const { parentIds, own } = families.forPerson(person.id);
     const events = [...(data?.people.get(person.id)?.events ?? []),
@@ -84,8 +86,12 @@ export function ResearchDesk({ treeId, person, people, families, evidence, book,
   const surname = fold(person.lastName || '');
   const rows = useMemo<Row[]>(() => {
     if (view === 'tasks') return [];
-    if (view === 'log') return book.entries.filter(e => e.person === person.id && (!filter || e.status === filter))
-      .map(e => ({ ...e, label: e.context ?? '', text: '' }));
+    if (view === 'log') return book.entries.filter(e => (wholeLog || e.person === person.id) && (!filter || e.status === filter))
+      .map(entry => {
+        const owner = people.get(entry.person);
+        const name = owner ? displayName(owner) : (fr ? 'Fiche indisponible' : 'Record unavailable');
+        return { ...entry, entry, label: [wholeLog && name, entry.context].filter(Boolean).join(' · '), text: '' };
+      });
     if (view === 'leads') return book.leads.filter(l => !filter || l.question === filter).map(l => ({
       title: l.title, url: l.url, label: l.question, text: l.detail, credits: [l.credit],
       reason: surname && l.surnames.some(s => fold(s) === surname) ? (fr ? 'Même nom de famille' : 'Shared surname') : '',
@@ -97,19 +103,22 @@ export function ResearchDesk({ treeId, person, people, families, evidence, book,
     return recommend(resources, active, missing, lang).map(m => ({
       ...from(m.resource), reason: m.reason, fact: m.fact, event: facts.find(f => f === m.fact)?.id,
     }));
-  }, [active, facts, resources, missing, data, view, filter, person, surname, book.leads, book.entries, fr, lang]);
+  }, [active, facts, resources, missing, data, view, filter, person, surname, book.leads, book.entries, fr, lang, wholeLog, people]);
   const words = fold(term).split(/\s+/);
   const shown = term ? rows.filter(r => {
+    // Replacing the matching words must not unmount the focused textarea.
+    if (r.entry && r.entry === activeNote) return true;
     const text = fold([r.title, r.label, r.text, r.url, r.reason, r.languages?.join(' '),
       r.fact && eventLine(r.fact), 'note' in r ? r.note : ''].join(' '));
     return words.every(w => text.includes(w));
   }) : rows;
   const labels = fr ? ['À chercher', 'Consulté', 'Acte trouvé', 'Incertain'] :
     ['To research', 'Checked', 'Record found', 'Inconclusive'];
+  const logCount = view === 'log' && wholeLog ? book.entries.length : entries.length;
   const tabs: [View, string][] = [['matches', fr ? 'Pistes' : 'Suggestions'], ['library', fr ? 'Répertoire' : 'Directory']];
   if (book.leads.length) tabs.push(['leads', fr ? 'Dossier' : 'Findings']);
   tabs.push(['tasks', fr ? 'Tâches' : 'Tasks']);
-  tabs.push(['log', (fr ? 'Journal privé' : 'Private log') + (entries.length ? ' (' + entries.length + ')' : '')]);
+  tabs.push(['log', (fr ? 'Journal privé' : 'Private log') + (logCount ? ' (' + logCount + ')' : '')]);
   function switchTo(next: View, resource?: Row) {
     if (view === 'tasks' && (next === view || (leaveTasks.current && !leaveTasks.current()))) return;
     if (view === 'tasks') visit.target = undefined;
@@ -117,18 +126,20 @@ export function ResearchDesk({ treeId, person, people, families, evidence, book,
     // note or a custom directory URL that could contain a personal access token.
     setSeed(resource ? { title: resource.title, event: resource.event,
       reference: starter.some(r => r.url === resource.url) ? resource.url : '' } : undefined);
-    setView(next); setTerm(''); setFilter(''); setFiles(false); setNotice('');
+    setView(next); setWholeLog(false); setTerm(''); setFilter(''); setFiles(false); setNotice('');
   }
   function record(row: Row, entry: Entry | undefined, patch?: Partial<Entry>) {
     const next = book.entries.filter(e => e !== entry);
+    const index = entry ? book.entries.indexOf(entry) : 0;
     if (patch) {
       const item: Entry = { person: person.id, event: row.event, context: row.fact ? eventLine(row.fact).slice(0, 1000) : row.label, title: row.title, url: row.url, status: 'todo', note: '', ...entry, ...patch };
-      next.splice(entry ? book.entries.indexOf(entry) : 0, 0, item);
+      next.splice(index, 0, item);
     }
     const candidate = { ...book, entries: next };
     try {
       validate(candidate, treeId);
       setNotice('');
+      if (term && view === 'log' && patch?.note !== undefined) setActiveNote(next[index]);
       update(candidate);
     } catch {
       setNotice(fr ? 'Modification refusée. Vérifiez la taille du fichier et les caractères de la note.' :
@@ -216,8 +227,16 @@ export function ResearchDesk({ treeId, person, people, families, evidence, book,
               data={data} leave={leaveTasks} seed={seed} visit={visit} onProfile={onProfile} onUnion={onUnion} />
           </Suspense> : <>
         <div className="desk-filter">
-          <label><Icon name="search" /><input type="search" placeholder={fr ? 'Filtrer les résultats' : 'Search these results'}
-            aria-label={fr ? 'Filtrer les résultats' : 'Search these results'} value={term} onChange={e => setTerm(e.target.value)} /></label>
+          <label><Icon name="search" /><input type="search" autoComplete="off" spellCheck={false}
+            placeholder={view === 'log' ? (fr ? 'Rechercher une note privée' : 'Search private notes') :
+              (fr ? 'Filtrer les résultats' : 'Search these results')}
+            aria-label={view === 'log' ? (fr ? 'Rechercher une note privée' : 'Search private notes') :
+              (fr ? 'Filtrer les résultats' : 'Search these results')} value={term} onChange={e => setTerm(e.target.value)} /></label>
+          {view === 'log' && <select aria-label={fr ? 'Portée du journal privé' : 'Private log scope'}
+            value={wholeLog ? 'tree' : 'person'} onChange={e => setWholeLog(e.target.value === 'tree')}>
+            <option value="person">{fr ? 'Cette personne' : 'This person'}</option>
+            <option value="tree">{fr ? 'Tout l’arbre' : 'Whole tree'}</option>
+          </select>}
           {!!options.length && <select aria-label={all} value={filter} onChange={e => setFilter(e.target.value)}>
             <option value="">{all}</option>{options.map(([id, name]) => <option key={id} value={id}>{name}</option>)}
           </select>}
@@ -233,7 +252,7 @@ export function ResearchDesk({ treeId, person, people, families, evidence, book,
             <button type="button" onClick={() => switchTo(term || filter ? view : 'library')}>
               {term || filter ? (fr ? 'Effacer les filtres' : 'Clear filters') : (fr ? 'Répertoire' : 'Browse directory')}</button>
           </div> : shown.slice(0, limit).map((row, i) => {
-            const item = entries.find(e => e.url === row.url && e.title === row.title && e.event === row.event);
+            const item = row.entry ?? entries.find(e => e.url === row.url && e.title === row.title && e.event === row.event);
             const host = new URL(row.url).hostname.replace(/^www\./, '');
             return <article key={JSON.stringify([view, row.label, row.url, row.title, i])}>
               {row.label && <p className="desk-kicker">{row.label}</p>}
@@ -261,9 +280,9 @@ export function ResearchDesk({ treeId, person, people, families, evidence, book,
                 </select>}
               </div>
               {item && <label className="desk-note">{fr ? 'Note privée' : 'Private note'}
-                <textarea disabled={busy} rows={2} maxLength={3000} value={item.note}
+                <textarea autoComplete="off" spellCheck={false} disabled={busy} rows={2} maxLength={3000} value={item.note}
                   placeholder={fr ? 'Page, cote, noms vérifiés…' : 'Page, reference, spellings checked…'}
-                  onChange={e => record(row, item, { note: e.target.value })} />
+                  onBlur={() => setActiveNote(undefined)} onChange={e => record(row, item, { note: e.target.value })} />
                 {view !== 'log' && <small>{fr ? 'Fichiers · Téléchargez avant de quitter l’arbre.' : 'Use Files to download before leaving this tree.'}</small>}</label>}
             </article>;
           })}

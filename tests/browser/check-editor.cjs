@@ -210,6 +210,10 @@ async function exercise(owner, editor, origin, email, password) {
   const shared = (await (await owner.request.get(tasks(editable))).json()).tasks[0];
   check(shared.question === draft.question && shared.assigned && !shared.mine && shared.outcome === 'NEGATIVE',
     'Task not shared with the owner.');
+  const search = (tree, term) => editor.request.post(tasks(tree) + '/search?outcome=NEGATIVE', { data: { term } });
+  const matches = await search(editable, 'Rowan VARIANT');
+  check(matches.status() === 200 && (await matches.json()).tasks[0]?.id === draft.id, 'Search missed shared notes or the person.');
+  check(!(await (await search(editable, '%')).json()).tasks.length, 'A literal percent matched unrelated tasks.');
   const ownerId = (await (await owner.request.get('/api/auth/me')).json()).id;
   const edit = { ...draft, actor: ownerId, assignment: 'keep', status: 'DONE', version: 1 };
   check((await owner.request.post(tasks(editable), { data: edit })).status() === 201, 'Owner task update failed.');
@@ -218,6 +222,7 @@ async function exercise(owner, editor, origin, email, password) {
   check((await owner.request.post(tasks(privateTree), { data: { ...edit, id: 'foreign-' + suffix, version: 0, assignment: 'mine' } })).status() === 400,
     'Cross-tree person linkage was allowed.');
   for (const restricted of [viewable, privateTree]) {
+    check((await search(restricted, 'variant')).status() === 403, 'Search leaked research outside the editable tree.');
     check((await editor.request.get(tasks(restricted))).status() === 403, 'The Editor could read tasks outside the editable tree.');
     check((await editor.request.post(tasks(restricted), { data: draft })).status() === 403, 'The Editor could write tasks outside the editable tree.');
   }
