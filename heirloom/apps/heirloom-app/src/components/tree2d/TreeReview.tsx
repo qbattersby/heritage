@@ -6,15 +6,16 @@ import { Icon } from '../Header';
 import type { TreePerson, TreeUnion } from './layout';
 import type { EvidenceAccess } from './research';
 import { review, type Finding, type RecordLink } from './review';
-import { exactYear } from './timeline/years';
+import { CompareRecords } from './CompareRecords';
+import { exactDate } from './timeline/years';
 import './research-desk.css';
 import './tree-review.css';
 
-export type ReviewVisit = { query?: string; kind?: string; limit?: number; top?: number; event?: string };
+export type ReviewVisit = { query?: string; kind?: string; limit?: number; top?: number; selection?: string; pair?: [string, string]; branches?: Map<string, number> };
 type Props = {
   title: string; people: Map<string, TreePerson>; unions: TreeUnion[]; evidence: EvidenceAccess;
   visit: ReviewVisit; onClose(): void;
-  onProfile(person: string, event: string): void; onUnion(union: string, event: string): void;
+  onProfile(person: string, event?: string): void; onUnion(union: string, event?: string): void;
 };
 const fold = (s: string) => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().trim();
 
@@ -22,14 +23,54 @@ export default function TreeReview({ title, people, unions, evidence, visit, onC
   const { lang, t } = useI18n();
   const fr = lang === 'fr';
   const heading = fr ? 'Vérifier l’arbre' : 'Review tree';
-  const labels = fr ? { chronology: 'Décès avant la naissance', namesakes: 'Même nom et année de naissance', uncited: 'Sans citation' }
-    : { chronology: 'Death before birth', namesakes: 'Same name and birth year', uncited: 'Missing citation' };
+  const labels: Record<Finding['kind'], string> = {
+    chronology: fr ? 'Décès avant la naissance' : 'Death before birth',
+    lifespan: fr ? 'Vie de plus de 120 ans' : 'Lifespan over 120 years',
+    repeatedBirth: fr ? 'Plusieurs actes de naissance' : 'Multiple birth records',
+    repeatedDeath: fr ? 'Plusieurs actes de décès' : 'Multiple death records',
+    parentBornLater: fr ? 'Parent né après l’enfant' : 'Parent born after child',
+    posthumous: fr ? 'Naissance après le décès d’un parent' : 'Birth after a parent’s death',
+    parentAge: fr ? 'Âge parental inhabituel' : 'Unusual age at parenthood',
+    marriageBefore: fr ? 'Mariage avant la naissance' : 'Marriage before birth',
+    marriageAfter: fr ? 'Mariage après le décès' : 'Marriage after death',
+    marriageAge: fr ? 'Âge au mariage inhabituel' : 'Unusual age at marriage',
+    namesakes: fr ? 'Même nom et année de naissance' : 'Same name and birth year',
+    duplicateLink: fr ? 'Liens familiaux répétés' : 'Repeated family links',
+    isolated: fr ? 'Personne sans lien familial' : 'No family links',
+    branch: fr ? 'Branche isolée' : 'Separate branch',
+    uncited: fr ? 'Sans citation' : 'Missing citation',
+    undated: fr ? 'Sans date' : 'Missing date',
+    unplaced: fr ? 'Sans lieu' : 'Missing place',
+  };
+  const reasons: Partial<Record<Finding['kind'], string>> = {
+    parentAge: fr ? 'Moins de 12 ans ou plus de 90 ans à la naissance de l’enfant. Vérifiez la nature du lien.' :
+      'Under 12 or over 90 at the child’s birth. Check the type of family link.',
+    marriageAge: fr ? 'Moins de 12 ans ou plus de 100 ans lors du mariage.' : 'Under 12 or over 100 at marriage.',
+    posthumous: fr ? 'Vérifiez le lien familial. Il peut s’agir d’une adoption ou d’une famille recomposée.' :
+      'Check whether this is a birth, adoptive or stepfamily relationship.',
+    duplicateLink: fr ? 'Vérifiez les unions successives et les liens adoptifs avant de modifier une fiche.' :
+      'Check for remarriage and adoptive links before making changes.',
+    namesakes: fr ? 'Ces fiches peuvent décrire des personnes différentes. Comparez les sources.' :
+      'These may be different people. Compare the original records.',
+    branch: fr ? 'Aucun lien enregistré avec le plus grand groupe familial.' :
+      'No recorded link to the largest family group.',
+  };
+  const [branches, setBranches] = useState(visit.branches ?? new Map<string, number>());
+  const [pair, setPair] = useState(visit.pair);
   const [query, setQuery] = useState(visit.query ?? '');
   const [kind, setKind] = useState(visit.kind ?? '');
   const [limit, setLimit] = useState(visit.limit ?? 20);
   const dialog = useRef<HTMLDialogElement>(null);
   const content = useRef<HTMLDivElement>(null);
-  const selected = useRef<HTMLButtonElement>(null);
+
+  const reveal = useRef<HTMLElement | null>(null);
+  useLayoutEffect(() => {
+    if (reveal.current) {
+      const viewport = content.current!;
+      viewport.scrollTop += reveal.current.getBoundingClientRect().top - viewport.getBoundingClientRect().top;
+      reveal.current = null;
+    }
+  }, [pair]);
   const { data, load } = evidence;
   useEffect(() => { load(); }, [load]);
   useLayoutEffect(() => {
@@ -40,29 +81,31 @@ export default function TreeReview({ title, people, unions, evidence, visit, onC
   useLayoutEffect(() => {
     if (!data) return;
     content.current!.scrollTop = visit.top ?? 0;
-    selected.current?.focus({ preventScroll: true });
+    content.current!.querySelector<HTMLButtonElement>('[data-restore]')?.focus({ preventScroll: true });
   }, [data, visit]);
   const { findings, cited, total } = useMemo(() =>
-    data ? review(people, unions, data, exactYear, fr ? 'Sans nom' : 'Unnamed') : { findings: [], cited: 0, total: 0 },
+    data ? review(people, unions, data, exactDate, fr ? 'Sans nom' : 'Unnamed') : { findings: [], cited: 0, total: 0 },
   [people, unions, data, fr]);
   const ratio = total ? cited / total : 0;
   const percent = (n: number) => n.toLocaleString(lang, { style: 'percent', maximumFractionDigits: 1 });
   const coverage = ratio > 0 && ratio < 0.001 ? '<' + percent(0.001) :
     ratio < 1 && ratio > 0.999 ? '>' + percent(0.999) : percent(ratio);
   const line = ({ event }: RecordLink) =>
-    [enumLabel('eventType', event.type, lang), event.dateValue, event.place].filter(Boolean).join(' · ');
+    event ? [enumLabel('eventType', event.type, lang), event.dateValue, event.place].filter(Boolean).join(' · ') : '';
   const filter = fold(query);
-  const shown = findings.filter(row => (!kind || row.kind === kind) &&
-    (!filter || row.links.some(link => fold(link.name + ' ' + line(link)).includes(filter))));
-  function open(link: RecordLink) {
-    Object.assign(visit, { query, kind, limit, top: content.current!.scrollTop, event: link.event.id });
-    (link.union ? onUnion : onProfile)(link.id, link.event.id);
+  const shown = useMemo(() => {
+    const matches = (link: RecordLink) => fold(link.name + ' ' + line(link)).includes(filter);
+    return findings.filter(row => (!kind || row.kind === kind) && (!filter || row.links.some(matches)));
+  }, [findings, kind, filter, lang]);
+  function open(link: RecordLink, selection: string) {
+    Object.assign(visit, { query, kind, limit, pair, branches, top: content.current!.scrollTop, selection });
+    (link.union ? onUnion : onProfile)(link.id, link.event?.id);
   }
   function download(rows: Finding[]) {
     // Plain text keeps original spellings without creating executable spreadsheet cells.
     const text = [title, heading, new Date().toISOString(), fr ? 'Confidentiel · À vérifier' : 'Private · For review',
       ...rows.map(row => [labels[row.kind], ...row.links.map(link =>
-        [link.name, line(link), link.id, link.event.id].join(' | '))].join('\n'))].join('\n\n');
+        [link.name, line(link), link.id, link.event?.id].join(' | '))].join('\n'))].join('\n\n');
     const a = document.createElement('a');
     a.href = URL.createObjectURL(new Blob([text], { type: 'text/plain;charset=utf-8' }));
     a.download = 'heritage-review.txt';
@@ -116,17 +159,45 @@ export default function TreeReview({ title, people, unions, evidence, visit, onC
           <p className="desk-reason" id="review-private">{fr ?
             'Aucune modification automatique. Gardez le fichier privé, il contient les noms et identifiants des fiches.' :
             'Review only. Keep downloads private. They include names and record IDs.'}</p>
-          {shown.slice(0, limit).map(({ kind: group, links }) => <article key={group + links[0].event.id}>
-            <p className="desk-kicker">{labels[group]}</p>
-            <h3>{links[0].name}</h3>
-            {group === 'namesakes' && <p className="desk-reason">{fr ?
-              'Ces fiches peuvent décrire des personnes différentes. Comparez les sources.' :
-              'These may be different people. Compare the original records.'}</p>}
-            {links.map((link, index) => <button type="button" key={link.event.id}
-              ref={visit.event === link.event.id ? selected : undefined} onClick={() => open(link)}>
-              <span>{group === 'namesakes' && (fr ? 'Fiche ' : 'Record ') + (index + 1) + ' · '}{line(link)}</span>
-              <Icon name="next" /></button>)}
-          </article>)}
+          {shown.slice(0, limit).map(({ kind: group, links }, row) => {
+            const first = links[0];
+            const comparison = group === 'namesakes' && pair && pair.every(id => links.some(link => link.id === id));
+            const family = group === 'duplicateLink';
+            const many = group === 'branch';
+            const max = many ? branches.get(first.id) ?? 8 : links.length;
+            const members = many && filter ? links.filter(link => fold(link.name).includes(filter)) : links;
+            const distinct = !many && !family && links.some(link => link.id !== first.id);
+            const title = many ? links.length.toLocaleString(lang) + (fr ? ' personnes' : ' people') : first.name;
+            return <article key={row} data-check={group}>
+              <p className="desk-kicker">{labels[group]}</p>
+              <h3>{title}</h3>
+              {reasons[group] && <p className="desk-reason">{reasons[group]}</p>}
+              {group === 'namesakes' ? <>
+                <button type="button" className="review-toggle" aria-expanded={!!comparison} onClick={e => {
+                  if (!comparison) reveal.current = e.currentTarget.closest('article');
+                  setPair(comparison ? undefined : [links[0].id, links[1].id]);
+                }}>
+                  {comparison ? (fr ? 'Masquer la comparaison' : 'Hide comparison') :
+                    (fr ? 'Comparer les fiches' : 'Compare records') + ' (' + links.length + ')'}
+                  <Icon name="down" />
+                </button>
+                {comparison && <CompareRecords people={people} unions={unions} data={data} links={links}
+                  pair={pair} choose={setPair} selected={visit.selection} open={link => open(link, link.id)} />}
+              </> : members.slice(0, max).map((link, index) => {
+                const key = [row, group, link.id, link.event?.id].join('/');
+                const description = family ? (fr ? 'Famille ' : 'Family ') + (index + 1) + ' · ' + link.name :
+                  many ? link.name : !link.event ? (fr ? 'Ouvrir le profil' : 'Open profile') :
+                  (distinct ? link.name + ' · ' : '') + line(link);
+                return <button type="button" key={index} data-restore={visit.selection === key || undefined}
+                  onClick={() => open(link, key)}>
+                  <span>{description}</span><Icon name="next" /></button>;
+              })}
+              {members.length > max && <button type="button" className="review-toggle"
+                onClick={() => setBranches(new Map(branches).set(first.id, max + 20))}>
+                {fr ? 'Voir plus de personnes' : 'Show more people'}<Icon name="down" />
+              </button>}
+            </article>;
+          })}
           {!shown.length && <p className="desk-empty">{fr ? 'Aucun résultat pour ces critères.' : 'No findings for these checks.'}</p>}
           {shown.length > limit && <button className="desk-more" type="button" onClick={() => setLimit(limit + 20)}>
             {fr ? 'Afficher la suite' : 'Show more'}</button>}

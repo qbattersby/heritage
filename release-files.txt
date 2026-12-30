@@ -195,6 +195,7 @@ heirloom/apps/heirloom-app/src/components/tree-edit/record-media.css
 heirloom/apps/heirloom-app/src/components/tree-edit/record-notes.css
 heirloom/apps/heirloom-app/src/components/tree-edit/revision-history.css
 heirloom/apps/heirloom-app/src/components/tree-edit/ui.tsx
+heirloom/apps/heirloom-app/src/components/tree2d/CompareRecords.tsx
 heirloom/apps/heirloom-app/src/components/tree2d/Family.tsx
 heirloom/apps/heirloom-app/src/components/tree2d/FanChart.tsx
 heirloom/apps/heirloom-app/src/components/tree2d/Finder.tsx
