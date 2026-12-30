@@ -1,0 +1,80 @@
+// Isolated controller tests. The installation check additionally exercises PostgreSQL and nginx.
+const { test } = require('node:test');
+const assert = require('node:assert/strict');
+const api = require('node:module').createRequire(require('node:path').resolve('package.json'));
+api('reflect-metadata');
+const { ResearchTasksController } = api('./dist/research/tasks.controller.js');
+const { TreeAccessService } = api('./dist/auth/tree-access.service.js');
+
+const user = { role: 'MEMBER', id: 'researcher' };
+const task = { actor: user.id, id: 'task1', personId: 'a', eventId: 'event1', question: 'Where was the wedding?',
+  collection: 'St. Mary', reference: '1871, page 32', notes: 'Checked May to June.', status: 'ACTIVE',
+  priority: 'HIGH', outcome: 'NEGATIVE', assignment: 'mine', version: 0 };
+
+function setup() {
+  const saved = new Map();
+  const roles = { shared: 'CONTRIBUTOR', viewing: 'VIEWER' };
+  const db = {
+    treeMembership: { findUnique: async ({ where }) => ({ role: roles[where.userId_treeId.treeId] }) },
+    person: { findFirst: async ({ where }) => where.id === 'a' && where.treeId === 'shared' },
+    event: { findFirst: async ({ where }) => {
+      assert.deepEqual(where.OR, [{ personId: 'a', unionId: null },
+        { personId: null, union: { treeId: 'shared', partners: { some: { personId: 'a' } } } }]);
+      return where.id === 'event1';
+    } },
+    $transaction: fn => fn(db),
+    researchTask: {
+      create: async ({ data }) => saved.set(data.id, { ...data, version: 1 }),
+      updateMany: async ({ where, data }) => {
+        const row = saved.get(where.id);
+        assert.deepEqual(Object.keys(where).sort(), ['id', 'personId', 'treeId', 'version']);
+        if (!row || Object.entries(where).some(([key, value]) => row[key] !== value)) return { count: 0 };
+        Object.assign(row, data, { version: row.version + data.version.increment });
+        return { count: 1 };
+      },
+      findMany: async ({ where, skip, take, include }) => {
+        assert.equal(where.treeId, 'shared');
+        assert.deepEqual(include.assignee, { select: { displayName: true } });
+        return [...saved.values()].filter(row => Object.entries(where).every(([key, value]) =>
+          value === undefined || row[key] === value)).slice(skip, skip + take);
+      },
+    },
+  };
+  return { controller: new ResearchTasksController(db, new TreeAccessService(db)), roles, saved };
+}
+
+test('Tasks recheck editor membership and reject foreign entities, invalid data and attribution', async () => {
+  const { controller, roles, saved } = setup();
+  for (const tree of ['viewing', 'private']) {
+    await assert.rejects(controller.list(user, tree, {}), { status: 403 });
+    await assert.rejects(controller.save(user, tree, task), { status: 403 });
+  }
+  for (const input of [{ personId: 'foreign' }, { eventId: 'foreign' }, { notes: 'a'.repeat(5001) },
+    { assignment: 'other' }, { question: ' ' }, { status: 'toString' }, { version: -1 }, { personId: null }]) {
+    await assert.rejects(controller.save(user, 'shared', { ...task, ...input }), { status: 400 });
+  }
+  await assert.rejects(controller.save(user, 'shared', { ...task, actor: 'other' }), { status: 403 });
+  roles.shared = 'VIEWER';
+  await assert.rejects(controller.save(user, 'shared', task), { status: 403 });
+  assert.equal(saved.size, 0);
+});
+
+test('Tasks preserve negative findings, prevent stale saves and restrict list results', async () => {
+  const { controller } = setup();
+  await controller.save(user, 'shared', task);
+  const first = await controller.list(user, 'shared', { mine: '1', status: 'ACTIVE', person: 'a' });
+  assert.equal(first.tasks[0].outcome, 'NEGATIVE');
+  assert.equal(first.tasks[0].mine, true);
+  assert.equal(first.tasks[0].assigneeId, undefined);
+  assert.equal(first.tasks[0].editorId, undefined);
+  const edit = { ...task, version: 1, status: 'DONE', assignment: 'none' };
+  assert.deepEqual(await controller.save(user, 'shared', edit), { id: 'task1', version: 2 });
+  await assert.rejects(controller.save(user, 'shared', edit), { status: 409 });
+  await assert.rejects(controller.save({ ...user, role: 'ADMIN' }, 'other',
+    { ...edit, version: 2, personId: null, eventId: null }), { status: 409 });
+  assert.equal((await controller.list(user, 'shared', { mine: '1' })).tasks.length, 0);
+  assert.equal((await controller.list(user, 'shared', { priority: 'HIGH' })).tasks[0].status, 'DONE');
+  for (let i=0; i<25; i++) await controller.save(user, 'shared', { ...task, id: 'new'+i });
+  assert.equal((await controller.list(user, 'shared', {})).more, true);
+  assert.equal((await controller.list(user, 'shared', { page: '1' })).tasks.length, 1);
+});

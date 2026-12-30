@@ -1,5 +1,5 @@
 /* Heritage, 2026-12-29. AGPL-3.0-only. */
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { displayName, enumLabel } from '../../lib/genealogy';
 import { useI18n } from '../../lib/i18n';
 import { Icon } from '../Header';
@@ -11,7 +11,14 @@ import { recommend, starter, type Fact, type Resource } from './discovery';
 import { maxBytes, readBook, saveBook, states, validate, type Book, type Entry } from './notebook';
 import './research-desk.css';
 
-type View = 'matches' | 'library' | 'leads' | 'log';
+const ResearchTasks = lazy(() => import('./ResearchTasks').catch(() => ({ default: TasksUnavailable })));
+function TasksUnavailable() {
+  return <p className="desk-notice" role="alert">{useI18n().lang === 'fr' ?
+    'Impossible de charger les tâches. Téléchargez votre journal privé avant de recharger la page.' :
+    'Tasks could not load. Download your private log before reloading the page.'}</p>;
+}
+
+type View = 'matches' | 'library' | 'leads' | 'log' | 'tasks';
 type Row = Pick<Resource, 'title' | 'url'> & {
   event?: string; context?: string; label: string; text: string; reason?: string; credits?: string[]; languages?: string[]; fact?: Fact;
 };
@@ -31,6 +38,7 @@ export function ResearchDesk({ treeId, person, people, families, evidence, book,
   const { lang, t } = useI18n();
   const fr = lang === 'fr';
   const [view, setView] = useState<View>('matches');
+  const [seed, setSeed] = useState<{ title: string; event?: string; reference: string }>();
   const [term, setTerm] = useState('');
   const [filter, setFilter] = useState('');
   const [limit, setLimit] = useState(12);
@@ -40,6 +48,10 @@ export function ResearchDesk({ treeId, person, people, families, evidence, book,
   const dialog = useRef<HTMLDialogElement>(null);
   const upload = useRef<HTMLInputElement>(null);
   const results = useRef<HTMLDivElement>(null);
+  const leaveTasks = useRef<(() => boolean) | null>(null);
+  function close() {
+    if (!leaveTasks.current || leaveTasks.current()) onClose();
+  }
   const { data, load } = evidence;
   useEffect(() => { load(); }, [load]);
   useLayoutEffect(() => {
@@ -70,6 +82,7 @@ export function ResearchDesk({ treeId, person, people, families, evidence, book,
   const eventLine = (f: Fact) => [enumLabel('eventType', f.type, lang), f.dateValue, f.place].filter(Boolean).join(' · ');
   const surname = fold(person.lastName || '');
   const rows = useMemo<Row[]>(() => {
+    if (view === 'tasks') return [];
     if (view === 'log') return book.entries.filter(e => e.person === person.id && (!filter || e.status === filter))
       .map(e => ({ ...e, label: e.context ?? '', text: '' }));
     if (view === 'leads') return book.leads.filter(l => !filter || l.question === filter).map(l => ({
@@ -94,8 +107,14 @@ export function ResearchDesk({ treeId, person, people, families, evidence, book,
     ['To research', 'Checked', 'Record found', 'Inconclusive'];
   const tabs: [View, string][] = [['matches', fr ? 'Pistes' : 'Suggestions'], ['library', fr ? 'Répertoire' : 'Directory']];
   if (book.leads.length) tabs.push(['leads', fr ? 'Dossier' : 'Findings']);
-  tabs.push(['log', (fr ? 'Journal' : 'Log') + (entries.length ? ' (' + entries.length + ')' : '')]);
-  function switchTo(next: View) {
+  tabs.push(['tasks', fr ? 'Tâches' : 'Tasks']);
+  tabs.push(['log', (fr ? 'Journal privé' : 'Private log') + (entries.length ? ' (' + entries.length + ')' : '')]);
+  function switchTo(next: View, resource?: Row) {
+    if (view === 'tasks' && (next === view || (leaveTasks.current && !leaveTasks.current()))) return;
+    // Only the reviewed collection title and event seed a draft. Never copy a private
+    // note or a custom directory URL that could contain a personal access token.
+    setSeed(resource ? { title: resource.title, event: resource.event,
+      reference: starter.some(r => r.url === resource.url) ? resource.url : '' } : undefined);
     setView(next); setTerm(''); setFilter(''); setFiles(false); setNotice('');
   }
   function record(row: Row, entry: Entry | undefined, patch?: Partial<Entry>) {
@@ -151,14 +170,14 @@ export function ResearchDesk({ treeId, person, people, families, evidence, book,
       'Download your file before leaving the tree. Your log lives only in this tab.') :
     (fr ? 'Vérifiez les actes avant de citer une source.' : 'Check the original record before citing it.');
   return <dialog className="research-desk" ref={dialog} aria-labelledby="desk-title"
-    onCancel={e => { e.preventDefault(); onClose(); }} onClick={e => { if (e.target === dialog.current) onClose(); }}>
+    onCancel={e => { e.preventDefault(); close(); }} onClick={e => { if (e.target === dialog.current) close(); }}>
     <div className="desk-shell">
       <header className="desk-heading">
         <h2 id="desk-title"><Icon name="guide" />{fr ? 'Recherche' : 'Research'}</h2>
-        <button type="button" aria-expanded={files} aria-controls="desk-files" onClick={() => { setFiles(!files); setNotice(''); results.current?.scrollTo(0, 0); }}>
+        {view !== 'tasks' && <button type="button" aria-expanded={files} aria-controls="desk-files" onClick={() => { setFiles(!files); setNotice(''); results.current?.scrollTo(0, 0); }}>
           <Icon name="sources" />{fr ? 'Fichiers' : 'Files'}
-        </button>
-        <button type="button" aria-label={t('close')} onClick={onClose}><Icon name="close" /></button>
+        </button>}
+        <button type="button" aria-label={t('close')} onClick={close}><Icon name="close" /></button>
       </header>
       <div className="desk-content" ref={results}>
         <div className="desk-tools" id="desk-files" hidden={!files}>
@@ -189,6 +208,11 @@ export function ResearchDesk({ treeId, person, people, families, evidence, book,
           <button type="button" className="desk-related" onClick={() => switchTo('leads')}>
             <Icon name="sources" />{fr ? 'Voir les recherches pour ce nom' : 'See findings for this surname'}
           </button>}
+        {view === 'tasks' ?
+          <Suspense fallback={<p className="desk-notice" role="status">{fr ? 'Chargement des tâches…' : 'Loading tasks…'}</p>}>
+            <ResearchTasks treeId={treeId} person={person} people={people} families={families}
+              data={data} leave={leaveTasks} seed={seed} />
+          </Suspense> : <>
         <div className="desk-filter">
           <label><Icon name="search" /><input type="search" placeholder={fr ? 'Filtrer les résultats' : 'Search these results'}
             aria-label={fr ? 'Filtrer les résultats' : 'Search these results'} value={term} onChange={e => setTerm(e.target.value)} /></label>
@@ -219,6 +243,9 @@ export function ResearchDesk({ treeId, person, people, families, evidence, book,
               {!!row.credits?.length && <details><summary>{fr ? 'Provenance' : 'Credits'}{row.languages?.length ? ' · ' + row.languages.join(', ') : ''}</summary>
                 {row.credits.map((credit, ix) => <p key={ix}>{credit}</p>)}</details>}
               <div className="desk-actions">
+                {(view === 'matches' || view === 'library') &&
+                  <button className="desk-share-task" type="button" disabled={busy} onClick={() => switchTo('tasks', row)}>
+                    <Icon name="plus" />{fr ? 'Tâche partagée' : 'Shared task'}</button>}
                 <a {...external} href={row.url} title={row.url} aria-label={row.title + ' · ' + host + (fr ? ' (nouvel onglet)' : ' (new tab)')}>
                   <Icon name="sources" />{host}</a>
                 {(view !== 'leads' || row.reason) && <select disabled={busy} value={item?.status ?? ''} aria-label={(fr ? 'État' : 'Status') + ' · ' + row.title}
@@ -227,7 +254,7 @@ export function ResearchDesk({ treeId, person, people, families, evidence, book,
                     if (!status && item?.note && !window.confirm(fr ? 'Supprimer cette note ?' : 'Remove this research note?')) return;
                     record(row, item, status ? { status } : undefined);
                   }}>
-                  <option value="">{item ? (fr ? 'Retirer' : 'Remove from log') : (fr ? 'Journal' : 'Add to log')}</option>
+                  <option value="">{item ? (fr ? 'Retirer' : 'Remove from log') : (fr ? 'Journal privé' : 'Private log')}</option>
                   {states.map((s, ix) => <option key={s} value={s}>{labels[ix]}</option>)}
                 </select>}
               </div>
@@ -240,6 +267,7 @@ export function ResearchDesk({ treeId, person, people, families, evidence, book,
           })}
         {shown.length > limit && <button type="button" className="desk-more" onClick={() => setLimit(n => n + 24)}>
           {fr ? 'Afficher plus' : 'Show more'}</button>}
+        </>}
       </div>
     </div>
   </dialog>;

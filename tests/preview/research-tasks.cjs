@@ -1,0 +1,50 @@
+// In-memory only, one set of tasks per fictional owner preview. No mailbox or storage.
+const statuses = ['OPEN', 'ACTIVE', 'BLOCKED', 'DONE'];
+const priorities = ['HIGH', 'NORMAL', 'LOW'];
+
+function previewTasks() {
+  const tasks = new Map();
+  return async (req, treeId, records, user, json) => {
+    if (user.role !== 'ADMIN' || !records.hasTree(treeId)) return json({}, 403);
+    if (req.method === 'GET') {
+      const q = new URL(req.url, 'http://localhost').searchParams;
+      const offset = Number(q.get('page')) * 25;
+      const rows = [...tasks.values()].filter(row => row.treeId === treeId &&
+        (!q.has('person') || row.personId === q.get('person')) &&
+        (!q.has('status') || row.status === q.get('status')) &&
+        (!q.has('priority') || row.priority === q.get('priority')) &&
+        (!q.has('mine') || row.mine)).sort((a,b) => statuses.indexOf(a.status) - statuses.indexOf(b.status) ||
+          priorities.indexOf(a.priority) - priorities.indexOf(b.priority) || b.updatedAt.localeCompare(a.updatedAt));
+      return json({ tasks: rows.slice(offset, offset + 25), more: rows.length > offset + 25 });
+    }
+    if (req.method !== 'POST' || !/^application\/json(?:;|$)/i.test(req.headers['content-type'] ?? '')) return json({}, 400);
+    try {
+      const chunks = [];
+      let size = 0;
+      for await (const chunk of req) {
+        size += chunk.length;
+        if (size > 65536) return json({}, 413);
+        chunks.push(chunk);
+      }
+      const input = JSON.parse(Buffer.concat(chunks).toString('utf8'));
+      const { id, personId, eventId, question, collection, reference, notes, status, priority, outcome, version } = input;
+      const previous = tasks.get(id);
+      if ((previous?.version ?? 0) !== version || (previous && (previous.treeId !== treeId || previous.personId !== personId)))
+        return json({}, 409);
+      const tree = records.request({ operationName: 'TreeResearch', query: 'query TreeResearch', variables: { id: treeId } }).data.tree;
+      const person = tree.persons.find(p => p.id === personId);
+      const families = records.request({ operationName: 'TreeCanvas', query: 'query TreeCanvas', variables: { id: treeId } }).data.tree.unions;
+      const events = [...(person?.events ?? []), ...tree.unions.filter(u =>
+        families.find(f => f.id === u.id)?.partners.some(p => p.id === personId)).flatMap(u => u.events)];
+      if (typeof id !== 'string' || input.actor !== user.id || !person || (eventId && !events.some(e => e.id === eventId)) ||
+        !statuses.includes(status) || !priorities.includes(priority) || !question.trim()) return json({}, 400);
+      const mine = input.assignment === 'mine';
+      tasks.set(id, { id, treeId, personId, eventId, question, collection, reference, notes, status, priority,
+        outcome, version: version + 1, updatedAt: new Date().toISOString(), editor: user.displayName,
+        mine, assigned: mine, assignee: mine ? user.displayName : null });
+      return json({ id, version: version + 1 }, 201);
+    } catch { return json({}, 400); }
+  };
+}
+
+module.exports = { previewTasks };

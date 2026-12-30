@@ -87,6 +87,7 @@ async function check(dist, guest) {
     const user = await (await get('/api/auth/me')).json();
     assert.equal(user.role, guest ? 'MEMBER' : 'ADMIN');
     if (guest) assert.deepEqual(user.treeRoles, { sample: 'VIEWER', ancestry: 'VIEWER' });
+    assert.equal((await get('/api/trees/sample/tasks')).status, guest ? 403 : 200);
     const administration = await get('/api/auth/administration');
     assert.equal(administration.status, guest ? 403 : 200);
     if (!guest) {

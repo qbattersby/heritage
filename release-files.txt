@@ -56,6 +56,7 @@ heirloom/apps/heirloom-api/prisma/migrations/20261229010300_standalone_passkeys/
 heirloom/apps/heirloom-api/prisma/migrations/20261229010400_standalone_administration/migration.sql
 heirloom/apps/heirloom-api/prisma/migrations/20261229010500_add_unknown_sex/migration.sql
 heirloom/apps/heirloom-api/prisma/migrations/20261229010600_default_unknown_sex/migration.sql
+heirloom/apps/heirloom-api/prisma/migrations/20261230110000_research_tasks/migration.sql
 heirloom/apps/heirloom-api/prisma/migrations/migration_lock.toml
 heirloom/apps/heirloom-api/prisma/schema.prisma
 heirloom/apps/heirloom-api/schema.gql
@@ -117,6 +118,7 @@ heirloom/apps/heirloom-api/src/relationships/models/union.model.ts
 heirloom/apps/heirloom-api/src/relationships/relationships.module.ts
 heirloom/apps/heirloom-api/src/relationships/relationships.resolver.ts
 heirloom/apps/heirloom-api/src/relationships/relationships.service.ts
+heirloom/apps/heirloom-api/src/research/tasks.controller.ts
 heirloom/apps/heirloom-api/src/sources/dto/source.inputs.ts
 heirloom/apps/heirloom-api/src/sources/models/source.model.ts
 heirloom/apps/heirloom-api/src/sources/sources.module.ts
@@ -190,6 +192,7 @@ heirloom/apps/heirloom-app/src/components/tree2d/Landscape.tsx
 heirloom/apps/heirloom-app/src/components/tree2d/Pedigree.tsx
 heirloom/apps/heirloom-app/src/components/tree2d/PersonCard.tsx
 heirloom/apps/heirloom-app/src/components/tree2d/ResearchDesk.tsx
+heirloom/apps/heirloom-app/src/components/tree2d/ResearchTasks.tsx
 heirloom/apps/heirloom-app/src/components/tree2d/TreeCanvas.tsx
 heirloom/apps/heirloom-app/src/components/tree2d/TreeGuide.tsx
 heirloom/apps/heirloom-app/src/components/tree2d/TreeIdentity.tsx
@@ -228,6 +231,7 @@ heirloom/apps/heirloom-app/src/components/tree2d/places/places.css
 heirloom/apps/heirloom-app/src/components/tree2d/places/places.worker.ts
 heirloom/apps/heirloom-app/src/components/tree2d/places/records.ts
 heirloom/apps/heirloom-app/src/components/tree2d/research-desk.css
+heirloom/apps/heirloom-app/src/components/tree2d/research-tasks.css
 heirloom/apps/heirloom-app/src/components/tree2d/research.ts
 heirloom/apps/heirloom-app/src/components/tree2d/scene.ts
 heirloom/apps/heirloom-app/src/components/tree2d/transitions.css
@@ -326,6 +330,7 @@ tests/browser/check-passkey.cjs
 tests/browser/check-places.cjs
 tests/browser/check-profile.cjs
 tests/browser/check-relatives.cjs
+tests/browser/check-research-tasks.cjs
 tests/browser/check-research.cjs
 tests/browser/check-selects.cjs
 tests/browser/check-web-backup.cjs
@@ -342,11 +347,13 @@ tests/preview/meadow.cjs
 tests/preview/meadow.webp
 tests/preview/portraits.jpg
 tests/preview/records.cjs
+tests/preview/research-tasks.cjs
 tests/preview/server.cjs
 tests/preview/workspace.cjs
 tests/queries.cjs
 tests/record-access.test.cjs
 tests/relationships-postgres.cjs
+tests/research-tasks.test.cjs
 tests/run-api.py
 tests/run-installation.py
 tests/test_archive_consistency.py

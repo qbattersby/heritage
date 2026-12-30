@@ -94,7 +94,7 @@ async function check(engine, base, fr) {
     const status = desk.locator('article select').first();
     await status.selectOption('found');
     await checkArrow(status);
-    await button(desk, /^(Log|Journal)/).click();
+    await button(desk, /^(Private log|Journal privé)/).click();
     const all = desk.getByRole('combobox', { name: fr ? 'Tous les états' : 'All statuses', exact: true });
     await checkArrow(all);
     await all.selectOption('found');

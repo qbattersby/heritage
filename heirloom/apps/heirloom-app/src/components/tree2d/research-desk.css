@@ -64,7 +64,11 @@
 .research-desk summary { padding: 11px 0; line-height: 22px; }
 .desk-actions { margin-top: 14px; gap: 10px; flex-wrap: wrap; }
 .desk-actions a { background: var(--teal); color: var(--on-action); gap: 9px; padding-inline: 16px; text-decoration: none; max-width: 100%; }
-.desk-actions a:hover { background: var(--hover-action); }
+.desk-actions .desk-share-task { color: var(--on-action); background: var(--teal); padding-inline: 16px; }
+.desk-actions:has(.desk-share-task) a { color: var(--teal); background: transparent; }
+.desk-actions a:hover, .desk-actions .desk-share-task:hover { background: var(--hover-action); }
+.desk-actions:has(.desk-share-task) a:hover { background: var(--soft); }
+.desk-actions .desk-share-task ~ select { margin-left: auto; }
 .desk-actions select { background-color: var(--panel); color: var(--teal); }
 .desk-content article:has(details:not([open])) .desk-actions { margin-top: 4px; }
 .desk-note { display: block; padding-top: 15px; color: var(--teal); font-size: 14px; font-weight: 600; }
@@ -84,7 +88,7 @@
   .desk-heading h2 { font-size: 26px; gap: 8px; }
   .desk-heading h2 svg { width: 21px; height: 21px; }
   .desk-heading button { padding-inline: 8px; }
-  .desk-heading button:first-of-type svg { display: none; }
+  .desk-heading button[aria-controls="desk-files"] svg { display: none; }
   .desk-content { padding-bottom: max(24px, env(safe-area-inset-bottom)); }
   .desk-person { padding-block: 16px 12px; gap: 12px; }
   .desk-person h3 { font-size: 25px; }
@@ -95,6 +99,9 @@
   .desk-filter :is(select,label) { flex-basis: 100%; }
   .research-desk select { font-size: 16px; }
   .desk-actions > * { flex: 1 1 auto; max-width: 100%; }
+  .desk-actions .desk-share-task { flex-basis: 100%; }
+  .desk-actions:has(.desk-share-task) a { padding-inline: 4px; }
+  .desk-nav:has(button:nth-child(5)) { gap: 0 5px; }
   .desk-tools > div button { width: 100%; }
 }
 @media (max-width: 365px) {

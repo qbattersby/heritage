@@ -95,6 +95,11 @@ async function readFixture(api) {
   const filePath = `/api/media/${media.id}/file`;
   await compareMedia(api, filePath);
 
+  const research = await expectStatus(await api.get(`/api/trees/${shared.id}/tasks`), 200, 'Owner task list');
+  const { tasks } = await research.json();
+  check(tasks.length === 1 && tasks[0].personId === personId && tasks[0].mine && tasks[0].version === 1
+    && tasks[0].outcome === 'CONFLICT' && tasks[0].notes === 'Index and image differ.', 'The shared research task is missing or changed.');
+
   const { tree } = await data(api, viewerQueries.TreeCanvas, { id: restricted.id });
   const importedPerson = tree.persons.find(item => item.firstName === 'River' && item.lastName === 'Archive');
   check(importedPerson && tree.unions.length === 1 && tree.unions[0].partners.length === 2, 'The imported people and family are missing.');
@@ -141,7 +146,7 @@ async function install({ owner, viewer, guest, origin, setupCode, email, viewerE
   await button(ownerPage, 'Create account').click();
   await heading(ownerPage, 'Your family trees').waitFor();
   const account = await expectStatus(await owner.request.get('/api/auth/me'), 200, 'Setup owner account');
-  const { role } = await account.json();
+  const { role, id: ownerId } = await account.json();
   check(role === 'ADMIN', 'Setup did not establish an owner account.');
   await expectStatus(await guest.post('/api/auth/setup', { data: { email: viewerEmail, password, setupCode } }), 403, 'Setup after initial owner');
   const status = await (await expectStatus(await guest.get('/api/auth/status'), 200, 'Completed setup status')).json();
@@ -161,6 +166,13 @@ async function install({ owner, viewer, guest, origin, setupCode, email, viewerE
   await ownerPage.getByRole('dialog', { name: personName, exact: true }).waitFor();
   const { tree: sharedTree } = await data(owner.request, viewerQueries.TreeCanvas, { id: sharedId });
   check(sharedTree.persons.length === 1, 'The owner’s new person was not saved.');
+
+  phase = 'owner research task';
+  await expectStatus(await owner.request.post(`/api/trees/${sharedId}/tasks`, { data: {
+    actor: ownerId, id: 'restore-check', personId: sharedTree.persons[0].id, eventId: null, version: 0,
+    question: 'Which date is correct?', collection: 'Synthetic register', reference: 'p. 4', assignment: 'mine',
+    status: 'ACTIVE', priority: 'HIGH', outcome: 'CONFLICT', notes: 'Index and image differ.',
+  } }), 201, 'Owner research task');
 
   phase = 'real multipart media upload and GEDCOM import';
   const upload = await expectStatus(await owner.request.post('/api/media/upload', {
@@ -214,6 +226,8 @@ async function install({ owner, viewer, guest, origin, setupCode, email, viewerE
   check(`${person.firstName} ${person.lastName}` === personName, 'The viewer could not read the shared person record.');
   await compareMedia(viewer.request, fixture.filePath);
   await expectStatus(await guest.get(fixture.filePath), 401, 'Unauthenticated media download');
+  await expectStatus(await guest.get(`/api/trees/${sharedId}/tasks`), 401, 'Unauthenticated task list');
+  await expectStatus(await viewer.request.get(`/api/trees/${sharedId}/tasks`), 403, 'Viewer task list');
   await expectStatus(await guest.get('/api/auth/me', {
     headers: { 'X-Family-Trusted-Tree': sharedId, 'X-Forwarded-User': email, 'X-Auth-Request-Email': email },
   }), 401, 'Request with identity headers but no session');
@@ -282,7 +296,7 @@ async function main() {
       await expectStatus(await restoredViewer.post('/api/auth/login', { data: { email: viewerEmail, password } }), 201, 'Restored viewer login');
       await checkRevoked(restoredViewer, fixture);
       await expectStatus(await guest.get(fixture.filePath), 401, 'Unauthenticated download after restore');
-      console.log('Heritage restore passed: accounts, trees, people, families, citations, GEDCOM, media bytes and revoked access.');
+      console.log('Heritage restore passed: accounts, trees, people, families, citations, GEDCOM, research tasks, media bytes and revoked access.');
       return;
     }
     phase = 'local browser launch';

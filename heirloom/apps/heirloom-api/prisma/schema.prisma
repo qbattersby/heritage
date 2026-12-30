@@ -113,6 +113,7 @@ model Tree {
   media       Media[]
   memberships TreeMembership[]
   invitations Invitation[]
+  researchTasks ResearchTask[]
 }
 
 model User {
@@ -130,6 +131,8 @@ model User {
   memberships        TreeMembership[]
   invitationsCreated Invitation[]
   conversations      Conversation[]
+  assignedTasks       ResearchTask[] @relation("TaskAssignee")
+  editedTasks         ResearchTask[] @relation("TaskEditor")
 }
 
 model TreeMembership {
@@ -213,6 +216,7 @@ model Person {
   media        MediaLink[]
   // Members who identify as this person (see TreeMembership.selfPerson)
   membershipsSelf TreeMembership[] @relation("MembershipSelf")
+  researchTasks ResearchTask[]
   createdAt    DateTime       @default(now())
   updatedAt    DateTime       @updatedAt
 
@@ -289,6 +293,7 @@ model Event {
   union    Union?  @relation(fields: [unionId], references: [id], onDelete: Cascade)
 
   citations Citation[]
+  researchTasks ResearchTask[]
   media     MediaLink[]
   createdAt DateTime    @default(now())
   updatedAt DateTime    @updatedAt
@@ -413,4 +418,57 @@ model PasskeyChallenge {
   expiresAt    DateTime
 
   @@index([expiresAt])
+}
+
+// A shared research question belongs to one tree. Keep the findings if an
+// administrator removes a linked record. Never import private notebooks here.
+enum TaskStatus {
+  OPEN
+  ACTIVE
+  BLOCKED
+  DONE
+}
+
+enum TaskPriority {
+  HIGH
+  NORMAL
+  LOW
+}
+
+enum TaskOutcome {
+  PENDING
+  FOUND
+  NEGATIVE
+  CONFLICT
+  INCONCLUSIVE
+}
+
+model ResearchTask {
+  id           String       @id
+  treeId       String
+  tree         Tree         @relation(fields: [treeId], references: [id], onDelete: Cascade)
+  personId     String?
+  person       Person?      @relation(fields: [personId], references: [id], onDelete: SetNull)
+  eventId      String?
+  event        Event?       @relation(fields: [eventId], references: [id], onDelete: SetNull)
+  assigneeId   String?
+  assignee     User?        @relation("TaskAssignee", fields: [assigneeId], references: [id], onDelete: SetNull)
+  editorId     String?
+  editor       User?        @relation("TaskEditor", fields: [editorId], references: [id], onDelete: SetNull)
+  question     String
+  collection   String
+  reference    String
+  notes        String
+  status       TaskStatus
+  priority     TaskPriority
+  outcome      TaskOutcome
+  version      Int          @default(1)
+  createdAt    DateTime     @default(now())
+  updatedAt    DateTime     @updatedAt
+
+  @@index([treeId, status, priority, updatedAt])
+  @@index([personId])
+  @@index([eventId])
+  @@index([assigneeId])
+  @@index([editorId])
 }

@@ -14,9 +14,11 @@ import { PrismaModule } from './prisma/prisma.module';
 import { RelationshipsModule } from './relationships/relationships.module';
 import { SourcesModule } from './sources/sources.module';
 import { TreesModule } from './trees/trees.module';
+import { ResearchTasksController } from './research/tasks.controller';
 import './graphql/enums';
 
 @Module({
+  controllers: [ResearchTasksController],
   imports: [
     ConfigModule.forRoot({
       isGlobal: true,

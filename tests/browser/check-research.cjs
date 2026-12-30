@@ -64,7 +64,7 @@ async function check(browser, width, fr, guest) {
     const status = desk.locator('article select').first();
     await status.selectOption('found');
     await desk.locator('textarea').first().fill('Folio 8');
-    await button(desk, /^(Log|Journal)/).click();
+    await button(desk, /^(Private log|Journal privé)/).click();
     await capture('log');
     assert.equal(await desk.locator('textarea').inputValue(), 'Folio 8');
     await page.keyboard.press('Escape');
@@ -100,7 +100,7 @@ async function check(browser, width, fr, guest) {
     await desk.locator('.desk-notice').filter({ hasText: /incompatible|Couldn/ }).waitFor();
     page.once('dialog', prompt => prompt.accept());
     await send(desk, book);
-    await button(desk, /^(Log|Journal)/).click();
+    await button(desk, /^(Private log|Journal privé)/).click();
     assert.equal(await desk.locator('textarea').inputValue(), 'Folio 8');
     await desk.locator('textarea').fill('Folio 8\u202e');
     await desk.locator('.desk-notice').filter({ hasText: /refusée|not saved/ }).waitFor();
@@ -121,7 +121,7 @@ async function check(browser, width, fr, guest) {
     await files.click();
     await send(desk, book);
     await desk.getByText('School register', {exact:true}).waitFor();
-    await button(desk, /^(Log|Journal)/).click();
+    await button(desk, /^(Private log|Journal privé)/).click();
     assert.equal(await desk.locator('textarea').inputValue(), 'Folio 8');
     await page.keyboard.press('Escape');
     if (width === 320) {

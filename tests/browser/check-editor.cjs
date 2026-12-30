@@ -201,6 +201,26 @@ async function exercise(owner, editor, origin, email, password) {
   check(saved?.photoMediaId === media.id && child && tree.unions.some(union =>
     union.partners.some(person => person.id === saved.id) && union.children.some(entry => entry.person.id === child.id)),
   'The owner did not receive the updated person, portrait, and linked child.');
+  phase = 'share research tasks with the owner and reject stale or unauthorized changes';
+  const tasks = tree => `/api/trees/${tree.id}/tasks`;
+  const draft = { actor: me.id, id: 'fixture-' + suffix, personId: saved.id, eventId: null, version: 0,
+    question: 'Where was the child born?', collection: 'Synthetic register', reference: 'p. 32',
+    status: 'ACTIVE', priority: 'NORMAL', assignment: 'mine', outcome: 'NEGATIVE', notes: 'Checked variant spellings.' };
+  check((await editor.request.post(tasks(editable), { data: draft })).status() === 201, 'Editor could not save a task.');
+  const shared = (await (await owner.request.get(tasks(editable))).json()).tasks[0];
+  check(shared.question === draft.question && shared.assigned && !shared.mine && shared.outcome === 'NEGATIVE',
+    'Task not shared with the owner.');
+  const ownerId = (await (await owner.request.get('/api/auth/me')).json()).id;
+  const edit = { ...draft, actor: ownerId, assignment: 'keep', status: 'DONE', version: 1 };
+  check((await owner.request.post(tasks(editable), { data: edit })).status() === 201, 'Owner task update failed.');
+  check((await editor.request.post(tasks(editable), { data: { ...draft, version: 1 } })).status() === 409,
+    'Editor overwrote another person’s changes.');
+  check((await owner.request.post(tasks(privateTree), { data: { ...edit, id: 'foreign-' + suffix, version: 0, assignment: 'mine' } })).status() === 400,
+    'Cross-tree person linkage was allowed.');
+  for (const restricted of [viewable, privateTree]) {
+    check((await editor.request.get(tasks(restricted))).status() === 403, 'The Editor could read tasks outside the editable tree.');
+    check((await editor.request.post(tasks(restricted), { data: draft })).status() === 403, 'The Editor could write tasks outside the editable tree.');
+  }
   const write = 'mutation CreatePerson($input:CreatePersonInput!){createPerson(input:$input){id}}';
   for (const restricted of [viewable, privateTree]) {
     await denied(editor.request, write, { input: { treeId: restricted.id, firstName: 'Unauthorized' } }, 'Person creation outside the editable tree');

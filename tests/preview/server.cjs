@@ -118,6 +118,7 @@ function createPreview({ dist, guest = false, workspace }) {
   const viewer = { id: 'guest', role: 'MEMBER', email: 'guest@example.invalid', displayName: 'Guest',
     treeRoles: reviewing ? { sample: 'VIEWER' } : { sample: 'VIEWER', ancestry: 'VIEWER' } };
   const user = guest ? viewer : owner;
+  const tasks = require('./research-tasks.cjs').previewTasks();
   // Browsers share cookies across ports. Scope this marker to the actual
   // listener so signing out of one example does not sign out of another.
   const previewSession = 'heritage-preview-' + randomUUID();
@@ -136,6 +137,12 @@ function createPreview({ dist, guest = false, workspace }) {
 
     if (req.headers.host !== address || (req.headers.origin && req.headers.origin !== 'http://' + address))
       return json({ message: 'This preview is local to one browser origin.' }, 403);
+    const taskPath = route.match(/^\/api\/trees\/([\w-]+)\/tasks(?:\?.*)?$/);
+    if (taskPath) {
+      if (signedOut) return json({}, 401);
+      if (req.method === 'POST' && req.headers.origin !== 'http://' + address) return json({}, 403);
+      return tasks(req, taskPath[1], records, user, json);
+    }
     if (req.method === 'GET' || req.method === 'HEAD') {
       const guideAsset = lesson.get(route);
       if (guideAsset) return send(200, guideAsset.type, guideAsset.data);

@@ -25,7 +25,7 @@ def main():
         subprocess.run([*pnpm, 'build'], cwd=project, env=env, check=True)
         api = project / 'apps/heirloom-api'
         shutil.copyfile(api / 'tree-read.cjs', api / 'dist/tree-read.cjs')
-        tests = [ROOT / 'tests' / f'{name}.test.cjs' for name in ('auth-races', 'record-access', 'gedcom')]
+        tests = [ROOT / 'tests' / f'{name}.test.cjs' for name in ('auth-races', 'record-access', 'gedcom', 'research-tasks')]
         subprocess.run(['node', '--test', *tests], cwd=api, env=env, check=True)
 
 

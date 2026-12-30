@@ -1,0 +1,38 @@
+/* Shared research uses the same type, controls and spacing as the private desk. */
+.research-tasks :is(header, footer, .task-summary) {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px 14px; flex-wrap: wrap;
+}
+.research-tasks header { margin: 20px 0 8px; }
+.research-tasks h4, .research-tasks h5 {
+  color: var(--ink); font: 500 26px/1.2 var(--display-face); letter-spacing: -.02em;
+}
+.research-tasks h4:focus { outline: none; }
+.research-tasks h5 { margin: 9px 0 12px; font-size: 24px; }
+.research-tasks .task-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.research-tasks > .task-grid { margin: 18px 0; }
+.research-tasks fieldset, .research-tasks label { min-width: 0; display: grid; gap: 16px; color: var(--teal); }
+.research-tasks fieldset { grid-template-columns: minmax(0, 1fr); }
+.research-tasks legend { padding: 18px 0 12px; color: var(--brass); font-weight: 600; }
+.research-tasks label { gap: 6px; grid-template-columns: minmax(0, 1fr); font-size: 14px; font-weight: 600; }
+.research-tasks :is(input, textarea) {
+  border: 1px solid var(--field); border-radius: 9px; color: var(--ink); background: var(--panel);
+  padding: 9px 12px; font-family: inherit; line-height: 1.5; font-weight: 400; font-size: 16px; min-height: 44px;
+}
+.research-tasks textarea { resize: vertical; }
+.research-tasks textarea::placeholder { color: var(--muted); opacity: 1; }
+.research-tasks :is(input, textarea, select) { min-width: 0; width: 100%; }
+.research-tasks footer { margin-top: 14px; }
+.research-tasks form footer { justify-content: end; }
+.research-tasks footer button { border: 1px solid var(--edge); }
+.research-tasks button.task-primary { background: var(--teal); color: var(--on-action); padding-inline: 16px; }
+.research-tasks button.task-primary:hover { background: var(--hover-action); }
+.research-tasks button:disabled { opacity: .6; cursor: default; }
+.research-tasks .task-summary { justify-content: start; font-size: 14px; color: var(--muted); }
+.task-summary span:first-child { padding: 3px 10px; border-radius: 6px; background: var(--soft); color: var(--teal); font-weight: 600; }
+.research-tasks .task-notes { white-space: pre-wrap; }
+.research-tasks .desk-evidence { margin-bottom: 10px; }
+@media (max-width: 600px) {
+  .research-tasks .task-grid { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+  .research-tasks h4 { font-size: 23px; }
+  .research-tasks header { margin-top: 16px; }
+}
