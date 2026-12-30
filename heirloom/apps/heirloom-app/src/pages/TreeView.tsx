@@ -857,7 +857,7 @@ function TreeBrowser({ id }: { id: string }) {
             else profile(pid, event);
           }} />}
       {popup === 'revisions' && canEdit && panel?.kind === 'person' &&
-        <Suspense fallback={null}>
+        <Suspense fallback={<ToolStatus title={['Revision history', 'Historique']} onClose={() => setPopup(null)} />}>
           <RevisionHistory key={panel.id} treeId={id} personId={panel.id} name={title}
             onClose={() => setPopup(null)} onRecordChange={() => {
               const active = activeRecord.current;
