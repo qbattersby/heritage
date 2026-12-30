@@ -52,10 +52,13 @@ async function checkReader(page, url, imagePath, fr = false, detailed = false) {
         && req.url() === tree.origin + '/api' + tree.pathname + '/canvas') {
       const body = req.postDataJSON();
       const expected = require('../../heirloom/apps/heirloom-api/src/auth/viewer-queries.json').TreeCanvas;
+      const version = body.extensions?.clientLibrary?.version;
       const compact = query => query.replace(/\s+/g, '');
-      if (body.operationName === 'TreeCanvas' && compact(body.query) === compact(expected)
-          && JSON.stringify(body.variables) === JSON.stringify({ id: tree.pathname.split('/').pop() })
-          && Object.keys(body).every(key => ['operationName', 'query', 'variables'].includes(key))) return;
+      if (/^\d+\.\d+\.\d+$/.test(version) && require('node:util').isDeepStrictEqual(
+        { ...body, query: compact(body.query) },
+        { operationName: 'TreeCanvas', query: compact(expected), variables: { id: tree.pathname.split('/').pop() },
+          extensions: { clientLibrary: { name: '@apollo/client', version } } },
+      )) return;
     }
     if (new URL(req.url()).origin !== new URL(url).origin ||
       (req.method() !== 'GET' && !(path === '/graphql' && /^\s*query\b/.test(req.postDataJSON().query)))) errors.push(path);
