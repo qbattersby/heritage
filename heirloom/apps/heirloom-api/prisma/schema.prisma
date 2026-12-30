@@ -469,11 +469,13 @@ model ResearchTask {
   status       TaskStatus
   priority     TaskPriority
   outcome      TaskOutcome
+  dueDate      DateTime?    @db.Date
   version      Int          @default(1)
   createdAt    DateTime     @default(now())
   updatedAt    DateTime     @updatedAt
 
   @@index([treeId, status, priority, updatedAt])
+  @@index([treeId, dueDate])
   @@index([personId])
   @@index([eventId])
   @@index([assigneeId])

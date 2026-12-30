@@ -12,10 +12,13 @@ function previewTasks() {
       const rows = [...tasks.values()].filter(row => row.treeId === treeId &&
         (!q.has('person') || row.personId === q.get('person')) &&
         (!q.has('status') || row.status === q.get('status')) &&
+        (!q.has('overdueBefore') || (row.dueDate && row.dueDate < q.get('overdueBefore') && row.status !== 'DONE')) &&
         (!q.has('outcome') || row.outcome === q.get('outcome')) &&
         (!q.has('priority') || row.priority === q.get('priority')) &&
-        (!q.has('mine') || row.mine)).sort((a,b) => q.get('order') === 'oldest'
-          ? Number(a.status === 'DONE') - Number(b.status === 'DONE') || a.createdAt.localeCompare(b.createdAt) || a.id.localeCompare(b.id)
+        (!q.has('mine') || row.mine)).sort((a,b) => q.has('order')
+          ? Number(a.status === 'DONE') - Number(b.status === 'DONE') ||
+          (q.get('order') === 'due' && (a.dueDate ?? 'z').localeCompare(b.dueDate ?? 'z')) ||
+          a.createdAt.localeCompare(b.createdAt) || a.id.localeCompare(b.id)
           : statuses.indexOf(a.status) - statuses.indexOf(b.status) ||
           priorities.indexOf(a.priority) - priorities.indexOf(b.priority) || b.updatedAt.localeCompare(a.updatedAt));
       return json({ tasks: rows.slice(offset, offset + 25), more: rows.length > offset + 25 });
@@ -41,8 +44,11 @@ function previewTasks() {
         families.find(f => f.id === u.id)?.partners.some(p => p.id === personId)).flatMap(u => u.events)];
       if (typeof id !== 'string' || input.actor !== user.id || !person || (eventId && !events.some(e => e.id === eventId)) ||
         !statuses.includes(status) || !priorities.includes(priority) || !question.trim()) return json({}, 400);
+      const dueDate = input.dueDate === undefined ? previous?.dueDate ?? null : input.dueDate;
+      if (dueDate !== null && (!/^[1-9]\d{3}-\d{2}-\d{2}$/.test(dueDate)
+          || new Date(dueDate).toISOString().slice(0, 10) !== dueDate)) return json({}, 400);
       const mine = input.assignment === 'mine';
-      tasks.set(id, { id, treeId, personId, eventId, question, collection, reference, notes, status, priority,
+      tasks.set(id, { id, treeId, dueDate, personId, eventId, question, collection, reference, notes, status, priority,
         createdAt: previous?.createdAt ?? new Date().toISOString(), outcome, version: version + 1, updatedAt: new Date().toISOString(), editor: user.displayName,
         mine, assigned: mine, assignee: mine ? user.displayName : null });
       return json({ id, version: version + 1 }, 201);

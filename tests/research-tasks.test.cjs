@@ -37,7 +37,7 @@ function setup() {
         assert.equal(where.treeId, 'shared');
         assert.deepEqual(include.assignee, { select: { displayName: true } });
         return [...saved.values()].filter(row => Object.entries(where).every(([key, value]) =>
-          value === undefined || (value?.not ? row[key] !== value.not : row[key] === value))).slice(skip, skip + take);
+          value === undefined || (value?.not ? row[key] !== value.not : value?.lt ? !!row[key] && row[key] < value.lt : row[key] === value))).slice(skip, skip + take);
       },
     },
   };
@@ -92,4 +92,22 @@ test('Outcome filter and oldest outstanding order span completed-task page bound
   assert.equal((await list({ outcome: 'CONFLICT' })).tasks.length, 0);
   await assert.rejects(list({ outcome: 'unknown' }), { status: 400 });
   await assert.rejects(list({ order: 'random' }), { status: 400 });
+});
+
+test('Task due dates are optional calendar days and overdue excludes completed work', async () => {
+  const { controller } = setup();
+  for (const dueDate of ['2027-02-29', '2025-04-31', '12-01-2026', '2028-01-01T12:00Z', '2026-13-01', 42, '']) {
+    await assert.rejects(controller.save(user, 'shared', { ...task, dueDate }), { status: 400 });
+  }
+  await controller.save(user, 'shared', { ...task, dueDate: '2028-02-29' });
+  await controller.save(user, 'shared', { ...task, id: 'done', status: 'DONE', dueDate: '2028-01-01' });
+  await controller.save(user, 'shared', { ...task, id: 'undated' });
+  const list = overdueBefore => controller.list(user, 'shared', { order: 'due', overdueBefore });
+  assert.equal((await list('2028-02-29')).tasks.length, 0);
+  assert.deepEqual((await list('2028-03-01')).tasks.map(t => t.dueDate), ['2028-02-29']);
+  await controller.save(user, 'shared', { ...task, version: 1 });
+  assert.equal((await list('2028-03-01')).tasks[0].dueDate, '2028-02-29');
+  await controller.save(user, 'shared', { ...task, version: 2, dueDate: null });
+  assert.equal((await list('2028-03-01')).tasks.length, 0);
+  await assert.rejects(list('2028-02-31'), { status: 400 });
 });

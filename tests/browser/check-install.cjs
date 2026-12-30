@@ -110,7 +110,7 @@ async function readFixture(api) {
   const research = await expectStatus(await api.get(`/api/trees/${shared.id}/tasks`), 200, 'Owner task list');
   const { tasks } = await research.json();
   check(tasks.length === 1 && tasks[0].personId === personId && tasks[0].mine && tasks[0].version === 1
-    && tasks[0].outcome === 'CONFLICT' && tasks[0].notes === 'Index and image differ.', 'The shared research task is missing or changed.');
+    && tasks[0].dueDate === '2028-02-29' && tasks[0].outcome === 'CONFLICT' && tasks[0].notes === 'Index and image differ.', 'The shared research task is missing or changed.');
 
   const { tree } = await data(api, viewerQueries.TreeCanvas, { id: restricted.id });
   const importedPerson = tree.persons.find(item => item.firstName === 'River' && item.lastName === 'Archive');
@@ -182,7 +182,7 @@ async function install({ owner, viewer, guest, origin, setupCode, email, viewerE
   phase = 'owner research task';
   await expectStatus(await owner.request.post(`/api/trees/${sharedId}/tasks`, { data: {
     actor: ownerId, id: 'restore-check', personId: sharedTree.persons[0].id, eventId: null, version: 0,
-    question: 'Which date is correct?', collection: 'Synthetic register', reference: 'p. 4', assignment: 'mine',
+    question: 'Which date is correct?', dueDate: '2028-02-29', collection: 'Synthetic register', reference: 'p. 4', assignment: 'mine',
     status: 'ACTIVE', priority: 'HIGH', outcome: 'CONFLICT', notes: 'Index and image differ.',
   } }), 201, 'Owner research task');
 

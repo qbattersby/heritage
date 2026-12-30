@@ -59,6 +59,7 @@ heirloom/apps/heirloom-api/prisma/migrations/20261229010600_default_unknown_sex/
 heirloom/apps/heirloom-api/prisma/migrations/20261230072000_person_revisions/migration.sql
 heirloom/apps/heirloom-api/prisma/migrations/20261230110000_research_tasks/migration.sql
 heirloom/apps/heirloom-api/prisma/migrations/20261230133000_record_tools/migration.sql
+heirloom/apps/heirloom-api/prisma/migrations/20261230150000_task_due_dates/migration.sql
 heirloom/apps/heirloom-api/prisma/migrations/migration_lock.toml
 heirloom/apps/heirloom-api/prisma/schema.prisma
 heirloom/apps/heirloom-api/schema.gql

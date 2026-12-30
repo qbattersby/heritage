@@ -22,7 +22,7 @@ const outcomeFilters = { ...outcomes, PENDING: ['Pending', 'En attente'], NEGATI
 
 type Fields = {
   id: string; version: number; personId: string | null; eventId: string | null;
-  question: string; collection: string; reference: string; notes: string;
+  question: string; collection: string; reference: string; notes: string; dueDate: string | null;
   status: keyof typeof statuses; priority: keyof typeof priorities; outcome: keyof typeof outcomes;
 };
 type Task = Fields & {
@@ -50,11 +50,18 @@ const interrupted = new WeakMap<AuthUser, Map<string, Draft>>();
 const request = { credentials: 'same-origin', cache: 'no-store', redirect: 'error' } as const;
 const initial = { status: '', priority: '', scope: '', outcome: '', order: '', page: 0 };
 
+function today() {
+  const now = new Date();
+  return new Date(now.getTime() - now.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+}
+
 async function readPage(endpoint: string, person: string, filters: typeof initial, signal: AbortSignal) {
   const query = new URLSearchParams({ page: String(filters.page) });
   if (filters.scope === 'person') query.set('person', person);
   if (filters.scope === 'mine') query.set('mine', '1');
-  for (const key of ['status', 'priority', 'outcome', 'order'] as const)
+  if (filters.status === 'OVERDUE') query.set('overdueBefore', today());
+  else if (filters.status) query.set('status', filters.status);
+  for (const key of ['priority', 'outcome', 'order'] as const)
     if (filters[key]) query.set(key, filters[key]);
   const res = await fetch(endpoint + '?' + query, { ...request, signal });
   if (!res.ok) throw Error();
@@ -78,7 +85,7 @@ export default function ResearchTasks({ treeId, person, people, data, families, 
     return { id: crypto.randomUUID(), version: 0, personId: person.id, eventId: resource?.event ?? null,
       question: resource ? ((fr ? 'Consulter ' : 'Check ') + resource.title).slice(0, 240) : '',
       collection: resource?.title.slice(0, 300) ?? '', reference: resource?.reference ?? '', notes: '',
-      status: 'OPEN', priority: 'NORMAL', outcome: 'PENDING', assignment: 'none' };
+      dueDate: null, status: 'OPEN', priority: 'NORMAL', outcome: 'PENDING', assignment: 'none' };
   }
   const key = JSON.stringify([treeId, person.id]);
   const [recovered] = useState(() => user && interrupted.get(user)?.get(key));
@@ -180,8 +187,8 @@ export default function ResearchTasks({ treeId, person, people, data, families, 
     setNotice('');
     const seen = new Set<string>();
     const rows = [fr
-      ? ['Question', 'Personne', 'Événement', 'État', 'Priorité', 'Résultat', 'Responsable', 'Collection', 'Référence', 'Notes partagées', 'Création', 'Modification', 'Modifié par']
-      : ['Question', 'Person', 'Event', 'Status', 'Priority', 'Outcome', 'Assigned to', 'Collection', 'Reference', 'Shared notes', 'Created', 'Updated', 'Edited by']];
+      ? ['Question', 'Personne', 'Événement', 'État', 'Priorité', 'Résultat', 'Responsable', 'Échéance', 'Collection', 'Référence', 'Notes partagées', 'Création', 'Modification', 'Modifié par']
+      : ['Question', 'Person', 'Event', 'Status', 'Priority', 'Outcome', 'Assigned to', 'Due date', 'Collection', 'Reference', 'Shared notes', 'Created', 'Updated', 'Edited by']];
     try {
       for (let page = 0; ; page++) {
         const batch = await readPage(endpoint, person.id, { ...filters, page }, controller.signal);
@@ -192,7 +199,7 @@ export default function ResearchTasks({ treeId, person, people, data, families, 
           const event = row.eventId && events(row.personId).find(e => e.id === row.eventId);
           rows.push([row.question, who(row.personId), event ? event.label : row.eventId ?? '',
             statuses[row.status][language], priorities[row.priority][language], outcomes[row.outcome][language],
-            row.assignee || (row.assigned ? (fr ? 'Attribuée' : 'Assigned') : ''), row.collection,
+            row.assignee || (row.assigned ? (fr ? 'Attribuée' : 'Assigned') : ''), row.dueDate ?? '', row.collection,
             row.reference, row.notes, row.createdAt, row.updatedAt, row.editor ?? '']);
         }
         if (!batch.more) break;
@@ -217,8 +224,8 @@ export default function ResearchTasks({ treeId, person, people, data, families, 
     dirty.current = false;
     setNotice('');
     if (row) {
-      const { id, version, personId, eventId, question, collection, reference, notes, status, priority, outcome } = row;
-      setDraft({ id, version, personId, eventId, question, collection, reference, notes, status, priority, outcome,
+      const { id, version, personId, eventId, question, collection, reference, notes, dueDate, status, priority, outcome } = row;
+      setDraft({ id, version, personId, eventId, question, collection, reference, notes, dueDate, status, priority, outcome,
         assignment: row.mine ? 'mine' : row.assigned ? 'keep' : 'none' });
     } else {
       setDraft(blank());
@@ -256,6 +263,7 @@ export default function ResearchTasks({ treeId, person, people, data, families, 
     }
   }
 
+  const day = today();
   const eventOptions = draft ? events(draft.personId) : [];
   const scope = fr ? 'Portée' : 'Scope';
   const status = fr ? 'État' : 'Status';
@@ -303,9 +311,14 @@ export default function ResearchTasks({ treeId, person, people, data, families, 
           <input maxLength={300} value={draft.collection} onChange={e => change({ collection: e.target.value })} /></label>
         <label>{fr ? 'Cote, page ou lien' : 'Reference, page or link'}
           <input maxLength={500} value={draft.reference} onChange={e => change({ reference: e.target.value })} /></label>
-        <label>{fr ? 'Résultat' : 'Research outcome'}
-          <select value={draft.outcome} onChange={e => change({ outcome: e.target.value as Draft['outcome'] })}>
-            {options(outcomes)}</select></label>
+        <div className="task-grid task-deadline">
+          <label>{fr ? 'Résultat' : 'Research outcome'}
+            <select value={draft.outcome} onChange={e => change({ outcome: e.target.value as Draft['outcome'] })}>
+              {options(outcomes)}</select></label>
+          <label>{fr ? 'Échéance (facultative)' : 'Due date (optional)'}
+            <input type="date" min="1000-01-01" max="9999-12-31" value={draft.dueDate ?? ''}
+              onChange={e => change({ dueDate: e.target.value || null })} /></label>
+        </div>
         <label>{fr ? 'Notes partagées' : 'Shared notes'}
           <textarea rows={4} maxLength={5000} placeholder={fr ? 'Dates et variantes vérifiées, preuves et prochaines étapes…' :
             'Dates and spellings checked, evidence and next steps…'} value={draft.notes} onChange={e => change({ notes: e.target.value })} /></label>
@@ -329,6 +342,7 @@ export default function ResearchTasks({ treeId, person, people, data, families, 
         </select>
         <select aria-label={status} value={filters.status} onChange={e => setFilters({ ...filters, status: e.target.value, page: 0 })}>
           <option value="">{fr ? 'Tous les états' : 'All statuses'}</option>{options(statuses)}
+          <option value="OVERDUE">{fr ? 'En retard' : 'Overdue'}</option>
         </select>
         <select aria-label={priority} value={filters.priority} onChange={e => setFilters({ ...filters, priority: e.target.value, page: 0 })}>
           <option value="">{fr ? 'Priorités' : 'All priorities'}</option>{options(priorities)}
@@ -340,6 +354,7 @@ export default function ResearchTasks({ treeId, person, people, data, families, 
         <select aria-label={fr ? 'Trier les tâches' : 'Sort tasks'} value={filters.order}
           onChange={e => setFilters({ ...filters, order: e.target.value, page: 0 })}>
           <option value="">{fr ? 'État et priorité' : 'Status and priority'}</option>
+          <option value="due">{fr ? 'Échéance' : 'Due date'}</option>
           <option value="oldest">{fr ? 'Plus anciennes' : 'Oldest first'}</option>
         </select>
         <button type="button" className="task-export" onClick={download} disabled={!list || !list.tasks.length || exporting}>
@@ -354,11 +369,17 @@ export default function ResearchTasks({ treeId, person, people, data, families, 
           {hasFilter && <button type="button" onClick={() => setFilters(initial)}>{fr ? 'Effacer les filtres' : 'Clear filters'}</button>}</div> :
           list.tasks.map(row => {
             const fact = row.eventId && events(row.personId).find(e => e.id === row.eventId);
+            const overdue = row.dueDate && row.status !== 'DONE' && row.dueDate < day;
             return <article key={row.id}>
               <div className="task-summary"><span>{statuses[row.status][language]}</span>
                 <span>{priorities[row.priority][language]} {fr ? 'priorité' : 'priority'}</span>
                 <span>{row.mine ? (fr ? 'Moi' : 'Me') : row.assigned ? row.assignee || (fr ? 'Attribuée' : 'Assigned') :
-                  (fr ? 'À attribuer' : 'Unassigned')}</span></div>
+                  (fr ? 'À attribuer' : 'Unassigned')}</span>
+                {row.dueDate && <time dateTime={row.dueDate} data-overdue={overdue || undefined}>
+                  {overdue ? (fr ? 'En retard' : 'Overdue') : (fr ? 'Échéance' : 'Due')} · {' '}
+                  {new Date(row.dueDate).toLocaleDateString(lang, { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' })}
+                </time>}
+              </div>
               <h5>{row.question}</h5>
               <div className="desk-evidence task-links">
                 {row.personId && people.has(row.personId) ?

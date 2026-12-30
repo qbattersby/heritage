@@ -25,6 +25,13 @@ function id(value: unknown) {
   return typeof value === 'string' && /^[a-z0-9_-]{1,128}$/i.test(value) ? value : invalid();
 }
 
+function calendarDate(value: unknown) {
+  if (typeof value !== 'string' || !/^[1-9]\d{3}-\d{2}-\d{2}$/.test(value)) invalid();
+  const result = new Date(value + 'T00:00:00Z');
+  if (!Number.isFinite(result.getTime()) || result.toISOString().slice(0, 10) !== value) invalid();
+  return result;
+}
+
 const account = { select: { displayName: true } };
 const pageSize = 25;
 
@@ -42,12 +49,14 @@ export class ResearchTasksController {
     await this.authorize(user, treeId);
     const page = query.page ?? '0';
     if (typeof page !== 'string' || !/^\d{1,5}$/.test(page)) invalid();
-    if (query.order !== undefined && query.order !== 'oldest') invalid();
-    const oldest = query.order === 'oldest';
+    if (query.order !== undefined && query.order !== 'oldest' && query.order !== 'due') invalid();
+    if (query.overdueBefore !== undefined && query.status !== undefined) invalid();
+    const deadline = query.overdueBefore === undefined ? undefined : calendarDate(query.overdueBefore);
     const where = {
       treeId,
       personId: query.person === undefined ? undefined : id(query.person),
-      status: query.status === undefined ? undefined : choice(TaskStatus, query.status),
+      status: deadline ? { not: TaskStatus.DONE } : query.status === undefined ? undefined : choice(TaskStatus, query.status),
+      dueDate: deadline ? { lt: deadline } : undefined,
       priority: query.priority === undefined ? undefined : choice(TaskPriority, query.priority),
       outcome: query.outcome === undefined ? undefined : choice(TaskOutcome, query.outcome),
       assigneeId: query.mine === '1' ? user.id : undefined,
@@ -56,24 +65,27 @@ export class ResearchTasksController {
     const take = pageSize + 1;
     const include = { assignee: account, editor: account };
     const byAge = [{ createdAt: 'asc' }, { id: 'asc' }] as const;
+    const sequence = query.order === 'due'
+      ? [{ dueDate: { sort: 'asc', nulls: 'last' } }, ...byAge] as const : byAge;
     // Separate unfinished and completed tasks before paging. A blocked item
     // can be older than every open item, regardless of priority.
-    const split = oldest && !where.status;
+    const split = query.order && !where.status;
     const first = split ? { ...where, status: { not: TaskStatus.DONE } } : where;
     const rows = await this.db.researchTask.findMany({
       where: first, include, skip, take,
-      orderBy: oldest ? [...byAge] : [{ status: 'asc' }, { priority: 'asc' }, { updatedAt: 'desc' }, { id: 'asc' }],
+      orderBy: query.order ? [...sequence] : [{ status: 'asc' }, { priority: 'asc' }, { updatedAt: 'desc' }, { id: 'asc' }],
     });
     if (split && rows.length < take) {
       const offset = skip && !rows.length ? await this.db.researchTask.count({ where: first }) : skip;
       rows.push(...await this.db.researchTask.findMany({
         where: { ...where, status: TaskStatus.DONE }, include,
-        skip: Math.max(0, skip - offset), take: take - rows.length, orderBy: [...byAge],
+        skip: Math.max(0, skip - offset), take: take - rows.length, orderBy: [...sequence],
       }));
     }
     // Only display names of people involved in these tasks. No account directory or email addresses.
     const tasks = rows.slice(0, pageSize).map(({ editor, assignee, assigneeId, editorId, ...task }) => ({
-      ...task, editor: editor?.displayName || null, mine: assigneeId === user.id,
+      ...task, dueDate: task.dueDate?.toISOString().slice(0, 10) ?? null,
+      editor: editor?.displayName || null, mine: assigneeId === user.id,
       assigned: !!assigneeId, assignee: assignee?.displayName || null,
     }));
     return { tasks, more: rows.length > pageSize };
@@ -95,6 +107,8 @@ export class ResearchTasksController {
       question: text(input.question, 240), collection: text(input.collection, 300),
       reference: text(input.reference, 500), notes: text(input.notes, 5000),
       status: choice(TaskStatus, input.status), priority: choice(TaskPriority, input.priority),
+      // Preserve existing deadlines when an older open tab submits an edit.
+      ...(input.dueDate === undefined ? {} : { dueDate: input.dueDate === null ? null : calendarDate(input.dueDate) }),
       outcome: choice(TaskOutcome, input.outcome), editorId: user.id, eventId,
       assigneeId: assignment === 'mine' ? user.id : assignment === 'none' ? null :
         assignment === 'keep' && version ? undefined : invalid(),

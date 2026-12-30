@@ -74,8 +74,12 @@ async function exercise(engine, width, fr) {
     await label(fr ? 'Collection ou dépôt' : 'Collection or repository').fill('Kingston register');
     await label(fr ? 'Cote, page ou lien' : 'Reference, page or link').fill('1978–83, folio 26');
     await label(fr ? 'Résultat' : 'Research outcome').selectOption('NEGATIVE');
+    const due = desk.getByLabel(fr ? 'Échéance (facultative)' : 'Due date (optional)');
+    await due.fill('2024-02-29');
     const notes = label(fr ? 'Notes partagées' : 'Shared notes');
     await notes.fill('Reed, Read and Reid');
+    await notes.blur();
+    await capture('date');
     await desk.locator('.desk-content').evaluate(el => { el.scrollTop = 0; });
     await capture('edit');
     await page.goBack();
@@ -90,6 +94,8 @@ async function exercise(engine, width, fr) {
     await edit.waitFor();
     assert.equal(posts.length, 1);
     assert(posts[0].eventId);
+    assert.equal(posts[0].dueDate, '2024-02-29');
+    assert.match(await desk.locator('time[data-overdue]').innerText(), /29/);
     assert(!JSON.stringify(posts[0]).includes('PRIVATE TEXT'));
     await capture('saved');
     await button(fr ? 'Journal privé (1)' : 'Private log (1)').click();
@@ -105,8 +111,14 @@ async function exercise(engine, width, fr) {
     const outcome = label(fr ? 'Résultat' : 'Research outcome');
     const sort = label(fr ? 'Trier les tâches' : 'Sort tasks');
     await outcome.selectOption('NEGATIVE');
+    await sort.selectOption('due');
+    await label(fr ? 'État' : 'Status').selectOption('OVERDUE');
+    await desk.locator('time[data-overdue]').waitFor();
+    await capture('overdue');
+    await label(fr ? 'État' : 'Status').selectOption('');
     await sort.selectOption('oldest');
     await edit.click();
+    assert.equal(await due.inputValue(), '2024-02-29');
     assert.equal(await notes.inputValue(), 'Reed, Read and Reid');
     await label(fr ? 'État' : 'Status').selectOption('ACTIVE');
     await save.click();
@@ -148,7 +160,7 @@ async function exercise(engine, width, fr) {
       assert.equal(result.status(), 201);
     };
     await add('family', { question: fr ? 'Confirmer la date du mariage' : 'Confirm the marriage date',
-      personId: 'h', eventId: 'marriage-ancestors', outcome: 'CONFLICT', status: 'BLOCKED',
+      dueDate: '2032-12-15', personId: 'h', eventId: 'marriage-ancestors', outcome: 'CONFLICT', status: 'BLOCKED',
       notes: fr ? 'Comparer le registre et l’album de famille.' : 'Compare the register with the family album.' });
     await outcome.selectOption('CONFLICT');
     await desk.getByRole('article').filter({ hasText: '1956' }).waitFor();
@@ -180,6 +192,10 @@ async function exercise(engine, width, fr) {
     assert(contents.includes('"\u0027 =5+5"') && contents.includes('"\u0027@Sheet"'));
     assert(contents.includes('"A, ""B""\nC"'));
     assert(contents.includes('1956') && contents.includes('Register 25'));
+    assert(contents.includes('2032-12-15'));
+    assert.equal(await desk.getByRole('article').last().locator('time[data-overdue]').count(), 0);
+    await sort.selectOption('due');
+    await desk.getByRole('article').first().getByText('Register 1', {exact:true}).waitFor();
     await page.keyboard.press('Escape');
     await desk.waitFor({ state: 'hidden' });
     assert.deepEqual(errors, []);
