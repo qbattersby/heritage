@@ -171,7 +171,12 @@ export function TreeGuide({ access, reference, view, initialPractice = false, on
             : reference
               ? fr ? 'Vous consultez l’arbre de référence. Ouvrez l’arbre en cours pour faire des ajouts.' :
                 'You’re in the reference tree. Open the working tree to make additions.'
-              : fr ? 'Chaque arbre conserve ses propres modifications.' : 'Changes stay in the tree you edit.'}</p>
+              : fr ? 'Chaque arbre conserve ses propres modifications.' : 'Changes stay in the tree you edit.'}{' '}
+            <a className="guide-link" target="_blank" rel="noopener noreferrer"
+              href={`https://tools.battersby.ca/heritage/docs/${fr ? 'fr/' : ''}${view ? 'explore/' : ''}`}>
+              {fr ? 'Consulter la documentation en ligne' : 'Read the online documentation'}
+            </a>
+          </p>
         </>}
         <p role="status" className="guide-results">
           {!offerPractice && (count ? (fr ? count + (count > 1 ? ' sujets' : ' sujet') :

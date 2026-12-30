@@ -4,7 +4,9 @@
 
 Keep the photos, family stories and evidence behind each connection on a computer you control. Explore a branch, compare two people with the same name, or open a birth record to see where a date came from. Choose English or French on a phone or a desktop.
 
-[Start with the guide](docs/guide.md) · [Guide en français](docs/guide.fr.md) · [Hosting and recovery](docs/hosting.md) · [Contribute](CONTRIBUTING.md)
+**[Documentation](https://tools.battersby.ca/heritage/docs/)** · [Self-hosting guide](https://tools.battersby.ca/heritage/docs/install/) · [Latest release](https://github.com/qbattersby/heritage/releases/latest)
+
+[Offline guide](docs/guide.md) · [Guide en français](docs/guide.fr.md) · [Hosting and recovery](docs/hosting.md) · [Contribute](CONTRIBUTING.md)
 
 [![A fictional family in Heritage’s tree view](docs/screenshots/tree.jpg)](docs/guide.md#explore-a-branch)
 

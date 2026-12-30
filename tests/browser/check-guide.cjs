@@ -46,6 +46,10 @@ async function exercise(browser, { width, height, fr = false, guest = false, dar
   await open.press('Enter');
   await guide.waitFor();
   const initialRequests = [...reads];
+  const documentation = guide.locator('a.guide-link');
+  const docsRoot = 'https://tools.battersby.ca/heritage/docs/' + (fr ? 'fr/' : '');
+  assert.equal(await documentation.getAttribute('href'), docsRoot);
+  assert.equal(await documentation.getAttribute('rel'), 'noopener noreferrer');
   await verify('home');
   assert.equal(await page.locator('html.dark').count(), Number(dark));
   assert.equal(await guide.locator('details[open]').count(), 0);
@@ -134,6 +138,7 @@ async function exercise(browser, { width, height, fr = false, guest = false, dar
   await button(page.locator('dialog[open]'), name).press('Enter');
   await guide.waitFor();
   await guide.locator('.guide-context').waitFor();
+  assert.equal(await documentation.getAttribute('href'), docsRoot + 'explore/');
   await page.keyboard.press('Escape');
   await guide.waitFor({ state: 'detached' });
   await page.waitForFunction(() => document.activeElement?.matches('.family-more'));
