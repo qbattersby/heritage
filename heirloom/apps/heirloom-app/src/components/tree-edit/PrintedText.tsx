@@ -58,7 +58,7 @@ export default function PrintedText({ tree, media, title, image, edited, done }:
       const { value } = await response.json();
       if (!mounted) return;
       setSaved(value ?? { version: 0, text: '', language: '' });
-      if (value && !edited.current) { setText(value.text); setLanguage(value.language); }
+      if (value && !edited.current && !output.current?.value) { setText(value.text); setLanguage(value.language); }
     }).catch(() => {
       if (mounted) setError(fr ? 'Lecture du texte partagé impossible.' : 'Couldn’t load shared text.');
     }).finally(() => clearTimeout(timeout));
@@ -179,7 +179,7 @@ export default function PrintedText({ tree, media, title, image, edited, done }:
         stop(); setProgress(undefined); setNotice(fr ? 'Lecture annulée.' : 'Reading cancelled.');
       } : read}>{progress !== undefined ? (fr ? 'Annuler' : 'Cancel') : (fr ? 'Lire l’image' : 'Read image')}</button>
     </div>
-    {!!error && <p role="alert">{error} {!saved && <button type="button" onClick={() => {
+    {!!error && <p role="alert">{error} {!saved && <button type="button" disabled={busy} onClick={() => {
       setError(''); reload(n => n + 1);
     }}>{fr ? 'Réessayer' : 'Try again'}</button>}</p>}
     <p role="status">{loading ? (fr ? 'Chargement…' : 'Loading…') : saving ? (fr ? 'Enregistrement…' : 'Saving…') : progress !== undefined ? (fr ? 'Lecture…' : 'Reading…') + (progress ? ' ' + progress + '%' : '') : notice}</p>
