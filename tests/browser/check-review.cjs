@@ -19,12 +19,18 @@ function logic() {
   const unions = [{ id: 'u', partnerIds: ['p0', 'p1'] }];
   const data = { people: facts, unions: new Map([['u', { events: [{ id: 'm', type: 'MARRIAGE', citations: [] }] }]]) };
   const before = structuredClone(data);
-  const results = review(people, unions, data, exactYear, 'Unnamed');
+  const { findings: results, cited, total } = review(people, unions, data, exactYear, 'Unnamed');
+  assert.deepEqual([cited, total], [12, 13]);
+  assert.deepEqual(review(new Map(), [], data, exactYear, ''), { findings: [], total: 0, cited: 0 });
+  const shared = structuredClone(data);
+  shared.unions.get('u').events[0].citations.push({ id: 's' }, { id: 's2' });
+  const complete = review(people, unions.concat(unions), shared, exactYear, '');
+  assert.deepEqual([complete.cited, complete.total], [13, 13]);
   assert.deepEqual(results.map(r => [r.kind, r.links.map(l => l.event.id)]),
     [['chronology', ['p0', 'dp0']], ['namesakes', ['p0', 'p1']], ['uncited', ['m']]]);
   assert.deepEqual(data, before);
   facts.get('p1').events.push(event('b2', 'BIRTH', '1902'));
-  assert(!review(people, unions, data, exactYear, '').some(r => r.kind === 'namesakes'));
+  assert(!review(people, unions, data, exactYear, '').findings.some(r => r.kind === 'namesakes'));
 }
 async function check(engine, width, fr, guest = false) {
   const server = createPreview({ dist, guest });
@@ -62,6 +68,14 @@ async function check(engine, width, fr, guest = false) {
     assert(await dialog.evaluate(el => [el, ...el.querySelectorAll('.desk-content, article, button')].every(n =>
       n.scrollWidth <= n.clientWidth + 1) && el.matches(':modal') && el.contains(document.activeElement)));
     if (process.env.REVIEW_SHOTS) await page.screenshot({ path: process.env.REVIEW_SHOTS + '/' + width + '.png' });
+    const coverage = dialog.locator('.review-coverage');
+    assert.match(await coverage.locator('p').innerText(), /7 (of|sur) 56/);
+    assert.match(await coverage.locator('strong').innerText(), /12[.,]5\s*%/);
+    await coverage.getByRole('button').click();
+    assert.equal(await dialog.getByRole('combobox').inputValue(), 'uncited');
+    assert.match(await dialog.getByRole('status').innerText(), /^49 /);
+    await coverage.getByRole('button').click();
+    assert.equal(await dialog.getByRole('combobox').inputValue(), '');
     await dialog.getByRole('combobox').selectOption('uncited');
     const field = dialog.getByRole('searchbox');
     await field.fill('Reed');

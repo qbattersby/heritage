@@ -42,8 +42,13 @@ export default function TreeReview({ title, people, unions, evidence, visit, onC
     content.current!.scrollTop = visit.top ?? 0;
     selected.current?.focus({ preventScroll: true });
   }, [data, visit]);
-  const findings = useMemo(() => data ? review(people, unions, data, exactYear, fr ? 'Sans nom' : 'Unnamed') : [],
-    [people, unions, data, fr]);
+  const { findings, cited, total } = useMemo(() =>
+    data ? review(people, unions, data, exactYear, fr ? 'Sans nom' : 'Unnamed') : { findings: [], cited: 0, total: 0 },
+  [people, unions, data, fr]);
+  const ratio = total ? cited / total : 0;
+  const percent = (n: number) => n.toLocaleString(lang, { style: 'percent', maximumFractionDigits: 1 });
+  const coverage = ratio > 0 && ratio < 0.001 ? '<' + percent(0.001) :
+    ratio < 1 && ratio > 0.999 ? '>' + percent(0.999) : percent(ratio);
   const line = ({ event }: RecordLink) =>
     [enumLabel('eventType', event.type, lang), event.dateValue, event.place].filter(Boolean).join(' · ');
   const filter = fold(query);
@@ -77,6 +82,23 @@ export default function TreeReview({ title, people, unions, evidence, visit, onC
           <button type="button" onClick={load}>{fr ? 'Réessayer' : 'Try again'}</button></div>
         : !data ? <p className="desk-empty" role="status">{fr ? 'Vérification…' : 'Checking records…'}</p>
         : <>
+          <section className="review-coverage" aria-labelledby="coverage-title">
+            <div>
+              <h3 id="coverage-title">{fr ? 'Événements avec citation' : 'Events with citations'}</h3>
+              {total > 0 ? <p>{cited.toLocaleString(lang)} {fr ? 'sur' : 'of'} {total.toLocaleString(lang)}
+                {fr ? ' dans l’arbre' : ' in the tree'}</p> :
+                <p>{fr ? 'Aucun événement enregistré.' : 'No events recorded yet.'}</p>}
+            </div>
+            {total > 0 && <strong>{coverage}</strong>}
+            {total > 0 && <div className="review-meter" aria-hidden="true">
+              <span style={{ width: ratio * 100 + '%' }} />
+            </div>}
+            {cited < total && <button type="button" aria-pressed={kind === 'uncited' && !query}
+              onClick={() => { setKind(kind === 'uncited' && !query ? '' : 'uncited'); setQuery(''); setLimit(20); }}>
+              {kind === 'uncited' && !query ? (fr ? 'Toutes les vérifications' : 'Show all checks') :
+                (fr ? 'Voir les événements sans citation' : 'Show missing citations')}
+            </button>}
+          </section>
           <div className="desk-filter">
             <label><Icon name="search" /><input type="search" placeholder={search} aria-label={search} value={query}
               onChange={e => { setQuery(e.target.value); setLimit(20); }} /></label>

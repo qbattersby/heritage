@@ -9,14 +9,19 @@ export type Finding = { kind: 'chronology' | 'namesakes' | 'uncited'; links: Rec
 // Compare one unambiguous birth per person. Group matching records once,
 // avoiding a pairwise comparison on trees with many identical names.
 export function review(people: Map<string, TreePerson>, unions: TreeUnion[], data: ResearchData,
-  year: typeof exactYear, unnamed: string): Finding[] {
+  year: typeof exactYear, unnamed: string) {
+  const counted = new Set<string>();
   const conflicts: Finding[] = [], gaps: Finding[] = [];
   const matches = new Map<string, RecordLink[]>();
   const name = (p?: TreePerson) => [p?.firstName, p?.lastName].filter(Boolean).join(' ').trim() || unnamed;
   const fold = (s: string) => s.normalize('NFC').toLowerCase().trim().replace(/\s+/g, ' ');
   function citations(id: string, title: string, events: ResearchEvent[], union = false) {
-    for (const event of events) if (event.citations.length === 0)
-      gaps.push({ kind: 'uncited', links: [{ id, name: title, event, union }] });
+    // One shared event contributes once, however many partners or citations it has.
+    for (const event of events) {
+      if (counted.has(event.id)) continue;
+      counted.add(event.id);
+      if (!event.citations.length) gaps.push({ kind: 'uncited', links: [{ id, name: title, event, union }] });
+    }
   }
   for (const [id, person] of people) {
     const events = data.people.get(id)?.events ?? [];
@@ -44,5 +49,5 @@ export function review(people: Map<string, TreePerson>, unions: TreeUnion[], dat
     citations(id, partners || unnamed, data.unions.get(id)?.events ?? [], true);
   }
   for (const links of matches.values()) if (links.length > 1) conflicts.push({ kind: 'namesakes', links });
-  return conflicts.concat(gaps);
+  return { findings: conflicts.concat(gaps), total: counted.size, cited: counted.size - gaps.length };
 }

@@ -7,3 +7,20 @@
 .tree-review article button { width: 100%; justify-content: space-between; text-align: left; padding-inline: 0; }
 .tree-review article button svg { flex-shrink: 0; }
 .tree-review article .desk-reason { margin-block: 8px; }
+.review-coverage {
+  display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 12px 16px;
+  margin-top: 20px; padding: 16px 20px; background: var(--paper); border-radius: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.review-coverage h3 { font-size: 23px; margin: 0 0 3px; }
+.review-coverage p { color: var(--muted); font-size: 14px; }
+.review-coverage strong { font: 500 34px/1 var(--display-face); color: var(--teal); white-space: nowrap; }
+.review-meter { grid-column: 1 / -1; background: var(--edge); height: 6px; border-radius: 4px; }
+.review-meter span { display: block; background: var(--teal); height: 100%; border-radius: inherit; }
+.review-coverage button { grid-column: 1 / -1; justify-self: start; margin: -8px -10px -12px; }
+.review-coverage button[aria-pressed=true] { color: var(--ink); }
+@media (max-width: 550px) {
+  .review-coverage { margin-top: 16px; padding: 14px 16px; gap: 10px; }
+  .review-coverage h3 { font-size: 21px; }
+  .review-coverage strong { font-size: 28px; }
+}
