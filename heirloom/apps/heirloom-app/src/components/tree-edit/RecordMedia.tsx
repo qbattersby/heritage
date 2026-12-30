@@ -18,7 +18,7 @@ function ReadingUnavailable() {
 
 type Person = PersonDetailQuery['person'];
 type Item = Pick<Person['media'][number], 'id' | 'type'> & { title?: string | null };
-export type Gallery = { photoId: string | null; onPhoto(id: string | null): void };
+export type Gallery = { editorTree?: string; photoId: string | null; onPhoto(id: string | null): void };
 
 // Share failed previews only within this open record. If the full photo
 // loads on a retry, its thumbnail and portrait can both be restored.
@@ -174,7 +174,7 @@ export function PhotoViewer({ gallery, media, portraitId }: {
     {current && <PhotoStage image={image} src={fileUrl(current.id)} title={current.title} closeButton={closeButton}
       onLoaded={() => gallery.mark(current.id, false)} turn={multiple && !reading ? turn : undefined} />}
     {current && reading && <Suspense fallback={<p className="photo-reading-status" role="status">{fr ? 'Chargement…' : 'Loading…'}</p>}>
-      <PrintedText title={current.title} image={image} edited={edited} done={toggleReader} />
+      <PrintedText key={current.id} tree={gallery.editorTree} media={current.id} title={current.title} image={image} edited={edited} done={toggleReader} />
     </Suspense>}
   </dialog>;
 }

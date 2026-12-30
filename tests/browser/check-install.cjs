@@ -81,6 +81,18 @@ async function credentials(page, email, password) {
   await page.getByLabel('Password', { exact: true }).fill(password);
 }
 
+async function recordTools(api, { sharedId, personId, filePath }, actor) {
+  const bookmarks = `/api/trees/${sharedId}/bookmarks`;
+  const endpoint = `/api/trees/${sharedId}/transcriptions/${filePath.split('/')[3]}`;
+  if (actor) {
+    await expectStatus(await api.post(bookmarks, { data: { actor, kind: 'person', id: personId, saved: true } }), 201, 'Bookmark');
+    await expectStatus(await api.post(endpoint, { data: { actor, version: 0, language: 'eng', text: 'Folio 22' } }), 201, 'Shared transcription');
+  }
+  const marks = await expectStatus(await api.get(bookmarks), 200, 'Personal bookmarks');
+  const scan = await expectStatus(await api.get(endpoint), 200, 'Saved transcription');
+  check((await marks.json())[0]?.personId === personId && (await scan.json()).value?.text === 'Folio 22', 'Saved records missing.');
+}
+
 async function readFixture(api) {
   const { trees } = await data(api, viewerQueries.Trees);
   const shared = trees.find(tree => tree.name === sharedName);
@@ -193,6 +205,7 @@ async function install({ owner, viewer, guest, origin, setupCode, email, viewerE
   try {
     await require('./check-ocr.cjs').checkReader(scan, origin + sharedPath, fixture.filePath);
   } finally { await scan.close(); }
+  await recordTools(owner.request, fixture, ownerId);
 
   phase = 'read-only invitation and viewer browser';
   const invitation = await expectStatus(await owner.request.post('/api/auth/invitations', {
@@ -231,6 +244,8 @@ async function install({ owner, viewer, guest, origin, setupCode, email, viewerE
   const { person } = await data(viewer.request, viewerQueries.PersonDetail, { id: fixture.personId });
   check(`${person.firstName} ${person.lastName}` === personName, 'The viewer could not read the shared person record.');
   await compareMedia(viewer.request, fixture.filePath);
+  await expectStatus(await viewer.request.get(`/api/trees/${sharedId}/transcriptions/${media.id}`), 403, 'Viewer transcription');
+  await expectStatus(await viewer.request.get(`/api/trees/${sharedId}/bookmarks`), 403, 'Viewer bookmarks');
   await expectStatus(await guest.get(fixture.filePath), 401, 'Unauthenticated media download');
   await expectStatus(await guest.get(`/api/trees/${sharedId}/tasks`), 401, 'Unauthenticated task list');
   await expectStatus(await viewer.request.get(`/api/trees/${sharedId}/tasks`), 403, 'Viewer task list');
@@ -299,6 +314,7 @@ async function main() {
       restoredViewer = await request.newContext(apiOptions);
       await expectStatus(await restoredOwner.post('/api/auth/login', { data: { email, password } }), 201, 'Restored owner login');
       const fixture = await readFixture(restoredOwner);
+      await recordTools(restoredOwner, fixture);
       await expectStatus(await restoredViewer.post('/api/auth/login', { data: { email: viewerEmail, password } }), 201, 'Restored viewer login');
       await checkRevoked(restoredViewer, fixture);
       await expectStatus(await guest.get(fixture.filePath), 401, 'Unauthenticated download after restore');

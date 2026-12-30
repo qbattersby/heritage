@@ -28,7 +28,7 @@ async function checkReader(page, url, imagePath, fr = false, detailed = false) {
     images += 1;
     return route.fulfill({ contentType: 'image/png', body: Buffer.from(png, 'base64') });
   });
-  const assets = [], errors = [];
+  const assets = [], errors = [], shares = [];
   page.on('response', response => {
     const path = new URL(response.url()).pathname;
     if (path === '/assets/ocr-worker.js') {
@@ -40,6 +40,11 @@ async function checkReader(page, url, imagePath, fr = false, detailed = false) {
   page.on('request', req => {
     const path = new URL(req.url()).pathname;
     if (/\/assets\/(ocr-|PrintedText-)/.test(path)) assets.push(path);
+    if (new URL(req.url()).origin === new URL(url).origin && detailed && !fr &&
+        path.endsWith('/transcriptions/harbour') && req.method() === 'POST') {
+      shares.push(req);
+      return;
+    }
     if (new URL(req.url()).origin !== new URL(url).origin ||
       (req.method() !== 'GET' && !(path === '/graphql' && /^\s*query\b/.test(req.postDataJSON().query)))) errors.push(path);
   });
@@ -127,10 +132,30 @@ async function checkReader(page, url, imagePath, fr = false, detailed = false) {
   assert.equal(file.suggestedFilename(), 'transcription-The-harbour-at-dusk-1967.txt');
   assert.equal(await fs.readFile(await file.path(), 'utf8'), await output.inputValue());
   await file.delete();
+  assert.equal(shares.length, 0);
+  if (!fr) {
+    await output.fill(result + '\nFolio 22');
+    await button(panel, 'Save and share').click();
+    await panel.getByText('Shared transcription saved.').waitFor();
+    assert.equal(shares.length, 1);
+    await fits('shared');
+  } else assert.equal(await button(panel, 'Enregistrer et partager').count(), 0);
   await button(panel, fr ? 'Terminer' : 'Done').click();
   assert(await toggle.evaluate(el => el === document.activeElement));
   await toggle.click();
-  assert.equal(await output.inputValue(), '');
+  if (!fr) {
+    await panel.getByText(/^Shared text/).waitFor();
+    assert.equal(await output.inputValue(), result + '\nFolio 22');
+    const other = await page.request.post(shares[0].url(), {
+      headers: { origin: new URL(url).origin }, data: { ...shares[0].postDataJSON(), version: 1, text: 'Other editor' },
+    });
+    assert.equal(other.status(), 201);
+    await output.fill('Local changes');
+    await button(panel, 'Save and share').click();
+    await panel.getByText(/Someone else saved/).waitFor();
+    assert.equal(await output.inputValue(), 'Local changes');
+    page.once('dialog', dialog => dialog.accept());
+  } else assert.equal(await output.inputValue(), '');
   await page.keyboard.press('Escape');
   await panel.waitFor({state:'detached'});
   await page.keyboard.press('Escape');

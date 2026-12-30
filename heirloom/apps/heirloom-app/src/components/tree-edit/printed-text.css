@@ -37,3 +37,6 @@
   .photo-viewer[data-reading] > footer { grid-row: 3; }
   .printed-text, .photo-reading-status { grid-area: 2/2/4/3; max-height: none; padding: 12px 20px 20px; }
 }
+.printed-text .share-text { flex: 1 0 100%; }
+.printed-text > div:last-child > button:not(.share-text) { flex: 1 0 auto; }
+.printed-text [role=alert] { color: var(--clay); }

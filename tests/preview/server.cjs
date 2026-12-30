@@ -119,6 +119,7 @@ function createPreview({ dist, guest = false, workspace }) {
   const viewer = { id: 'guest', role: 'MEMBER', email: 'guest@example.invalid', displayName: 'Guest',
     treeRoles: reviewing ? { sample: 'VIEWER' } : { sample: 'VIEWER', ancestry: 'VIEWER' } };
   const user = guest ? viewer : owner;
+  const recordTools = require('./record-tools.cjs')();
   const tasks = require('./research-tasks.cjs').previewTasks();
   // Browsers share cookies across ports. Scope this marker to the actual
   // listener so signing out of one example does not sign out of another.
@@ -139,6 +140,12 @@ function createPreview({ dist, guest = false, workspace }) {
 
     if (req.headers.host !== address || (req.headers.origin && req.headers.origin !== 'http://' + address))
       return json({ message: 'This preview is local to one browser origin.' }, 403);
+    const toolsPath = route.match(/^\/api\/trees\/([\w-]+)\/(bookmarks|recent|transcriptions\/([\w-]+))$/);
+    if (toolsPath) {
+      if (signedOut) return json({}, 401);
+      if (guest || reviewing || (req.method === 'POST' && req.headers.origin !== 'http://' + address)) return json({}, 403);
+      return recordTools(req, toolsPath, records, user, json);
+    }
     const taskPath = route.match(/^\/api\/trees\/([\w-]+)\/tasks(?:\?.*)?$/);
     if (taskPath) {
       if (signedOut) return json({}, 401);

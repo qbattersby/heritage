@@ -569,6 +569,7 @@ function TreeBrowser({ id }: { id: string }) {
     setPanel(visit);
   }
   const gallery = {
+    editorTree: canEdit ? id : undefined,
     photoId: popup && typeof popup === 'object' && 'photo' in popup ? popup.photo : null,
     onPhoto: (photo: string | null) => setPopup(photo ? { photo } : null),
   };

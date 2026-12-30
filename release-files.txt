@@ -371,6 +371,7 @@ tests/preview/letter.svg
 tests/preview/meadow.cjs
 tests/preview/meadow.webp
 tests/preview/portraits.jpg
+tests/preview/record-tools.cjs
 tests/preview/records.cjs
 tests/preview/research-tasks.cjs
 tests/preview/server.cjs
