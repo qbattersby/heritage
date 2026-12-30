@@ -20,6 +20,12 @@ function point(raw: string) {
   return { year, order: year * 10000 + month * 100 + day, month, day };
 }
 
+// Review flags require one unqualified date. Keep range and estimate
+// interpretation separate from the timeline's broader browsing semantics.
+export function exactYear(value: string | null) {
+  return point(value?.trim().toUpperCase().replace(/\s+/g, ' ') ?? '')?.year;
+}
+
 // Use recorded years as finding aids. A bound (BEF/AFT) is a reference
 // year, never an assertion that the event happened in that year. Do not
 // invent dates for free text, calendar escapes, or contradictory ranges.

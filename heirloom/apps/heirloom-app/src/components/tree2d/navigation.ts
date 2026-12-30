@@ -2,6 +2,7 @@
 import { useLayoutEffect, useMemo } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useAuth, type AuthUser } from '../../lib/auth';
+import type { ReviewVisit } from './TreeReview';
 import type { TimelineVisit } from './timeline/Timeline';
 import type { PlaceCamera } from './places/Places';
 
@@ -25,7 +26,7 @@ export type FanCamera = {
 export type View = 'family' | 'tree' | 'fan' | 'pedigree' | 'places';
 // A gallery is one visit. Paging replaces the current photo in this private
 // tab's history, so one Back always returns to the same open profile.
-export type Popup = 'find' | 'more' | 'guide' | 'hints' | 'personHints' | 'research' | 'pick' | 'list' | 'options' | 'about' | 'filters' | { photo: string } | { timeline: TimelineVisit } | null;
+export type Popup = 'find' | 'more' | 'guide' | 'hints' | 'personHints' | 'research' | 'pick' | 'list' | 'options' | 'about' | 'filters' | { photo: string } | { timeline: TimelineVisit } | { review: ReviewVisit } | null;
 type Stop = {
   id: string; camera: Camera; fan: FanCamera | null; pedigree: FanCamera | null;
   places: PlaceCamera | null; forPerson?: string; family: number; fanGen: number;
@@ -57,6 +58,10 @@ let request = 0;
 
 export const isTimeline = (popup?: Popup): popup is { timeline: TimelineVisit } =>
   !!popup && typeof popup === 'object' && 'timeline' in popup;
+
+export const isReview = (popup?: Popup): popup is { review: ReviewVisit } =>
+  !!popup && typeof popup === 'object' && 'review' in popup;
+const isList = (popup?: Popup) => isReview(popup) || isTimeline(popup);
 
 function remember(cache: Map<string, Place>, key: string, place: Place) {
   cache.delete(key);
@@ -112,9 +117,9 @@ export function useTreeNavigation(treeId: string) {
     visit.active = false;
     // Opening a dialog adds one history stop. Choosing its action replaces
     // that stop, so Back returns to the tree instead of an empty search.
-    // The timeline is a list of records. Keep the exact list position when
+    // The timeline and review link to records. Keep the exact list position when
     // visiting a result so returning doesn't require starting over.
-    replace = replace || (!!place.popup && !(change.panel && isTimeline(place.popup)));
+    replace = replace || (!!place.popup && !(change.panel && isList(place.popup)));
     const token = crypto.randomUUID();
     remember(cache, token, { ...place, popup: null, ...change, previous: replace ? place.previous : key });
     void navigate(location.pathname, { replace, state: { treeBookmark: token } });
@@ -136,7 +141,7 @@ export function useTreeNavigation(treeId: string) {
   function setPanel(panel: Panel) {
     if (!isActive()) return;
     if (panel) {
-      const open = isTimeline(place.popup) ? null : place.panel;
+      const open = isList(place.popup) ? null : place.panel;
       if (open?.kind === panel.kind && (!('id' in panel) || ('id' in open && open.id === panel.id &&
           (!('eventId' in panel) || ('eventId' in open && open.eventId === panel.eventId))))) return;
       if (panel.kind === 'person') track(panel.id);
@@ -288,6 +293,7 @@ export function useTreeNavigation(treeId: string) {
 
   return {
     ...place, key, priorProfile,
+    previousReview: isReview(preceding?.popup) ? () => { if (isActive()) retreat(1); } : null,
     previousTimeline: isTimeline(preceding?.popup) ? () => { if (isActive()) retreat(1); } : null,
     visitPerson, setView, select, setPanel, setPopup, setConnection, setPlaceDrill, deleted, isActive,
     recent: recents.get(treeId) ?? [],

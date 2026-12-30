@@ -32,7 +32,7 @@ import { Portrait, shortDate, sidebarBirthDate } from '../components/tree2d/Pers
 import '../components/tree2d/family.css';
 import '../components/tree2d/workspace.css';
 import { FanChart } from '../components/tree2d/FanChart';
-import { isTimeline, useTreeNavigation } from '../components/tree2d/navigation';
+import { isReview, isTimeline, useTreeNavigation } from '../components/tree2d/navigation';
 import { TreeCanvas } from '../components/tree2d/TreeCanvas';
 import {
   type TreePerson,
@@ -86,6 +86,9 @@ function ToolStatus({ title, onClose, failed }: { title: [string, string]; onClo
 }
 const ResearchDesk = lazy(() => import('../components/tree2d/ResearchDesk').then(module => ({ default: module.ResearchDesk })).catch(() => ({
   default: (props: { onClose(): void }) => <ToolStatus title={['Research', 'Recherche']} failed onClose={props.onClose} />,
+})));
+const TreeReview = lazy(() => import('../components/tree2d/TreeReview').catch(() => ({
+  default: (props: { onClose(): void }) => <ToolStatus title={['Review tree', 'Vérifier l’arbre']} failed onClose={props.onClose} />,
 })));
 const Timeline = lazy(() => import('../components/tree2d/timeline/Timeline').catch(() => ({
   default: (props: { onClose(): void }) => <ToolStatus title={['Timeline', 'Chronologie']} failed onClose={props.onClose} />,
@@ -372,7 +375,7 @@ function TreeBrowser({ id }: { id: string }) {
   const {
     popup, setPopup, view: requestedView, setView, focus, jump, trail, fanGen, setFanGen, cameraRef,
     selected, select, recent, familyScroll, pedigreeRef, placesRef, setPlaceDrill, forPerson,
-    panel: requested, setPanel, priorProfile, previousTimeline, setConnection, visitPerson, deleted, isActive, fanCameraRef,
+    panel: requested, setPanel, priorProfile, previousReview, previousTimeline, setConnection, visitPerson, deleted, isActive, fanCameraRef,
   } = useTreeNavigation(id);
   const view = requestedView === 'places' && !canEdit ? 'family' : requestedView;
   const tree = error ? undefined : data?.tree;
@@ -818,6 +821,11 @@ function TreeBrowser({ id }: { id: string }) {
             <p>{fr ? 'Aucun proche enregistré.' : 'No immediate relatives recorded.'}</p>}
         </div>}
       </div>}
+      {tree && evidence && !editing && isReview(popup) &&
+        <Suspense fallback={<ToolStatus title={['Review tree', 'Vérifier l’arbre']} onClose={() => setPopup(null)} />}>
+          <TreeReview title={tree.name} people={people} unions={treeUnions} evidence={evidence}
+            visit={popup.review} onClose={() => setPopup(null)} onProfile={profile} onUnion={union} />
+        </Suspense>}
       {evidence && !editing && isTimeline(popup) && menuPerson &&
         <Suspense fallback={<ToolStatus title={['Timeline', 'Chronologie']} onClose={() => setPopup(null)} />}>
           <Timeline person={menuPerson} people={people} families={families} unions={treeUnions}
@@ -862,6 +870,10 @@ function TreeBrowser({ id }: { id: string }) {
             </button>}
             {canEdit && menuPerson && <button aria-haspopup="dialog" disabled={editing} onClick={() => setPopup('research')}>
               {fr ? 'Recherche' : 'Research'}<Icon name="guide" />
+            </button>}
+            {canEdit && menuPerson && <button type="button" aria-haspopup="dialog" disabled={editing}
+              onClick={() => setPopup({ review: {} })}>
+              {fr ? 'Vérifier l’arbre' : 'Review tree'}<Icon name="check" />
             </button>}
             {canEdit && <button className={expanded ? undefined : 'compact-hints'} disabled={!current || editing} onClick={() => setPopup('hints')}>
               {fr ? 'Indices' : 'Hints'}<Icon name="hint" />
@@ -980,7 +992,10 @@ function TreeBrowser({ id }: { id: string }) {
             });
           }}>
           <div className="family-row">
-            {previousTimeline && canEdit ? <button type="button" className="profile-return" onClick={previousTimeline}
+            {previousReview && canEdit ? <button type="button" className="profile-return" onClick={previousReview}
+              aria-label={fr ? 'Retour aux vérifications' : 'Back to review'}>
+              <Icon name="left" />{fr ? 'Vérifications' : 'Review'}
+            </button> : previousTimeline && canEdit ? <button type="button" className="profile-return" onClick={previousTimeline}
               aria-label={fr ? 'Retour à la chronologie' : 'Back to timeline'}>
               <Icon name="left" />{fr ? 'Chronologie' : 'Timeline'}
             </button> : reading && <button className="profile-return" type="button"

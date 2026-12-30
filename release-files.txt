@@ -196,6 +196,7 @@ heirloom/apps/heirloom-app/src/components/tree2d/ResearchTasks.tsx
 heirloom/apps/heirloom-app/src/components/tree2d/TreeCanvas.tsx
 heirloom/apps/heirloom-app/src/components/tree2d/TreeGuide.tsx
 heirloom/apps/heirloom-app/src/components/tree2d/TreeIdentity.tsx
+heirloom/apps/heirloom-app/src/components/tree2d/TreeReview.tsx
 heirloom/apps/heirloom-app/src/components/tree2d/ancestry.css
 heirloom/apps/heirloom-app/src/components/tree2d/ancestry.ts
 heirloom/apps/heirloom-app/src/components/tree2d/archive-desk.webp
@@ -233,11 +234,13 @@ heirloom/apps/heirloom-app/src/components/tree2d/places/records.ts
 heirloom/apps/heirloom-app/src/components/tree2d/research-desk.css
 heirloom/apps/heirloom-app/src/components/tree2d/research-tasks.css
 heirloom/apps/heirloom-app/src/components/tree2d/research.ts
+heirloom/apps/heirloom-app/src/components/tree2d/review.ts
 heirloom/apps/heirloom-app/src/components/tree2d/scene.ts
 heirloom/apps/heirloom-app/src/components/tree2d/timeline/Timeline.tsx
 heirloom/apps/heirloom-app/src/components/tree2d/timeline/timeline.css
 heirloom/apps/heirloom-app/src/components/tree2d/timeline/years.ts
 heirloom/apps/heirloom-app/src/components/tree2d/transitions.css
+heirloom/apps/heirloom-app/src/components/tree2d/tree-review.css
 heirloom/apps/heirloom-app/src/components/tree2d/viewport.ts
 heirloom/apps/heirloom-app/src/components/tree2d/workspace.css
 heirloom/apps/heirloom-app/src/generated/fragment-masking.ts
@@ -335,6 +338,7 @@ tests/browser/check-profile.cjs
 tests/browser/check-relatives.cjs
 tests/browser/check-research-tasks.cjs
 tests/browser/check-research.cjs
+tests/browser/check-review.cjs
 tests/browser/check-selects.cjs
 tests/browser/check-timeline.cjs
 tests/browser/check-web-backup.cjs

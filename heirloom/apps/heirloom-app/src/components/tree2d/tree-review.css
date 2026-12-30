@@ -1,0 +1,9 @@
+/* Heritage. AGPL-3.0-only. */
+.tree-review .desk-count { align-items: center; padding-bottom: 4px; }
+.tree-review .desk-count button { padding-inline: 0; gap: 6px; }
+.tree-review .desk-content > .desk-reason { margin-bottom: 16px; }
+.tree-review article { padding: 18px 0 12px; }
+.tree-review h3 { margin: 4px 0; font: 500 25px/1.2 var(--display-face); letter-spacing: -.02em; }
+.tree-review article button { width: 100%; justify-content: space-between; text-align: left; padding-inline: 0; }
+.tree-review article button svg { flex-shrink: 0; }
+.tree-review article .desk-reason { margin-block: 8px; }
