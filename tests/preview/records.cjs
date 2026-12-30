@@ -300,6 +300,27 @@ function previewData(guest, trees = [makeTree(false), makeTree(true)], cardDate 
       createdAt: new Date().toISOString(), changes });
   }
   return {
+    usage(treeId, params, sourceId) {
+      const tree = byId(trees, treeId);
+      if (!tree || (sourceId && !byId(tree.sources, sourceId))) return null;
+      const counts = new Map((params.get('ids') || '').split(',').map(id => [id, 0]));
+      const matches = [];
+      const name = ({ firstName, lastName }) => ({ firstName, lastName });
+      for (const row of [...tree.persons, ...tree.unions]) {
+        for (const event of row.events) for (const citation of event.citations) {
+          const key = citation.source.id;
+          if (counts.has(key)) counts.set(key, counts.get(key) + 1);
+          if (key !== sourceId || citation.id <= (params.get('after') || '')) continue;
+          const union = row.__typename === 'Union';
+          matches.push({ id: citation.id, page: citation.page, eventId: event.id, type: event.type, dateValue: event.dateValue,
+            personId: union ? null : row.id, unionId: union ? row.id : null,
+            names: union ? row.partners.map(id => name(byId(tree.persons, id))) : [name(row)] });
+        }
+      }
+      matches.sort((a, b) => a.id < b.id ? -1 : 1);
+      return sourceId ? { entries: matches.slice(0, 30), more: matches.length > 30 } :
+        Array.from(counts, ([id, count]) => ({ id, count }));
+    },
     sheet(treeId, id) {
       const tree = byId(trees, treeId);
       const union = tree && byId(tree.unions, id);

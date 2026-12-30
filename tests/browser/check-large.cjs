@@ -54,6 +54,7 @@ async function open(browser, args, { phone=false, viewer=false, photos=false, fa
   await page.route('**/*',async route=>{
     const req=route.request(), url=new URL(req.url()), p=url.pathname;
     if(url.origin!==origin) { errors.push('Unexpected external request'); return route.abort(); }
+    if (p === '/api/trees/sample/sources/usage') return route.fulfill({ json: [] });
     if (p === '/api/auth/status') return route.fulfill({ json: { setupRequired: false, passkeysEnabled: false } });
     if(p==='/api/auth/me') return route.fulfill({json:{id:'t',role:viewer?'MEMBER':'ADMIN',...(viewer && {treeRoles:{sample:'VIEWER'}}),
       email:'tester@example.invalid',displayName:'Tester'}});

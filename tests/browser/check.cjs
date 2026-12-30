@@ -74,6 +74,7 @@ const tree = {__typename:'Tree',id:'sample',name:'Meadow Family',mySelfPersonId:
 const mock = async (route, errors, viewer = false) => {
   const req = route.request(), url = new URL(req.url());
   if (url.host === 'heritage.invalid') {
+    if (url.pathname === '/api/trees/sample/sources/usage') return route.fulfill({ json: [] });
     if (url.pathname === '/api/auth/status') return route.fulfill({json:{setupRequired:false,passkeysEnabled:false}});
     if (url.pathname === '/api/auth/me')
       return route.fulfill({json:{id:'t',role:viewer?'MEMBER':'ADMIN',...(viewer && {treeRoles:{sample:'VIEWER'}}),email:'tester@example.invalid',displayName:'Tester'}});

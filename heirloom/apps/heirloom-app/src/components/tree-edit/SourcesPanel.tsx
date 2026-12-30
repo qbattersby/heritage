@@ -5,6 +5,7 @@ import { useState } from 'react';
 import { icons } from '../../lib/icons';
 import { useI18n } from '../../lib/i18n';
 import { useNotify } from '../../lib/notify';
+import { SourceUsage, useUsage, type OpenRecord } from './SourceUsage';
 import { writeError } from './editorWrites';
 import {
   CREATE_SOURCE,
@@ -99,7 +100,7 @@ function SourceForm({
   );
 }
 
-export function SourcesPanel({ treeId, readOnly, isAdmin }: { treeId: string; readOnly: boolean; isAdmin: boolean }) {
+export function SourcesPanel({ treeId, readOnly, isAdmin, openPerson, openUnion }: OpenRecord & { treeId: string; readOnly: boolean; isAdmin: boolean }) {
   const { t, lang } = useI18n();
   const { confirm, message } = useNotify();
   const fail = (error: unknown) => message.error(writeError(error, lang));
@@ -121,6 +122,7 @@ export function SourcesPanel({ treeId, readOnly, isAdmin }: { treeId: string; re
 
   const sources = data?.tree?.sources ?? [];
   const listing = useDirectoryPage(sources, sourceSearch);
+  const usage = useUsage(treeId, listing.rows, !!listing.query);
   const searchLabel = lang === 'fr' ? 'Rechercher une source' : 'Search sources';
   if (error || !data?.tree) return <ReadStatus loading={loading} retry={refetch} />;
   // Keep the active form on its page and its row, even when an action on a
@@ -180,6 +182,9 @@ export function SourcesPanel({ treeId, readOnly, isAdmin }: { treeId: string; re
           {!listing.count && <p role="status">{lang === 'fr' ? 'Aucun résultat' : 'No matches'}</p>}
         </div>
       )}
+      {usage.failed && <button type="button" className="source-usage-retry" onClick={usage.retry}>
+        {lang === 'fr' ? 'Nombre de citations indisponible. Réessayer' : 'Citation counts unavailable. Try again'}
+      </button>}
       <div className="flex flex-col gap-2">
         {listing.rows.map((source) =>
           editing && editingId === source.id ? (
@@ -197,7 +202,7 @@ export function SourcesPanel({ treeId, readOnly, isAdmin }: { treeId: string; re
           ) : (
             <div
               key={source.id}
-              className="rounded-xl bg-stone-50 p-3 text-sm dark:bg-stone-800/70"
+              className="source-entry rounded-xl bg-stone-50 p-3 text-sm dark:bg-stone-800/70"
             >
               <div className="flex items-start justify-between gap-2">
                 <div className="min-w-0">
@@ -243,6 +248,8 @@ export function SourcesPanel({ treeId, readOnly, isAdmin }: { treeId: string; re
               {source.publication && <p>{source.publication}</p>}
               {source.repository && <p>{source.repository}</p>}
               {source.notes && <p className="whitespace-pre-wrap">{source.notes}</p>}
+              {usage.counts && <SourceUsage treeId={treeId} source={source} count={usage.counts.get(source.id) ?? 0}
+                busy={busy} openPerson={openPerson} openUnion={openUnion} />}
             </div>
           ),
         )}

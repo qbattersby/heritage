@@ -13,6 +13,7 @@ const { PrismaPg } = api('@prisma/adapter-pg');
 const { PrismaClient } = api('./dist/generated/prisma/client.js');
 const { PersonsService } = api('./dist/persons/persons.service.js');
 const { EventsService } = api('./dist/events/events.service.js');
+const { SourceUsageController } = api('./dist/sources/source-usage.controller.js');
 const { FamilySheetController } = api('./dist/sources/family-sheet.controller.js');
 const { RevisionsController } = api('./dist/persons/revisions.controller.js');
 const { TreeAccessService } = api('./dist/auth/tree-access.service.js');
@@ -218,4 +219,33 @@ test('a viewer can print a single visible family, without contacts, notes or for
   assert.doesNotMatch(JSON.stringify(result), /Secret|foreign|hidden|notes|email|phone|address/);
   await assert.rejects(sheets.read(contributor, 'private', 'family'), { status: 403 });
   await assert.rejects(sheets.read(admin, 'private', 'family'), { status: 404 });
+});
+
+test('source usage is paged and scoped to the tree at both ends of every citation', async () => {
+  const usage = new SourceUsageController(db, new TreeAccessService(db));
+  await db.treeMembership.updateMany({ data: { role: 'VIEWER' } });
+  await db.tree.create({ data: { id: 'other', name: 'Unrelated', persons: { create: { id: 'elsewhere',
+    events: { create: { id: 'outside', type: 'BIRTH' } } } } } });
+  await db.union.create({ data: { treeId: 't', id: 'group', events: { create: { id: 'wedding', type: 'MARRIAGE' } },
+    partners: { create: [{ personId: 'p' }, { personId: 'elsewhere' }] } } });
+  await db.source.create({ data: { id: 's', treeId: 't', title: 'Register' } });
+  await db.source.create({ data: { id: 'x', treeId: 'other', title: 'Other' } });
+  await db.citation.createMany({ data: [
+    ...Array.from({ length: 31 }, (_, i) => ({ id: 'b' + i, sourceId: 's', eventId: 'e', page: String(i) })),
+    { id: 'w', sourceId: 's', eventId: 'wedding', page: 'Leaf 4' },
+    { id: 'foreign-source', sourceId: 'x', eventId: 'e' },
+    { id: 'foreign-person', sourceId: 's', eventId: 'outside' },
+  ] });
+  assert.deepEqual(await usage.counts(contributor, 't', 's,x'), [{ id: 's', count: 32 }]);
+  const first = await usage.links(contributor, 't', 's');
+  assert.equal(first.entries.length, 30);
+  assert(first.more && first.entries.every(row => row.personId === 'p'));
+  const last = await usage.links(contributor, 't', 's', first.entries.at(-1).id);
+  assert(!last.more && last.entries.length === 2);
+  assert.equal(last.entries[1].unionId, 'group');
+  assert.deepEqual(last.entries[1].names, [{ firstName: 'Ada', lastName: 'Lane' }]);
+  await assert.rejects(usage.counts(contributor, 't', Array(31).fill('s').join(',')), { status: 400 });
+  await assert.rejects(usage.links(contributor, 't', 'x'), { status: 404 });
+  await assert.rejects(usage.counts(contributor, 'other', 's'), { status: 403 });
+  await assert.rejects(usage.links(contributor, 'other', 'x'), { status: 403 });
 });

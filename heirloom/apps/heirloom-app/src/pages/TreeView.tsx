@@ -7,7 +7,6 @@ import { Header, Icon, Mark } from '../components/Header';
 import { MembersPanel } from '../components/MembersPanel';
 import { AddressField } from '../components/tree-edit/AddressField';
 import { PersonPanel } from '../components/tree-edit/PersonPanel';
-import { SourcesPanel } from '../components/tree-edit/SourcesPanel';
 import {
   CREATE_PERSON,
   DELETE_PERSON,
@@ -84,6 +83,12 @@ function ToolStatus({ title, onClose, failed }: { title: [string, string]; onClo
     </div>
   </dialog>;
 }
+const SourcesPanel = lazy(() => import('../components/tree-edit/SourcesPanel').then(module => ({ default: module.SourcesPanel })).catch(() => ({
+  default: function SourcesUnavailable() {
+    const { lang } = useI18n();
+    return <p role="alert">{lang === 'fr' ? 'Sources indisponibles. Rechargez la page.' : 'Sources unavailable. Reload the page.'}</p>;
+  },
+})));
 const ResearchDesk = lazy(() => import('../components/tree2d/ResearchDesk').then(module => ({ default: module.ResearchDesk })).catch(() => ({
   default: (props: { onClose(): void }) => <ToolStatus title={['Research', 'Recherche']} failed onClose={props.onClose} />,
 })));
@@ -1089,7 +1094,9 @@ function TreeBrowser({ id }: { id: string }) {
               selfId && selfId !== panel.id ? selfId : current?.id !== panel.id ? current?.id : previousPerson?.id}
             onProfile={profile} onUnion={union} />}
           {isAdmin && panel.kind === 'members' && <MembersPanel treeId={id} />}
-          {panel.kind === 'sources' && <SourcesPanel treeId={id} readOnly={!canEdit} isAdmin={isAdmin} />}
+          {panel.kind === 'sources' && <Suspense fallback={<p role="status">{fr ? 'Chargement…' : 'Loading…'}</p>}>
+            <SourcesPanel treeId={id} readOnly={!canEdit} isAdmin={isAdmin} openPerson={profile} openUnion={union} />
+          </Suspense>}
           {canEdit && panel.kind === 'add' && (
             <AddPersonForm
               treeId={id}

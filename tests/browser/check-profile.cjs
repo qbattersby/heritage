@@ -260,6 +260,7 @@ async function exercise(browser, id, width, height, { guest=false, fr=false, dar
   await page.context().route('**/*', async route => {
     const req = route.request(), url = new URL(req.url()), p = url.pathname;
     if (url.origin!==origin) {errors.push('External request'); return route.abort();}
+    if (p === '/api/trees/sample/sources/usage') return route.fulfill({ json: [] });
     if (p === '/api/auth/status') return route.fulfill({ json: { setupRequired: false, passkeysEnabled: false } });
     if (p==='/api/auth/me')return route.fulfill({json:{role:guest?'MEMBER':'ADMIN',...(guest && {treeRoles:{sample:'VIEWER'}}),id:'tester',email:'tester@example.invalid',displayName:'Tester'}});
     if (p.startsWith('/api/media/')){

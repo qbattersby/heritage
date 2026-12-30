@@ -128,6 +128,7 @@ heirloom/apps/heirloom-api/src/research/tasks.controller.ts
 heirloom/apps/heirloom-api/src/sources/dto/source.inputs.ts
 heirloom/apps/heirloom-api/src/sources/family-sheet.controller.ts
 heirloom/apps/heirloom-api/src/sources/models/source.model.ts
+heirloom/apps/heirloom-api/src/sources/source-usage.controller.ts
 heirloom/apps/heirloom-api/src/sources/sources.module.ts
 heirloom/apps/heirloom-api/src/sources/sources.resolver.ts
 heirloom/apps/heirloom-api/src/sources/sources.service.ts
@@ -185,6 +186,7 @@ heirloom/apps/heirloom-app/src/components/tree-edit/RecordReport.tsx
 heirloom/apps/heirloom-app/src/components/tree-edit/RecordTools.tsx
 heirloom/apps/heirloom-app/src/components/tree-edit/Relatives.tsx
 heirloom/apps/heirloom-app/src/components/tree-edit/RevisionHistory.tsx
+heirloom/apps/heirloom-app/src/components/tree-edit/SourceUsage.tsx
 heirloom/apps/heirloom-app/src/components/tree-edit/SourcesPanel.tsx
 heirloom/apps/heirloom-app/src/components/tree-edit/UnionPanel.tsx
 heirloom/apps/heirloom-app/src/components/tree-edit/editorWrites.ts
@@ -199,6 +201,7 @@ heirloom/apps/heirloom-app/src/components/tree-edit/record-media.css
 heirloom/apps/heirloom-app/src/components/tree-edit/record-notes.css
 heirloom/apps/heirloom-app/src/components/tree-edit/record-report.css
 heirloom/apps/heirloom-app/src/components/tree-edit/revision-history.css
+heirloom/apps/heirloom-app/src/components/tree-edit/source-usage.css
 heirloom/apps/heirloom-app/src/components/tree-edit/ui.tsx
 heirloom/apps/heirloom-app/src/components/tree2d/CompareRecords.tsx
 heirloom/apps/heirloom-app/src/components/tree2d/Family.tsx
@@ -365,6 +368,7 @@ tests/browser/check-research.cjs
 tests/browser/check-review.cjs
 tests/browser/check-revisions.cjs
 tests/browser/check-selects.cjs
+tests/browser/check-source-usage.cjs
 tests/browser/check-timeline.cjs
 tests/browser/check-web-backup.cjs
 tests/browser/check-workspace.cjs

@@ -1,0 +1,13 @@
+/* Heritage. AGPL-3.0-only. */
+.source-entry { overflow-wrap: anywhere; }
+.source-unused { display: block; margin-top: 12px; color: var(--muted); font-size: 13px; }
+.source-usage { margin-top: 8px; border-top: 1px solid var(--line); }
+.source-usage button, .source-usage-retry {
+  min-height: 44px; display: flex; width: 100%; align-items: center; justify-content: space-between;
+  gap: 12px; padding: 8px; border-radius: 6px; font-size: 14px; color: var(--teal); text-align: left; font-weight: 600;
+}
+.source-usage button:hover, .source-usage-retry:hover { background: var(--soft); }
+.source-usage button[aria-expanded=true] svg { transform: rotate(180deg); }
+.source-usage .source-record { background: var(--panel); margin-bottom: 4px; padding: 10px 12px; }
+.source-usage svg { width: 16px; height: 16px; flex: none; }
+.source-usage small, .source-usage p { display: block; margin-top: 2px; font-size: 13px; font-weight: 400; color: var(--muted); }

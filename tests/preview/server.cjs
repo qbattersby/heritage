@@ -166,6 +166,11 @@ function createPreview({ dist, guest = false, workspace }) {
       if (route === '/api/auth/status') return json({ setupRequired: false, passkeysEnabled: false, invitationsEnabled: false });
       if (route === '/api/auth/me') return signedOut ? json({ message: 'Sign in required.' }, 401) : json(user);
       if (signedOut && route.startsWith('/api/')) return json({ message: 'Sign in required.' }, 401);
+      const usage = route.match(/^\/api\/trees\/([\w-]+)\/sources\/(?:usage|([\w-]+)\/citations)(?:\?(.*))?$/);
+      if (usage) {
+        const result = records.usage(usage[1], new URLSearchParams(usage[3]), usage[2]);
+        return result ? json(result) : unavailable();
+      }
       const sheet = route.match(/^\/api\/trees\/([\w-]+)\/families\/([\w-]+)\/sheet$/);
       if (sheet) {
         const family = records.sheet(sheet[1], sheet[2]);

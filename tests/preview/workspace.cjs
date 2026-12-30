@@ -113,6 +113,10 @@ function openReview(directory) {
   }
   return {
     hasTree: id => id === seed.tree.id,
+    usage(treeId, query, id) {
+      try { return current().usage(treeId, query, id); }
+      catch { return null; }
+    },
     sheet(treeId, id) {
       try { return current().sheet(treeId, id); }
       catch { return null; }
