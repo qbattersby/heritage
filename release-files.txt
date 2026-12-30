@@ -399,4 +399,5 @@ tests/run-api.py
 tests/run-installation.py
 tests/test_archive_consistency.py
 tests/test_installer.py
+tests/test_static_delivery.py
 tests/tree-read.test.cjs
