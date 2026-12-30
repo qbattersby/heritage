@@ -152,3 +152,47 @@ test('page by stable id even after another write and never expose undo for super
   assert(!next.more && !next.entries.some(entry => entry.canUndo));
   await assert.rejects(list('-3'), { status: 400 });
 });
+
+const { RecordsController } = api('./dist/research/records.controller.js');
+test('personal bookmarks follow permissions, reject foreign links and cascade on deletion', async () => {
+  const records = new RecordsController(db, new TreeAccessService(db));
+  const input = { actor: contributor.id, kind: 'event', id: 'e', saved: true };
+  await records.bookmark(contributor, 't', input);
+  await records.bookmark(contributor, 't', input);
+  assert.equal((await records.bookmarks(contributor, 't')).length, 1);
+  assert.deepEqual(await records.bookmarks(admin, 't'), []);
+  await assert.rejects(records.bookmark(contributor, 'foreign', input), { status: 403 });
+  await assert.rejects(records.bookmark(admin, 'foreign', { ...input, actor: admin.id }), { status: 404 });
+  await assert.rejects(records.bookmark(admin, 't', input), { status: 403 });
+  assert.equal((await records.recent(contributor, 't'))[0].id, 'p');
+  await db.event.delete({ where: { id: 'e' } });
+  assert.equal(await db.bookmark.count(), 0);
+  await records.bookmark(contributor, 't', { ...input, kind: 'person', id: 'p' });
+  await db.treeMembership.deleteMany();
+  await assert.rejects(records.bookmarks(contributor, 't'), { status: 403 });
+  await assert.rejects(records.recent(contributor, 't'), { status: 403 });
+});
+
+test('shared image transcription enforces tree, role, actor, version, media type and deletion', async () => {
+  const records = new RecordsController(db, new TreeAccessService(db));
+  await db.media.create({ data: { id: 'm', treeId: 't', type: 'IMAGE', filePath: 'scan', mimeType: 'image/png' } });
+  const write = input => records.write(contributor, 't', 'm',
+    { actor: contributor.id, text: 'Montréal 1932', language: 'fra', version: 0, ...input });
+  assert.deepEqual(await records.read(contributor, 't', 'm'), { value: null });
+  await assert.rejects(write({ actor: admin.id }), { status: 403 });
+  await assert.rejects(write({ text: '   ' }), { status: 400 });
+  await assert.rejects(write({ language: 'arbitrary' }), { status: 400 });
+  await write({});
+  await assert.rejects(write({}), { status: 409 });
+  await write({ version: 1, text: 'Montréal 1931' });
+  await assert.rejects(write({ version: 1 }), { status: 409 });
+  assert.equal((await records.read(admin, 't', 'm')).value.text, 'Montréal 1931');
+  await assert.rejects(records.read(admin, 'other', 'm'), { status: 404 });
+  await db.treeMembership.updateMany({ data: { role: 'VIEWER' } });
+  await assert.rejects(write({ version: 2 }), { status: 403 });
+  await assert.rejects(records.read(contributor, 't', 'm'), { status: 403 });
+  await db.media.update({ where: { id: 'm' }, data: { type: 'DOCUMENT' } });
+  await assert.rejects(records.read(admin, 't', 'm'), { status: 404 });
+  await db.media.delete({ where: { id: 'm' } });
+  assert.equal(await db.transcription.count(), 0);
+});

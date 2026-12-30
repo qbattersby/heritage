@@ -15,10 +15,11 @@ import { RelationshipsModule } from './relationships/relationships.module';
 import { SourcesModule } from './sources/sources.module';
 import { TreesModule } from './trees/trees.module';
 import { ResearchTasksController } from './research/tasks.controller';
+import { RecordsController } from './research/records.controller';
 import './graphql/enums';
 
 @Module({
-  controllers: [ResearchTasksController],
+  controllers: [ResearchTasksController, RecordsController],
   imports: [
     ConfigModule.forRoot({
       isGlobal: true,

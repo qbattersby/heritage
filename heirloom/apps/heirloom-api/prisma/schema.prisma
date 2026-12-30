@@ -117,6 +117,7 @@ model Tree {
 }
 
 model User {
+  bookmarks Bookmark[]
   id           String   @id @default(uuid())
   email        String   @unique
   passwordHash String
@@ -181,6 +182,7 @@ model Conversation {
 }
 
 model Person {
+  bookmarks Bookmark[]
   id       String  @id @default(uuid())
   treeId   String
   tree     Tree    @relation(fields: [treeId], references: [id], onDelete: Cascade)
@@ -229,6 +231,7 @@ model Person {
 // GEDCOM FAM record. Partners via UnionPartner (no husband/wife columns:
 // supports same-sex couples and single-parent families).
 model Union {
+  bookmarks Bookmark[]
   id       String    @id @default(uuid())
   treeId   String
   tree     Tree      @relation(fields: [treeId], references: [id], onDelete: Cascade)
@@ -279,6 +282,7 @@ model ChildInUnion {
 // keeps the GEDCOM date string verbatim, dateSort is a derived approximate
 // date used only for ordering and range queries.
 model Event {
+  bookmarks Bookmark[]
   id          String    @id @default(uuid())
   type        EventType
   // Required when type = OTHER (GEDCOM EVEN description)
@@ -348,6 +352,7 @@ model Citation {
 // GEDCOM OBJE record. Files live on disk (self-hosted), filePath is
 // relative to the media root configured in the API.
 model Media {
+  transcription Transcription?
   id        String    @id @default(uuid())
   treeId    String
   tree      Tree      @relation(fields: [treeId], references: [id], onDelete: Cascade)
@@ -492,4 +497,33 @@ model PersonRevision {
 
   @@index([personId, id])
   @@index([eventId, id])
+}
+
+// Exactly one target, enforced by the database. Visibility is always
+// resolved through the current tree permissions of the owning account.
+model Bookmark {
+  id        String   @id @default(uuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  personId  String?
+  person    Person?  @relation(fields: [personId], references: [id], onDelete: Cascade)
+  unionId   String?
+  union     Union?   @relation(fields: [unionId], references: [id], onDelete: Cascade)
+  eventId   String?
+  event     Event?   @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+
+  @@unique([userId, personId])
+  @@unique([userId, unionId])
+  @@unique([userId, eventId])
+}
+
+model Transcription {
+  mediaId    String   @id
+  media      Media    @relation(fields: [mediaId], references: [id], onDelete: Cascade)
+  text       String
+  language   String
+  editorName String?
+  version    Int      @default(1)
+  updatedAt  DateTime @updatedAt
 }
