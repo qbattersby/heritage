@@ -18,7 +18,7 @@ An agent is optional. Heritage runs on its own. It comes with a practice exercis
 
 ## Install it yourself
 
-Use a local Docker Engine 28 or newer with Linux containers, Compose v2.24 or newer and Buildx, plus Python 3.11 or newer and a POSIX shell. Run inside Linux, macOS or a Linux environment such as WSL2. Keep the project on a filesystem with Unix file permissions. The first build needs internet access for base images and packages.
+Use a local Docker Engine 28 or newer with Linux containers, Compose v2.24 or newer and Buildx, plus Python 3.11 or newer and a POSIX shell. Run inside Linux, macOS or a Linux environment such as WSL2. Keep the project on a filesystem with Unix file permissions. The first build needs internet access for base images and packages. Buildx must support the Docker container driver. Heritage creates a temporary builder, then removes it and its cache once the images are loaded. Allow additional disk space during the build. Existing Docker caches stay untouched.
 
 From the extracted project folder, run these commands.
 
