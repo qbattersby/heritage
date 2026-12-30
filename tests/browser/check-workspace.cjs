@@ -556,7 +556,7 @@ async function selectionBar(page, base) {
     await father.waitFor();
     await view('Fan').click();
     const wedge = page.locator('.ancestor-fan [data-slot="2"]');
-    await wedge.press('Enter');
+    await wedge.press('Space');
     await clear.waitFor();
     const fan = await geometry();
     assert(fan.aligned && fan.me >= 44 && fan.name >= 100 && fan.bar[1] <= 60, width + 'px Fan layout');
