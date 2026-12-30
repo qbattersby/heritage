@@ -1,7 +1,7 @@
 // Shared tasks are server records, never derived from the researcher's private notebook.
 // Heritage. AGPL-3.0-only.
 import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react';
-import { useAuth } from '../../lib/auth';
+import { useAuth, type AuthUser } from '../../lib/auth';
 import { useI18n } from '../../lib/i18n';
 import { displayName, enumLabel } from '../../lib/genealogy';
 import { Icon } from '../Header';
@@ -31,6 +31,9 @@ type Props = {
   data?: ResearchData; leave: RefObject<(() => boolean) | null>;
 };
 
+// Browser Back can unmount a dialog without firing its cancel event. Recover
+// interrupted edits only in the same signed-in tab and original tree/profile.
+const interrupted = new WeakMap<AuthUser, Map<string, Draft>>();
 const request = { credentials: 'same-origin', cache: 'no-store', redirect: 'error' } as const;
 const initial = { status: '', priority: '', scope: '', page: 0 };
 
@@ -48,11 +51,13 @@ export default function ResearchTasks({ treeId, person, people, data, families, 
       collection: resource?.title.slice(0, 300) ?? '', reference: resource?.reference ?? '', notes: '',
       status: 'OPEN', priority: 'NORMAL', outcome: 'PENDING', assignment: 'none' };
   }
-  const [draft, setDraft] = useState<Draft | undefined>(() => seed ? blank(seed) : undefined);
+  const key = JSON.stringify([treeId, person.id]);
+  const [recovered] = useState(() => user && interrupted.get(user)?.get(key));
+  const [draft, setDraft] = useState<Draft | undefined>(() => recovered || (seed ? blank(seed) : undefined));
   const [notice, setNotice] = useState('');
   const [busy, setBusy] = useState(false);
   const section = useRef<HTMLElement>(null);
-  const dirty = useRef(false);
+  const dirty = useRef(!!recovered);
   const saving = useRef<AbortController | null>(null);
   const endpoint = '/api/trees/' + encodeURIComponent(treeId) + '/tasks';
   const stale = fr ? 'La tâche a changé. Copiez vos notes, puis annulez pour voir la dernière version.' :
@@ -92,10 +97,31 @@ export default function ResearchTasks({ treeId, person, people, data, families, 
   }, [filters, draft, endpoint, person.id]);
 
   useLayoutEffect(() => {
-    leave.current = () => !saving.current && (!dirty.current || window.confirm(fr ?
-      'Abandonner les modifications de cette tâche ?' : 'Discard unsaved changes to this task?'));
-    return () => { leave.current = null; saving.current?.abort(); };
-  }, [fr, leave]);
+    function warn(event: BeforeUnloadEvent) {
+      if (dirty.current || saving.current) event.preventDefault();
+    }
+    window.addEventListener('beforeunload', warn);
+    leave.current = () => {
+      if (saving.current) return false;
+      if (dirty.current && !window.confirm(fr ?
+      'Abandonner les modifications de cette tâche ?' : 'Discard unsaved changes to this task?')) return false;
+      dirty.current = false;
+      if (user) interrupted.get(user)?.delete(key);
+      return true;
+    };
+    return () => {
+      window.removeEventListener('beforeunload', warn);
+      leave.current = null;
+      saving.current?.abort();
+    };
+  }, [fr, leave, user, key]);
+
+  useLayoutEffect(() => {
+    if (!user || !draft || !dirty.current) return;
+    const cache = interrupted.get(user) ?? new Map<string, Draft>();
+    cache.set(key, draft);
+    interrupted.set(user, cache);
+  }, [user, key, draft]);
 
   const editing = !!draft;
   useLayoutEffect(() => {
@@ -136,7 +162,9 @@ export default function ResearchTasks({ treeId, person, people, data, families, 
           (fr ? 'Échec de l’enregistrement. Vérifiez la fiche et les champs.' : 'Couldn’t save. Check the record and the task fields.'));
         return;
       }
+      if (control.signal.aborted) return;
       dirty.current = false;
+      interrupted.get(user)?.delete(key);
       setNotice(fr ? 'Tâche partagée enregistrée.' : 'Shared task saved.');
       setDraft(undefined);
       setFilters(initial);
@@ -165,6 +193,9 @@ export default function ResearchTasks({ treeId, person, people, data, families, 
         <Icon name="plus" />{fr ? 'Nouvelle tâche' : 'New task'}</button>}
     </header>
     <p className="desk-reason">{shared}</p>
+    {draft && recovered?.id === draft.id && dirty.current && <p className="desk-notice" role="status">{fr ?
+      'Brouillon récupéré dans cet onglet. Vérifiez la tâche avant de la partager.' :
+      'Draft recovered in this tab. Review it before sharing.'}</p>}
     {draft ? <form onSubmit={e => { e.preventDefault(); void save(); }}>
       <fieldset disabled={busy}>
         <legend>{who(draft.personId)}</legend>

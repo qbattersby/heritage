@@ -77,6 +77,14 @@ async function exercise(engine, width, fr) {
     await notes.fill('Reed, Read and Reid');
     await desk.locator('.desk-content').evaluate(el => { el.scrollTop = 0; });
     await capture('edit');
+    await page.goBack();
+    await desk.waitFor({ state: 'hidden' });
+    await button(fr ? 'Recherche' : 'Research', page.locator('.profile-page')).click();
+    await tasks.click();
+    await desk.getByText(/Draft recovered|Brouillon récupéré/).waitFor();
+    assert.equal(await notes.inputValue(), 'Reed, Read and Reid');
+    assert.equal(posts.length, 0);
+    assert(!await page.evaluate(() => JSON.stringify([sessionStorage, localStorage]).includes('Reed, Read')));
     await save.click();
     await edit.waitFor();
     assert.equal(posts.length, 1);
