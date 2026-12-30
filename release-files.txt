@@ -207,6 +207,7 @@ heirloom/apps/heirloom-app/src/components/tree2d/Finder.tsx
 heirloom/apps/heirloom-app/src/components/tree2d/GuidePractice.tsx
 heirloom/apps/heirloom-app/src/components/tree2d/HintReview.tsx
 heirloom/apps/heirloom-app/src/components/tree2d/Landscape.tsx
+heirloom/apps/heirloom-app/src/components/tree2d/Library.tsx
 heirloom/apps/heirloom-app/src/components/tree2d/Pedigree.tsx
 heirloom/apps/heirloom-app/src/components/tree2d/PersonCard.tsx
 heirloom/apps/heirloom-app/src/components/tree2d/ResearchDesk.tsx
@@ -249,6 +250,7 @@ heirloom/apps/heirloom-app/src/components/tree2d/places/geography.ts
 heirloom/apps/heirloom-app/src/components/tree2d/places/places.css
 heirloom/apps/heirloom-app/src/components/tree2d/places/places.worker.ts
 heirloom/apps/heirloom-app/src/components/tree2d/places/records.ts
+heirloom/apps/heirloom-app/src/components/tree2d/record-library.css
 heirloom/apps/heirloom-app/src/components/tree2d/research-desk.css
 heirloom/apps/heirloom-app/src/components/tree2d/research-tasks.css
 heirloom/apps/heirloom-app/src/components/tree2d/research.ts
@@ -350,6 +352,7 @@ tests/browser/check-hints.cjs
 tests/browser/check-install.cjs
 tests/browser/check-large.cjs
 tests/browser/check-layout.cjs
+tests/browser/check-library.cjs
 tests/browser/check-map-links.cjs
 tests/browser/check-motion.cjs
 tests/browser/check-ocr.cjs

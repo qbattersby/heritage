@@ -18,6 +18,7 @@ const shape = {
   download: 'M12 3v12M7 10l5 5 5-5M4 16v4h16v-4',
   upload: 'M12 15V3M7 8l5-5 5 5M4 16v4h16v-4',
   code: 'M7 7l-5 5 5 5M17 7l5 5-5 5M14 4l-4 16',
+  bookmark: 'M6 3h12v18l-6-4-6 4V3Z',
   guide: 'M12 6C9 4 5 4 2 5v14c3-1 7-1 10 1 3-2 7-2 10-1V5c-3-1-7-1-10 1v14',
   family: 'M8 4a3 3 0 1 0 0 6 3 3 0 1 0 0-6M2 20v-2a6 5 0 1 1 12 0v2M15 4a3 3 0 1 1 0 6M17 13q5 1 5 5v2',
   pedigree: 'M2 10h5v4H2zM16 3h6v4h-6zM16 17h6v4h-6zM7 12h4V5h5M11 12v7h5',

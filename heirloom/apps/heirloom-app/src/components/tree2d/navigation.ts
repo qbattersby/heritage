@@ -2,6 +2,7 @@
 import { useLayoutEffect, useMemo } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useAuth, type AuthUser } from '../../lib/auth';
+import type { LibraryVisit } from './Library';
 import type { TaskVisit } from './ResearchTasks';
 import type { ReviewVisit } from './TreeReview';
 import type { TimelineVisit } from './timeline/Timeline';
@@ -27,7 +28,7 @@ export type FanCamera = {
 export type View = 'family' | 'tree' | 'fan' | 'pedigree' | 'places';
 // A gallery is one visit. Paging replaces the current photo in this private
 // tab's history, so one Back always returns to the same open profile.
-export type Popup = 'find' | 'more' | 'guide' | 'hints' | 'personHints' | 'revisions' | { research: TaskVisit } | 'pick' | 'list' | 'options' | 'about' | 'filters' | { photo: string } | { timeline: TimelineVisit } | { review: ReviewVisit } | null;
+export type Popup = 'find' | 'more' | 'guide' | 'hints' | 'personHints' | 'revisions' | { research: TaskVisit } | 'pick' | 'list' | 'options' | 'about' | 'filters' | { photo: string } | { timeline: TimelineVisit } | { review: ReviewVisit } | { library: LibraryVisit } | null;
 type Stop = {
   id: string; camera: Camera; fan: FanCamera | null; pedigree: FanCamera | null;
   places: PlaceCamera | null; forPerson?: string; family: number; fanGen: number;
@@ -64,7 +65,9 @@ export const isReview = (popup?: Popup): popup is { review: ReviewVisit } =>
   !!popup && typeof popup === 'object' && 'review' in popup;
 export const isResearch = (popup?: Popup): popup is { research: TaskVisit } =>
   !!popup && typeof popup === 'object' && 'research' in popup;
-const isList = (popup?: Popup) => isReview(popup) || isTimeline(popup) || isResearch(popup);
+export const isLibrary = (popup?: Popup): popup is { library: LibraryVisit } =>
+  !!popup && typeof popup === 'object' && 'library' in popup;
+const isList = (popup?: Popup) => isLibrary(popup) || isReview(popup) || isTimeline(popup) || isResearch(popup);
 
 function remember(cache: Map<string, Place>, key: string, place: Place) {
   cache.delete(key);
@@ -296,6 +299,7 @@ export function useTreeNavigation(treeId: string) {
 
   return {
     ...place, key, priorProfile,
+    previousLibrary: isLibrary(preceding?.popup) ? () => { if (isActive()) retreat(1); } : null,
     previousTasks: isResearch(preceding?.popup) ? () => { if (isActive()) retreat(1); } : null,
     previousReview: isReview(preceding?.popup) ? () => { if (isActive()) retreat(1); } : null,
     previousTimeline: isTimeline(preceding?.popup) ? () => { if (isActive()) retreat(1); } : null,
