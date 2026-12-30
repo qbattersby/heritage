@@ -20,10 +20,10 @@
 }
 .record-profile .record-copy-dialog button { justify-content: center; padding-inline: 12px; margin-left: auto; }
 .profile-page .record-actions { container: record-commands / inline-size; }
-@container record-commands (max-width: 610px) {
-  .heirloom .profile-page .record-actions button[data-action] svg { display: none; }
+@container record-commands (max-width: 620px) {
+  .heirloom .profile-page .record-actions button svg { display: none; }
 }
-@container record-commands (max-width: 510px) {
+@container record-commands (max-width: 535px) {
   .profile-page .record-actions .profile-wide { display: none; }
   .profile-page .record-actions .profile-short { display: block; }
 }

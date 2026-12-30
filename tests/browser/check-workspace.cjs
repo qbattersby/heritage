@@ -260,7 +260,7 @@ async function profileSpread(page, base) {
   await profile.locator('.record-portrait').waitFor();
   await profile.getByText('Naissance', {exact:true}).first().waitFor();
   assert.equal(await button(profile.locator('.profile-index'), 'Événements').getAttribute('aria-current'), 'location');
-  for (const width of [320, 390, 495, 496, 560, 561, 700, 701, 768, 815, 840, 841, 890, 891, 975, 976, 1149, 1150, 1199, 1200, 1440, 1905, 1920, 2560]) {
+  for (const width of [320, 390, 495, 496, 560, 561, 700, 701, 768, 815, 840, 841, 890, 891, 975, 976, 1149, 1150, 1199, 1200, 1210, 1240, 1280, 1366, 1410, 1440, 1905, 1920, 2560]) {
     await page.setViewportSize({width, height: 844});
     await paint(page);
     assert.equal(await button(page, 'Plein écran').count(), 1, width + 'px has one usable full screen control');
