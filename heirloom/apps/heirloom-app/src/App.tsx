@@ -172,7 +172,9 @@ export function App() {
       <ThemeProvider>
         <Themed>
           <AuthProvider>
-            <BrowserRouter>
+            {/* A chart move or profile click should commit on the next paint.
+                Lazy screens already provide their own loading states. */}
+            <BrowserRouter useTransitions={false}>
               <Shell />
             </BrowserRouter>
           </AuthProvider>
