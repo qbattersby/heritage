@@ -103,7 +103,9 @@ async function check(browser, width, fr, guest) {
       await input.fill('Eloise');
       await input.press('Tab');
       await form.getByText('Changes saved', { exact: true }).waitFor();
-      await button(page.locator('aside.family-drawer'), 'Close').click();
+      await button(page.locator('aside.person-editor'), 'Close').click();
+      await profile.locator('.profile-name').filter({ hasText: 'Eloise' }).waitFor();
+      await button(profile, 'Close').click();
       await button(page.locator('.family-current'), 'Profile').click();
       await launch.click();
       await first.waitFor();

@@ -325,6 +325,13 @@ async function exercise(browser, id, width, height, { guest=false, fr=false, dar
         if(failSource){failSource=false;return route.fulfill({status:503});}
         return send({tree:{__typename:'Tree',id:tree.id,sources}});
       }
+      if (!guest && op === 'DeletePerson') {
+        const index=persons.findIndex(p=>p.id===v.id);
+        assert(index>=0 && v.id.startsWith('new'),'Only remove the synthetic person added in this walkthrough');
+        persons.splice(index,1);
+        for (const u of tree.unions) u.children=u.children.filter(child=>child.personId!==v.id);
+        return send({deletePerson:{__typename:'Person',id:v.id}});
+      }
       if (!guest && op === 'LinkRelative') {
         const input = v.input;
         changes.push({op, input});
@@ -406,10 +413,10 @@ async function exercise(browser, id, width, height, { guest=false, fr=false, dar
   });
   const snapshot = async name=>{
     await wait(page);
-    await page.locator('.family-drawer').screenshot({path:path.join(shots,id+'-'+name+'.png'),animations:'disabled'});
+    await page.locator('.family-drawer:not([inert])').screenshot({path:path.join(shots,id+'-'+name+'.png'),animations:'disabled'});
   };
   const fits = async () => {
-    const result=await page.locator('.family-drawer').evaluate(el=>{
+    const result=await page.locator('.family-drawer:not([inert])').evaluate(el=>{
       // Inline URLs wrap within prose. Buttons and standalone links retain
       // the larger touch target. Closed details can retain layout boxes
       // for hidden descendants in Chromium. Only the summary is visible.
@@ -424,7 +431,7 @@ async function exercise(browser, id, width, height, { guest=false, fr=false, dar
     assert.deepEqual(result.unlabeled,[],id+' buttons');
   };
   const byButton=(name)=>page.getByRole('button',{name,exact:true});
-  const panel=page.locator('aside');
+  const panel=page.locator('aside:not([inert])');
   const edit=panel.locator('.record-edit');
   const text=(s)=>panel.getByText(s,{exact:true});
   const first=page.getByLabel('Given names (comma-separated)',{exact:true});
@@ -501,7 +508,18 @@ async function exercise(browser, id, width, height, { guest=false, fr=false, dar
         label.scrollWidth<=label.clientWidth+1 && el.scrollWidth<=el.clientWidth+1 && box.right<=innerWidth;
     }),'Long place clipped in narrow profile header');
   }
+  const hoverLocation=async place=>{
+    await place.hover();
+    assert(await place.evaluate(el=>{
+      const style=getComputedStyle(el);
+      return el.getBoundingClientRect().height >=44 &&
+        style.backgroundColor==='rgba(0, 0, 0, 0)' && style.textDecorationLine==='none' &&
+        getComputedStyle(el.querySelector('span')).textDecorationLine==='underline';
+    }),'Location hover should underline only the text and retain the touch target');
+  };
   if(id==='desktop'){
+    await hoverLocation(panel.locator('.profile-vitals .map-lookup').first());
+    await hoverLocation(panel.locator('.record-event .map-lookup').first());
     const hover=async button=>{
       await button.hover();
       assert(await button.evaluate(el=>{
@@ -595,15 +613,7 @@ async function exercise(browser, id, width, height, { guest=false, fr=false, dar
   await panel.locator('.record-timeline .record-union').click();
   await text('Union notes').waitFor();
   await panel.locator('.record-event[aria-current=true]').waitFor();
-  if(id==='desktop'){
-    const place=panel.locator('.record-event .map-lookup');
-    await place.hover();
-    assert(await place.evaluate(el=>{
-      const style=getComputedStyle(el);
-      return parseFloat(style.paddingInlineStart)>=8 && style.paddingInlineStart===style.paddingInlineEnd &&
-        style.backgroundColor!=='rgba(0, 0, 0, 0)' && style.textDecorationLine==='none';
-    }),'Union locations should use the same padded hover');
-  }
+  if(id==='desktop')await hoverLocation(panel.locator('.record-event .map-lookup'));
   assert.equal(await edit.count(),guest?0:1);
   assert.equal(await panel.locator('input,textarea,select').count(),0);
   await fits();await snapshot('union');
@@ -641,6 +651,29 @@ async function exercise(browser, id, width, height, { guest=false, fr=false, dar
     console.log(id,'reader, attribution, connections, Back, no writes');await page.close();return;
   }
   assert.deepEqual(changes,[]);
+  const profile=page.locator('aside.profile-page');
+  const editorLayer=page.locator('.person-editor');
+  const scroll=()=>profile.evaluate(el=>el.scrollTop);
+  await wait(page); // Let the prior relative's return position settle first.
+  await edit.evaluate(el=>el.scrollIntoView({block:'center'}));
+  await edit.focus();
+  await wait(page);
+  const previousTop=await scroll();
+  await edit.press('Enter');
+  await first.waitFor();
+  assert(await profile.evaluate(el=>el.inert && el.querySelector('.profile-name').getClientRects().length>0));
+  assert(await page.locator('.family-header').evaluate(el=>el.inert));
+  assert.equal(await scroll(),previousTop,'Opening editor moved the profile');
+  assert.equal(await page.getByRole('dialog').count(),1,'Only the editor should be accessible');
+  const bounds=await editorLayer.boundingBox();
+  if (id==='narrow') assert.equal(bounds.y,(await profile.boundingBox()).y,'Editor cuts through the profile toolbar');
+  else assert(bounds.x>(await profile.boundingBox()).width/2,'Editor obscures too much of the profile');
+  await page.screenshot({path:path.join(shots,id+'-edit-over-profile.png'),animations:'disabled'});
+  await page.keyboard.press('Escape');
+  await editorLayer.waitFor({state:'detached'});
+  await page.locator('.record-edit:focus').waitFor();
+  assert(Math.abs((await scroll())-previousTop)<2,'Closing editor moved the profile');
+  assert(await page.locator('.family-header').evaluate(el=>!el.inert));
   const originalTitle = person('A').lastName;
   person('A').lastName = 'Lo'.repeat(49);
   await panel.locator('.record-people button').first().click();await text('Other notes').waitFor();
@@ -742,11 +775,12 @@ async function exercise(browser, id, width, height, { guest=false, fr=false, dar
   };
   const pick=async(label,query,value)=>{
     const picker=panel.getByLabel(label,{exact:true});
-    if(!longLists)return picker.selectOption(value);
+    if(!longLists && label!=='Cite a source')return picker.selectOption(value);
     await picker.click();
     const modal=page.locator('dialog[open]');
     await modal.getByRole('searchbox').fill(query);
     await modal.locator('.family-results button').filter({hasText:query}).click();
+    if(label==='Cite a source')await modal.getByRole('button',{name:'Add citation',exact:true}).click();
   };
   await byButton('Profile').click();await edit.click();
   await text('Quick relatives').waitFor();
@@ -777,6 +811,9 @@ async function exercise(browser, id, width, height, { guest=false, fr=false, dar
   await text('Changes saved').waitFor();
   assert.equal(daughter.firstName,'Estelle Mae');
   assert.equal(changes.at(-1).id,daughter.id);
+  await panel.getByRole('button',{name:'Close',exact:true}).click();
+  await page.locator('.record-edit:focus').waitFor();
+  assert.equal(await panel.locator('h2').innerText(),'Estelle Mae','Return to the saved profile');
   await close();
 
   await byButton('Tree menu').click();await byButton('Sources').click();
@@ -848,6 +885,18 @@ async function exercise(browser, id, width, height, { guest=false, fr=false, dar
   await text('Isabel Maple').waitFor();await reference(title).waitFor();
   assert.equal(await reference(title).locator('button').count(),0);
   await fits();await snapshot('linked-parent');
+  // A deleted profile cannot be a return destination, including on Forward.
+  await edit.click();
+  await panel.getByRole('button',{name:'Delete',exact:true}).click();
+  const confirm=page.locator('.ant-modal');
+  await confirm.getByRole('textbox').fill('delete');
+  await confirm.getByRole('button',{name:'Delete',exact:true}).click();
+  await page.locator('aside').first().waitFor({state:'detached'});
+  assert.equal(person(june.id),undefined);
+  await page.goForward();
+  await wait(page);
+  assert.equal(await page.locator('aside').count(),0,'Forward restored a deleted profile');
+  assert(await page.locator('.family-header').evaluate(el=>!el.inert));
   assert.deepEqual(errors,[]);
   console.log(id,'guide: linked daughter, name, source, standalone person, existing parent, approximate birth and citation passed');
   await page.close();

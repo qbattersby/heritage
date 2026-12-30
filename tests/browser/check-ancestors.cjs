@@ -467,6 +467,10 @@ async function compact(br) {
     assert.equal(dim.document,width);
     assert.deepEqual(await visibility(p),[]);
     console.log('Viewport',width,dim.viewport);
+    assert(await p.locator('.ancestor-options').evaluate(el => {
+      const label = el.innerText.trim();
+      return ['Parents', 'Parent groups'].includes(label) && el.scrollWidth <= el.clientWidth + 1;
+    }), 'Alternate parents must be discoverable without a tooltip');
     await button(p,'Chart options').click();
     await p.locator('.ancestor-dialog[open]').waitFor();
     assert.equal(await p.getByRole('radio',{name:'Citations'}).count(),0);

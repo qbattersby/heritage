@@ -50,7 +50,7 @@ async function exercise(browser, fr) {
     return route.fulfill({ status: 404 });
   });
   await page.goto(origin + '/trees/sample');
-  const panel = page.locator('aside');
+  const panel = page.locator('aside:not([inert])');
   const editor = panel.locator('.relative-editor');
   const dialog = panel.locator('dialog.family-review[open]');
   const edit = panel.locator('.record-edit');

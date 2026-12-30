@@ -53,7 +53,8 @@ async function check(browser, fr, guest) {
           el.scrollWidth <= el.clientWidth + 1 && Math.abs(icon.left - parent.left) <= 1 &&
           icon.width >= 14 && icon.right < line.left && Math.abs(icon.top + icon.height / 2 - firstLine) <= 3 &&
           style.textDecorationLine === 'none' &&
-          (!matchMedia('(hover: hover)').matches || style.backgroundColor !== 'rgba(0, 0, 0, 0)');
+          (!matchMedia('(hover: hover)').matches || (style.backgroundColor === 'rgba(0, 0, 0, 0)' &&
+            getComputedStyle(label).textDecorationLine === 'underline'));
       }), 'Locations need a visible pin, balanced hover and an aligned, unclipped label');
       if (text.includes('\n')) assert(await trigger.locator('span').evaluate(el =>
         el.offsetHeight > parseFloat(getComputedStyle(el).lineHeight)), 'multiline address collapsed');
@@ -120,12 +121,27 @@ async function check(browser, fr, guest) {
         return [Math.round(box.x - nav.x), Math.round(box.y - nav.y), Math.round(box.width)];
       }));
       const closed = await positions();
+      if (!fr) {
+        const distances = await profile.evaluate(el => {
+          const gap = (node, bar) => Math.min(node.top - bar.top, bar.bottom - node.bottom);
+          const top = el.querySelector('.family-row'), actions = el.querySelector('.profile-parts');
+          return [gap(top.querySelector('button').getBoundingClientRect(), top.getBoundingClientRect()),
+            gap(actions.querySelector('summary').getBoundingClientRect(), actions.getBoundingClientRect())];
+        });
+        assert(distances.every(n => n >= 8), 'Give each hover target space above and below');
+      }
+      const contentTop = () => profile.locator('.profile-columns').evaluate(el => el.offsetTop);
+      const start = await contentTop();
       await contact.locator('summary').click();
       assert.deepEqual(await positions(), closed, 'Opening Contact shifted the profile controls');
       await disclosures.first().press('Enter');
-      assert.equal(await profile.locator('.record-details[open]').count(), 2);
+      assert.equal(await profile.locator('.record-details[open]').count(), 1);
+      if (!fr) assert.equal(await contentTop(), start, 'Desktop details must not move the timeline');
       assert.deepEqual(await positions(), closed, 'Identity and Contact must keep the same positions');
-      await disclosures.first().press('Enter');
+      await page.keyboard.press('Escape');
+      await profile.locator('.record-details[open]').waitFor({ state: 'detached' });
+      assert(await disclosures.first().evaluate(el => document.activeElement === el));
+      await contact.locator('summary').click();
       await review(contact.locator('.map-lookup'), address, 'open');
       await profile.locator('[data-action="places"]').click();
       const atlas = page.locator('.atlas');

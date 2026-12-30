@@ -234,7 +234,7 @@ async function editors(state) {
   const {page,changes,calls}=state, btn=buttons(page);
   const close=async()=>{await btn('Close').click();await page.locator('aside').waitFor({state:'detached'});};
   await btn('Profile').click();
-  await page.locator('.record-profile').waitFor();
+  await page.locator('aside:not([inert]) .record-profile').waitFor();
   assert(!calls.includes('TreeSources'),'Reading must not open the editor');
   await btn('Edit').click();
   // Alexandra already has two parents in both samples.
@@ -252,7 +252,7 @@ async function editors(state) {
   await input.fill('eleonore');
   await input.press('Escape');
   await dialog.waitFor({state:'detached'});
-  assert.equal(await page.locator('aside').count(),1);
+  assert.equal(await page.locator('aside:not([inert])').count(),1);
   await picker.click();
   await input.fill('eleonore');
   await input.press('Enter');
@@ -275,13 +275,13 @@ async function editors(state) {
   const first=page.getByLabel('Given names (comma-separated)',{exact:true});
   await first.fill('Rowan');
   await page.goBack();
-  await page.locator('.record-profile').waitFor();
+  await page.locator('aside:not([inert]) .record-profile').waitFor();
   await page.goForward();
   await first.waitFor();
   assert.equal(await first.inputValue(),'Rowan');
   await page.getByLabel('Family name',{exact:true}).fill('');
   await page.goBack();
-  await page.locator('.record-profile').waitFor();
+  await page.locator('aside:not([inert]) .record-profile').waitFor();
   await close();
   await page.locator('.family-current strong').getByText('Rowan',{exact:true}).waitFor();
   assert.deepEqual(changes,[{firstName:'Rowan'},{lastName:null}]);
@@ -308,7 +308,7 @@ async function editors(state) {
   const notes=page.locator('aside textarea').first();
   await notes.fill('Trial union edit');
   await page.goBack();
-  await page.locator('.record-profile').waitFor();
+  await page.locator('aside:not([inert]) .record-profile').waitFor();
   await page.goForward();
   await notes.waitFor();
   assert.equal(await notes.inputValue(),'Trial union edit');
