@@ -157,7 +157,17 @@ async function check(engine, width, fr, guest = false) {
     const compare = dialog.locator('[data-check="namesakes"] button');
     const content = dialog.locator('.desk-content');
     if (width === 320) await page.setViewportSize({ width, height: 420 });
-    await compare.scrollIntoViewIfNeeded();
+    // Tab through the filters with the short viewport before taking the shot.
+    if (width === 320) {
+      await category.focus();
+      await page.keyboard.press('Shift+Tab');
+      assert(await field.evaluate(input => document.activeElement === input &&
+        input.parentElement.getBoundingClientRect().top >= input.closest('.desk-content').getBoundingClientRect().top + 4));
+      await page.keyboard.press('Tab');
+      await page.keyboard.press('Tab');
+      await page.keyboard.press('Tab');
+      assert(await compare.evaluate(el => document.activeElement === el));
+    } else await compare.scrollIntoViewIfNeeded();
     const top = await content.evaluate(n => n.scrollTop);
     if (width === 320) assert(top > 0);
     if (process.env.REVIEW_SHOTS) await page.screenshot({ path: process.env.REVIEW_SHOTS + '/' + width + '-findings.png' });

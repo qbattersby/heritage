@@ -1,8 +1,8 @@
-/* Align the text with the date above it. The hit area extends into the
+/* Align the pin with the first line, even for a multiline address. The hit area extends into the
    gutter on the starting side only, clear of the next column and action. */
 .heirloom :is(.record-profile, .atlas) button.map-lookup {
   display: inline-flex;
-  align-items: center;
+  align-items: flex-start;
   justify-content: flex-start;
   gap: 6px;
   min-width: 44px;
@@ -22,7 +22,7 @@
   overflow-wrap: anywhere;
 }
 .map-lookup > span { min-width: 0; }
-.heirloom .map-lookup .family-icon { width: 16px; height: 16px; }
+.heirloom .map-lookup .family-icon { width: 16px; height: 16px; flex: none; margin-top: calc(.5lh - 8px); }
 .heirloom .profile-vitals button.map-lookup { margin-block: -6px; }
 .heirloom :is(.record-profile, .atlas) .map-lookup:focus-visible {
   outline: 2px solid var(--focus);

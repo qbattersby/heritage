@@ -21,7 +21,7 @@ export function MapLookup({ value, address = false, locality = false, label }: L
         // A pointer click in Safari may leave focus on the previous control.
         event.currentTarget.focus({ preventScroll: true });
         setReview({ host: event.currentTarget.closest('.heirloom') ?? document.body, text: value, label });
-      }}><span>{label ?? value}</span><Icon name="places" /></button>
+      }}><Icon name="places" /><span>{label ?? value}</span></button>
     {review && createPortal(
       <MapReview value={review.text} label={review.label} address={address} locality={locality} close={() => setReview(null)} />,
       review.host,

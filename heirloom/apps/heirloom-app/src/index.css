@@ -46,6 +46,26 @@ body {
   }
 }
 
+.record-disclosure {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  list-style: none;
+}
+.record-disclosure::-webkit-details-marker { display: none; }
+.record-disclosure::after {
+  content: '';
+  width: 7px;
+  height: 7px;
+  border-right: 1.5px solid currentColor;
+  border-bottom: 1.5px solid currentColor;
+  flex: none;
+  margin: -3px 2px 0;
+  transform: rotate(45deg);
+}
+details[open] > .record-disclosure::after { margin-top: 3px; transform: rotate(225deg); }
+
 /* Modified 2026-12-29 for Heritage. Keep the menu native. The account and
    view switchers already draw an icon over their transparent controls. */
 select:where(:not([multiple], [size]:not([size="0"], [size="1"]), .family-mode > select, .family-view-select > select)) {

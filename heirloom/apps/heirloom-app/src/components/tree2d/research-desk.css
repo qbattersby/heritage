@@ -116,8 +116,3 @@
 
 .research-desk .desk-related { color: var(--teal); background: var(--soft); margin-top: 16px; }
 .research-desk .desk-related:hover { text-decoration: underline; text-underline-offset: 3px; }
-@media (max-width: 365px) {
-  .heirloom .profile-page .record-more:has(.record-details + .record-details) .profile-hints {
-    flex: 1 0 50%;
-  }
-}

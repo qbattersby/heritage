@@ -1,5 +1,21 @@
 /* Heritage. AGPL-3.0-only. */
-.source-entry { overflow-wrap: anywhere; }
+.source-entry { --book-width: 14px; --source-gap: 9px; --source-indent: calc(var(--book-width) + var(--source-gap)); overflow-wrap: anywhere; }
+.source-heading {
+  display: grid;
+  grid-template-columns: var(--book-width) minmax(0, 1fr) auto;
+  column-gap: var(--source-gap);
+  align-items: start;
+  margin-block-end: 6px;
+}
+.source-heading > svg {
+  width: var(--book-width);
+  height: 14px;
+  margin-top: 3px;
+  color: var(--teal);
+}
+.source-entry > p { margin-inline-start: var(--source-indent); }
+.source-entry > p.whitespace-pre-wrap { margin-block-start: 6px; color: var(--muted); }
+.source-usage > button[aria-expanded], .source-unused { padding-inline-start: var(--source-indent); }
 .source-unused { display: block; margin-top: 12px; color: var(--muted); font-size: 13px; }
 .source-usage { margin-top: 8px; border-top: 1px solid var(--line); }
 .source-usage button, .source-usage-retry {
@@ -9,5 +25,6 @@
 .source-usage button:hover, .source-usage-retry:hover { background: var(--soft); }
 .source-usage button[aria-expanded=true] svg { transform: rotate(180deg); }
 .source-usage .source-record { background: var(--panel); margin-bottom: 4px; padding: 10px 12px; }
+.source-record > span { min-width: 0; }
 .source-usage svg { width: 16px; height: 16px; flex: none; }
 .source-usage small, .source-usage p { display: block; margin-top: 2px; font-size: 13px; font-weight: 400; color: var(--muted); }

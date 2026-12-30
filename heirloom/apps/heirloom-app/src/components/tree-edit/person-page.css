@@ -328,6 +328,14 @@
   .family-drawer.profile-page > .family-row { height: 48px; gap: 6px; padding: 2px 6px; }
   .family-drawer.profile-page > .family-row .profile-trail { padding-left: 10px; font-size: 14px; }
   .profile-trail > span { display: none; }
+  .profile-page[data-past-name] > .family-row .profile-return {
+    flex: none;
+    width: 44px;
+    justify-content: center;
+    padding-inline: 0;
+    gap: 0;
+    font-size: 0;
+  }
   .profile-page .record-intro,
   .profile-page .record-intro:has(.profile-vitals:empty) {
     padding: 6px 0 16px;
@@ -359,19 +367,32 @@
   .profile-wide { display: none; }
   .profile-short { display: block; }
   .profile-parts { gap: 0; padding: 2px 6px; align-items: center; }
-  .profile-index { display: contents; }
+  .profile-index { flex: 1 0 100%; justify-content: space-between; }
   .profile-parts :is(button,.record-details summary) { font-size: 13px; padding-inline: 4px; gap: 3px; }
-  .profile-parts button { flex: 1 1 auto; justify-content: center; }
+  .profile-index button { flex: 1 1 auto; justify-content: center; }
   .profile-parts button small { display: none; }
-  .profile-parts .record-more { margin-left: 0; gap: 0; justify-content: center; }
-  .profile-page .profile-parts .record-more { justify-content: center; }
+  .profile-page .profile-parts .record-more {
+    flex: 1 0 100%;
+    margin: 0;
+    padding-inline: 6px;
+    gap: 0;
+    justify-content: space-between;
+    align-items: center;
+    border-top: 1px solid var(--line);
+  }
   .profile-page .profile-parts .record-more .record-facts { padding: 12px; }
-  .profile-page .profile-parts .record-details summary { padding-inline: 8px; }
+  .profile-page .profile-parts .record-details summary { padding-inline: 4px; gap: 5px; }
+  .profile-page .profile-parts .record-more:not(:has(.profile-hints)) { justify-content: flex-start; gap: 0 14px; }
   .profile-columns, .profile-archive { grid-template-columns: minmax(0,1fr); }
   .profile-family { grid-area: auto; }
   .profile-page .record-event { padding-left: 18px; }
   .profile-page .record-event-head h4 { font-size: 16px; }
   .profile-page .record-evidence .record-facts > div { grid-template-columns: minmax(0, 1fr); gap: 0; }
+}
+@media (max-width: 374px) {
+  .profile-page .profile-parts .record-more:has(.profile-hints + .profile-hints) .profile-hints svg {
+    display: none;
+  }
 }
 @media (max-width: 352px) {
   .profile-page .record-actions button { font-size: 13px; padding-inline: 2px; }

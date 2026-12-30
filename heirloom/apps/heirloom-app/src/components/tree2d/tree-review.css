@@ -24,7 +24,7 @@
   .review-coverage h3 { font-size: 21px; }
   .review-coverage strong { font-size: 28px; }
 }
-.tree-review .desk-content { scroll-padding-top: 0; }
+.tree-review .desk-content { scroll-padding-top: 8px; }
 .tree-review article .review-toggle { padding-inline: 10px; }
 .tree-review .compare-back { margin-inline: -7px 8px; }
 .tree-review .compare-link { margin-top: 6px; gap: 14px; }

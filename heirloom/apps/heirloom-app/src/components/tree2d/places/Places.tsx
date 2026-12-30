@@ -482,7 +482,7 @@ function Explorer({ people, unions, families, focusId, selectedId, onSelect, onP
         <p>{fr ? 'Les périodes se basent sur les années indiquées. Les événements sans année sont exclus par un filtre de dates.'
           : 'Date filters use the recorded years, including approximate years, and omit events without a year.'}</p>
         <details className="atlas-sources">
-          <summary>{fr ? 'Sources de la carte et des lieux' : 'Map and place sources'}</summary>
+          <summary className="record-disclosure">{fr ? 'Sources de la carte et des lieux' : 'Map and place sources'}</summary>
           <p>{fr ? 'Carte adaptée de Natural Earth. Lieux adaptés de GeoNames.' : 'Map adapted from Natural Earth. Places adapted from GeoNames.'}
             {' '}<a href="https://www.geonames.org/" rel="noopener noreferrer" target="_blank">GeoNames</a>
             {' · '}<a href="https://creativecommons.org/licenses/by/4.0/" rel="noopener noreferrer" target="_blank">CC BY 4.0</a>

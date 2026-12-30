@@ -270,7 +270,7 @@ export function PersonPanel({
           </select>
         </label>
         <details className="rounded-xl border border-stone-200/70 px-3 py-2 dark:border-stone-700/60">
-          <summary className="cursor-pointer select-none text-xs font-medium text-stone-500 marker:text-stone-400 dark:text-stone-400">
+          <summary className="record-disclosure select-none text-xs font-medium text-stone-500 dark:text-stone-400">
             {t('moreInfo')}
           </summary>
           <div className="mt-2 flex flex-col gap-2">
@@ -320,7 +320,7 @@ export function PersonPanel({
           </div>
         </details>
         <details className="rounded-xl border border-stone-200/70 px-3 py-2 dark:border-stone-700/60">
-          <summary className="cursor-pointer select-none text-xs font-medium text-stone-500 marker:text-stone-400 dark:text-stone-400">
+          <summary className="record-disclosure select-none text-xs font-medium text-stone-500 dark:text-stone-400">
             {t('contactL')}
           </summary>
           <div className="mt-2 flex flex-col gap-2">

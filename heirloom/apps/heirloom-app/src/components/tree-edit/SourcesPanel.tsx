@@ -204,10 +204,10 @@ export function SourcesPanel({ treeId, readOnly, isAdmin, openPerson, openUnion 
               key={source.id}
               className="source-entry rounded-xl bg-stone-50 p-3 text-sm dark:bg-stone-800/70"
             >
-              <div className="flex items-start justify-between gap-2">
+              <div className="source-heading">
+                <FontAwesomeIcon icon={icons.book} />
                 <div className="min-w-0">
-                  <p className="font-medium text-stone-800 dark:text-stone-100">
-                    <FontAwesomeIcon icon={icons.book} className="mr-1.5" />
+                  <p className="font-semibold text-[15px] leading-5 text-stone-800 dark:text-stone-100">
                     {source.title}
                   </p>
                   {source.author && (

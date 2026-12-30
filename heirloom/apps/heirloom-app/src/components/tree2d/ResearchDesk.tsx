@@ -265,7 +265,7 @@ export function ResearchDesk({ treeId, person, people, families, evidence, book,
               {(view === 'leads' || row.reason) && <p className="desk-reason">
                 {[view === 'leads' && row.context, row.reason].filter(Boolean).join(' · ')}</p>}
               {row.text && <p lang={starter.some(r => r.title === row.title) ? 'en' : undefined}>{row.text}</p>}
-              {!!row.credits?.length && <details><summary>{fr ? 'Provenance' : 'Credits'}{row.languages?.length ? ' · ' + row.languages.join(', ') : ''}</summary>
+              {!!row.credits?.length && <details><summary className="record-disclosure">{fr ? 'Provenance' : 'Credits'}{row.languages?.length ? ' · ' + row.languages.join(', ') : ''}</summary>
                 {row.credits.map((credit, ix) => <p key={ix}>{credit}</p>)}</details>}
               <div className="desk-actions">
                 {(view === 'matches' || view === 'library') &&

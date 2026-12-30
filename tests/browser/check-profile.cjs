@@ -179,6 +179,45 @@ async function gallery(page,panel,id,fr,fault,restoreImage){
   assert.doesNotMatch(await page.evaluate(()=>JSON.stringify([history.state,location.href,sessionStorage,localStorage])),
     /Garden party|Garden at dusk|\/api\/media\/|Fictional profile|archive\.example/);
 }
+async function profileLayout(panel, guest, width) {
+  const controls=panel.locator('.record-more :is(.profile-hints, summary)');
+  const rows=await controls.evaluateAll(items=>items.map(el=>{
+    const r=el.getBoundingClientRect();
+    return r.y+r.height/2;
+  }));
+  assert.equal(rows.length,guest?2:4);
+  assert(Math.abs(rows.at(-1)-rows.at(-2))<=1,width+' Contact wrapped away from Identity');
+  if(!guest)assert(Math.abs(rows[0]-rows[1])<=1,width+' split Research and Hints');
+  assert(await panel.locator('.record-details summary').evaluateAll(items=>items.every(el=>{
+    const after=getComputedStyle(el,'::after');
+    return after.content!=='none' && after.display!=='none' && getComputedStyle(el,'::before').content==='none';
+  })),width+' disclosures should have a trailing indicator');
+
+  // Measure the text itself. A citation can wrap onto several lines, and
+  // the page number can be indented inside a full-width block.
+  const issues=await panel.locator('.record-reference').evaluateAll(items=>{
+    const firstLine=el=>{
+      const range=document.createRange();
+      range.selectNodeContents(el);
+      return [...range.getClientRects()].find(rect=>rect.width && rect.height);
+    };
+    const size=el=>parseFloat(getComputedStyle(el).fontSize);
+    const issues=[];
+    for(const row of items){
+      const heading=row.querySelector('.record-citation, .record-source-title');
+      const label=heading.querySelector('span'), title=firstLine(label);
+      const book=heading.querySelector('svg').getBoundingClientRect();
+      if(!book.width || book.right>=title.left || Math.abs(book.y+book.height/2-title.y-title.height/2)>3)
+        issues.push('Book position for '+label.innerText);
+      for(const page of row.querySelectorAll('.record-page')){
+        if(Math.abs(firstLine(page).left-title.left)>1 || size(page)>=size(label) || size(label)-size(page)>3)
+          issues.push('Page text for '+label.innerText);
+      }
+    }
+    return issues;
+  });
+  assert.deepEqual(issues,[],width+' source layout');
+}
 async function exercise(browser, id, width, height, { guest=false, fr=false, dark=false, fault=false }={}) {
   const page = await browser.newPage({
     viewport: { width,height }, hasTouch: width <= 850, colorScheme: dark ? 'dark' : 'light',
@@ -260,7 +299,11 @@ async function exercise(browser, id, width, height, { guest=false, fr=false, dar
   await page.context().route('**/*', async route => {
     const req = route.request(), url = new URL(req.url()), p = url.pathname;
     if (url.origin!==origin) {errors.push('External request'); return route.abort();}
-    if (p === '/api/trees/sample/sources/usage') return route.fulfill({ json: [] });
+    if (p === '/api/trees/sample/sources/usage') return route.fulfill({json:[{id:'s2',count:2}]});
+    if (p === '/api/trees/sample/sources/s2/citations') return route.fulfill({json:{more:false,
+      entries:['Page 12, line 9','Archive-'+'1234567890'.repeat(9)].map((page,i)=>({
+        id:'cite'+i,personId:'A',eventId:'first',type:'BIRTH',dateValue:'14 MAR 1836',page,names:[person('A')],
+      }))}});
     if (p === '/api/auth/status') return route.fulfill({ json: { setupRequired: false, passkeysEnabled: false } });
     if (p==='/api/auth/me')return route.fulfill({json:{role:guest?'MEMBER':'ADMIN',...(guest && {treeRoles:{sample:'VIEWER'}}),id:'tester',email:'tester@example.invalid',displayName:'Tester'}});
     if (p.startsWith('/api/media/')){
@@ -370,7 +413,8 @@ async function exercise(browser, id, width, height, { guest=false, fr=false, dar
       // Inline URLs wrap within prose. Buttons and standalone links retain
       // the larger touch target. Closed details can retain layout boxes
       // for hidden descendants in Chromium. Only the summary is visible.
-      const visible=[...el.querySelectorAll('.record-profile :is(button,summary,a:not(.record-note-link)),.record-editor button')]
+      const visible=[...el.querySelectorAll(':scope.profile-page > .family-row button,'+
+        '.record-profile :is(button,summary,a:not(.record-note-link)),.record-editor button')]
         .filter(e=>e.getBoundingClientRect().width>0 && (!e.closest('details:not([open])') || e.matches('summary')));
       return {overflow:el.scrollWidth-el.clientWidth, short:visible.filter(n=>n.getBoundingClientRect().height <43.99 || n.getBoundingClientRect().width<43.99).map(n=>n.outerHTML.slice(0,84)),
         unlabeled:visible.filter(n=>!n.innerText.trim()&&!n.getAttribute('aria-label')&&!n.title&&!n.querySelector('img[alt]')).map(n=>n.outerHTML.slice(0,90))};
@@ -432,7 +476,19 @@ async function exercise(browser, id, width, height, { guest=false, fr=false, dar
   assert.match(await reference('Meeting minutes').innerText(),/Page 42/);
   assert.equal(await reference('Town archive').locator('a').getAttribute('href'),'https://town.example.invalid/index?book=2&page=6');
   assert.doesNotMatch(await panel.innerText(),/No further details recorded|Aucun détail supplémentaire/);
+  await wait(page);
+  await profileLayout(panel,guest,width);
   await fits();await snapshot('person');
+  if(id==='narrow'||id==='fr-phone'){
+    for(const testWidth of [320,390].filter(w=>w!==width)){
+      await page.setViewportSize({width:testWidth,height});
+      await wait(page);
+      await profileLayout(panel,guest,testWidth);
+      await fits();
+    }
+    await page.setViewportSize({width,height});
+    await wait(page);
+  }
   const cites=reference('Parish register').locator('button.record-citation[aria-expanded]');
   assert.equal(await cites.count(),2);
   assert.match(await cites.first().innerText(),/Notes/);
@@ -502,6 +558,16 @@ async function exercise(browser, id, width, height, { guest=false, fr=false, dar
   await rated.locator('button.record-citation').click();
   assert.equal(catalogReads(),fault?2:1,'Toggling references made extra catalogue requests');
   await reference('Meeting minutes').scrollIntoViewIfNeeded();
+  await page.locator('.profile-page[data-past-name] .profile-trail').waitFor();
+  assert(await panel.locator('.profile-trail').evaluate(el=>{
+    const bar=el.parentElement.getBoundingClientRect(), title=el.getBoundingClientRect();
+    const name=el.closest('aside').querySelector('.profile-name');
+    const back=el.parentElement.querySelector('.profile-return').getBoundingClientRect();
+    return (innerWidth>700 || (back.width>=44 && back.width<=48 && back.height>=44)) &&
+      el.textContent.includes(name.textContent) && el.scrollWidth<=el.clientWidth+1 && title.width>0 && title.top>=bar.top-1 &&
+      title.bottom<=bar.bottom+1 && bar.top>=-1 && bar.bottom<=innerHeight &&
+      parseFloat(getComputedStyle(el).fontSize)<parseFloat(getComputedStyle(name).fontSize);
+  }),id+' missing compact profile title after scrolling');
   await snapshot('references');
   const notes=panel.locator('.record-notes').filter({hasText:'Fictional profile'});
   assert.equal(await notes.locator('h4').innerText(),'Notes on the facts');
@@ -713,7 +779,24 @@ async function exercise(browser, id, width, height, { guest=false, fr=false, dar
   assert.equal(changes.at(-1).id,daughter.id);
   await close();
 
-  await byButton('Tree menu').click();await byButton('Sources').click();await byButton('Add a source').click();
+  await byButton('Tree menu').click();await byButton('Sources').click();
+  const source=panel.locator('.source-entry').filter({hasText:'Historical Society'});
+  await source.getByRole('button',{name:'2 citations · Parish register'}).click();
+  await source.getByText('Page 12, line 9',{exact:true}).waitFor();
+  assert(await source.evaluate(el=>{
+    const book=el.querySelector('.source-heading > svg').getBoundingClientRect();
+    const [title,author]=[...el.querySelectorAll('.source-heading p')].map(n=>n.getBoundingClientRect());
+    const [short,long]=el.querySelectorAll('.source-record');
+    const [event,page]=[...short.querySelectorAll('small')].map(n=>n.getBoundingClientRect());
+    const locator=long.querySelector('small:last-child');
+    return book.right<title.left && Math.abs(title.left-author.left)<=1 &&
+      Math.abs(book.top+book.height/2-title.top-title.height/2)<=3 &&
+      page.top>=event.bottom && Math.abs(page.left-event.left)<=1 && page.height<=event.height+1 &&
+      locator.offsetHeight>page.height+1 && [el,short,long,locator].every(n=>n.scrollWidth<=n.clientWidth+1);
+  }),id+' source heading, author or page locator misaligned');
+  await source.scrollIntoViewIfNeeded();
+  await snapshot('sources');
+  await byButton('Add a source').click();
   const title='School register';
   await panel.getByLabel('Title',{exact:true}).fill(title);
   await byButton('Save').click();await text(title).waitFor();

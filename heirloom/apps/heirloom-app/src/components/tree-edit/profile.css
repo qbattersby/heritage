@@ -77,17 +77,6 @@
   margin-inline-start: -10px;
 }
 .record-details summary { color: var(--muted); max-width: calc(100% + 20px); }
-.record-details summary::-webkit-details-marker { display: none; }
-.record-details summary::before {
-  content: '';
-  width: 7px;
-  height: 7px;
-  border-right: 1.5px solid currentColor;
-  border-bottom: 1.5px solid currentColor;
-  margin: 0 4px 0 2px;
-  transform: rotate(-45deg);
-}
-.record-details[open] summary::before { transform: rotate(45deg); }
 .record-facts { display: grid; gap: 8px; line-height: 1.4; font-size: 14px; }
 .record-facts > div { display: grid; grid-template-columns: minmax(0, 32%) minmax(0, 1fr); gap: 12px; }
 .record-facts dt { color: var(--muted); }
@@ -147,30 +136,59 @@
   font-size: 14px;
 }
 .record-source-status button { padding: 6px 10px; background: var(--soft); }
-.record-reference { margin-top: 8px; font-size: 14px; line-height: 1.45; }
-.record-source-title { display: flex; align-items: baseline; gap: 8px; font-weight: 500; }
-.record-source-title svg { width: 14px; }
-.record-source-title svg, .record-source-label, .record-page { color: var(--muted); font-weight: 400; }
-.record-page { display: block; padding-inline-start: 22px; margin-top: 2px; }
+.record-reference {
+  --book-width: 14px;
+  --source-gap: 9px;
+  --source-pad: 12px;
+  --source-inset: calc(var(--book-width) + var(--source-gap));
+  margin-top: 8px;
+  font-size: 14px;
+  line-height: 1.45;
+}
+.record-source-title { display: flex; align-items: flex-start; gap: var(--source-gap); font-weight: 500; }
+.record-reference :is(.record-source-title, .record-citation) > svg {
+  width: var(--book-width);
+  height: 14px;
+  margin-top: 3px;
+  color: var(--teal);
+}
+.record-source-label, .record-page { color: var(--muted); font-weight: 400; }
+.record-reference .record-page {
+  display: block;
+  padding-inline-start: var(--source-inset);
+  margin-top: 3px;
+  font-size: 13px;
+  line-height: 1.5;
+}
 .record-reference:has(.record-citation) { border-radius: 10px; background: var(--page); }
-.record-profile .record-citation { width: 100%; padding: 10px 12px; gap: 10px; }
+.record-profile .record-citation {
+  width: 100%;
+  align-items: flex-start;
+  line-height: 1.45;
+  padding: 12px var(--source-pad);
+  gap: var(--source-gap);
+}
+.record-reference:has(.record-page) .record-citation { padding-bottom: 4px; }
 .record-citation span { min-width: 0; }
-.record-citation small { display: block; margin-top: 2px; }
+.record-citation small { display: block; margin-top: 2px; font-size: 13px; }
 .record-citation .record-chevron {
   flex: none;
-  width: 9px;
-  height: 9px;
-  margin: -4px 3px 0 auto;
-  border-right: 2px solid currentColor;
-  border-bottom: 2px solid currentColor;
+  width: 8px;
+  height: 8px;
+  margin: 4px 3px 0 auto;
+  border-right: 1.5px solid currentColor;
+  border-bottom: 1.5px solid currentColor;
   transform: rotate(45deg);
 }
-.record-citation[aria-expanded=true] .record-chevron { margin-top: 4px; transform: rotate(225deg); }
+.record-citation[aria-expanded=true] .record-chevron { margin-top: 8px; transform: rotate(225deg); }
 .heirloom .family-drawer .record-citation:is(:focus-visible, [data-source-jump]:focus) {
   outline: 2px solid var(--focus);
   outline-offset: -2px;
 }
-.record-citation ~ .record-page { padding: 0 12px 10px; margin-top: 0; }
+.record-citation ~ .record-page {
+  padding: 0 var(--source-pad) 11px calc(var(--source-pad) + var(--source-inset));
+  margin-top: 0;
+}
 .record-evidence { margin: 0 12px; padding: 12px 0; border-top: 1px solid var(--line); }
 .record-source-notes h5 { font-weight: 600; margin-bottom: 4px; }
 .record-source-notes + .record-facts { margin-top: 12px; }

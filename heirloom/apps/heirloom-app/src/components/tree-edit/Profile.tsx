@@ -217,7 +217,7 @@ function Timeline({ catalogue, places, entries, eventId, openUnion, citations }:
             const expanded = active === citation.id && labels.length > 0;
             const name = citation.source.title?.trim() || t('citationsLabel');
             const hint = labels.slice(0, 2).join(' · ') + (labels.length > 2
-              ? ' · ' + (labels.length - 2) + (fr ? ' de plus' : ' more') : '');
+              ? ' · ' + (labels.length - 2) + (fr ? '\u00a0de\u00a0plus' : '\u00a0more') : '');
             return <div className="reference-row" key={citation.id}>
               <div className="record-reference" tabIndex={-1} ref={node => {
                 if (expanded) reference.current = node;
@@ -467,10 +467,11 @@ export function PersonProfile({ id, treeId, eventId, catalogue, onEdit, openPers
               e.currentTarget.focus({ preventScroll: true });
               onHints();
             }}>
-            <Icon name="hint" />{fr ? 'Ses indices' : 'Person hints'}
+            <Icon name="hint" /><span className="profile-wide">{fr ? 'Ses indices' : 'Person hints'}</span>
+            <span className="profile-short">{fr ? 'Indices' : 'Hints'}</span>
           </button>}
           <details className="record-details">
-            <summary>{t('identityLabel')}</summary>
+            <summary className="record-disclosure">{t('identityLabel')}</summary>
             <Facts rows={[
               [t('prefixL'), p.namePrefix], [t('firstNameL'), p.firstName], [t('lastNameL'), p.lastName],
               [t('suffixL'), p.nameSuffix], [t('maidenNameL'), p.birthName], [t('nicknameL'), p.nickname],
@@ -478,7 +479,7 @@ export function PersonProfile({ id, treeId, eventId, catalogue, onEdit, openPers
             ]} />
           </details>
           {(p.address || p.email || p.phone) && <details className="record-details">
-            <summary>{t('contactL')}</summary>
+            <summary className="record-disclosure">{t('contactL')}</summary>
             <Facts rows={[[t('addressL'), p.address && <MapLookup address value={p.address} />],
               [t('emailL'), p.email], [t('phoneL'), p.phone]]} />
           </details>}

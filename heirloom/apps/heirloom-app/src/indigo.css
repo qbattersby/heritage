@@ -271,7 +271,6 @@
   .heirloom .family-header .family-crumb { gap: 3px; }
   .heirloom .family-header .family-menu svg:first-child { width: 32px; height: 32px; padding: 7px; }
   .heirloom .family-header .family-menu .family-avatar { width: 32px; height: 32px; }
-  .heirloom .profile-page .record-more { width: 100%; }
   .heirloom .profile-page .record-more .profile-hints { min-height: 44px; padding-inline: 4px; font-size: 13px; }
 }
 @media (max-width: 375px) {
@@ -430,10 +429,9 @@
   }
   .heirloom .profile-page .profile-family {grid-area:1/2/span 2/3}
   .heirloom .profile-page .profile-archive {grid-column:1;grid-row:2}
-  .heirloom .profile-page .record-citation {padding:10px 14px}
+  .heirloom .profile-page .record-reference {--source-pad:14px}
   .heirloom .profile-page .record-citation small {display:inline;font-size:13.5px;margin-left:8px}
   .heirloom .profile-page .record-citation small::before {content:'·';margin-right:8px}
-  .heirloom .profile-page .record-citation~.record-page {padding:0 14px 11px 38px;margin-top:2px}
   .heirloom .profile-page .profile-family h4 {font-size:14px;letter-spacing:.01em;font-weight:500}
   .heirloom .profile-page .profile-columns>.record-timeline,
   .heirloom .profile-page .profile-columns .profile-archive>section {padding:30px clamp(30px,4vw,64px) 6px 0}

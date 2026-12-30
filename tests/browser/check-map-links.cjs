@@ -46,10 +46,13 @@ async function check(browser, fr, guest) {
         const style = getComputedStyle(el), rect = el.getBoundingClientRect();
         const label = el.querySelector('span'), pin = el.querySelector('svg[aria-hidden="true"]');
         const parent = el.parentElement.getBoundingClientRect();
+        const icon = pin.getBoundingClientRect(), line = label.getBoundingClientRect();
+        const firstLine = line.top + parseFloat(getComputedStyle(label).lineHeight) / 2;
         return parseFloat(style.paddingInlineStart) >= 8 && style.paddingInlineStart === style.paddingInlineEnd &&
           rect.height >= 44 && rect.width >= 44 && rect.left >= 0 && rect.right <= innerWidth + 1 &&
-          el.scrollWidth <= el.clientWidth + 1 && Math.abs(label.getBoundingClientRect().left - parent.left) <= 1 &&
-          pin?.getBoundingClientRect().width >= 14 && style.textDecorationLine === 'none' &&
+          el.scrollWidth <= el.clientWidth + 1 && Math.abs(icon.left - parent.left) <= 1 &&
+          icon.width >= 14 && icon.right < line.left && Math.abs(icon.top + icon.height / 2 - firstLine) <= 3 &&
+          style.textDecorationLine === 'none' &&
           (!matchMedia('(hover: hover)').matches || style.backgroundColor !== 'rgba(0, 0, 0, 0)');
       }), 'Locations need a visible pin, balanced hover and an aligned, unclipped label');
       if (text.includes('\n')) assert(await trigger.locator('span').evaluate(el =>

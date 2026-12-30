@@ -87,7 +87,8 @@ export function SourceUsage({ treeId, source, count, busy, openPerson, openUnion
           else if (row.unionId) openUnion(row.unionId, row.eventId);
         }}>
           <span>{names || (fr ? 'Union' : 'Family')}
-            <small>{[enumLabel('eventType', row.type, fr ? 'fr' : 'en'), row.dateValue, row.page].filter(Boolean).join(' · ')}</small>
+            <small>{[enumLabel('eventType', row.type, fr ? 'fr' : 'en'), row.dateValue].filter(Boolean).join(' · ')}</small>
+            {row.page && <small>{row.page}</small>}
           </span>
           <Icon name="next" />
         </button>;
