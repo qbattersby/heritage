@@ -45,7 +45,7 @@ async function run(engine, width, fr) {
     await button(page.locator('.family-current'), fr ? 'Profil' : 'Profile').click();
     const profile = page.locator('.profile-page');
     await profile.locator('.record-citation').first().filter({ hasText: /Notes/ }).waitFor();
-    const launch = button(profile, fr ? 'Copier et imprimer' : 'Copy and print');
+    const launch = button(profile, fr ? 'Options · Copier et imprimer' : 'More · Copy and print');
     const menu = page.locator('dialog.output-menu');
     const details = button(menu, fr ? 'Copier les détails de la personne' : 'Copy person details');
     const cite = button(profile, (fr ? 'Copier la citation' : 'Copy citation') + ' · Meadow register');

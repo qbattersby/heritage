@@ -19,6 +19,7 @@ export function RecordTools({ person, sources }: { person: Person; sources?: Cat
   const [paper, setPaper] = useState<{ Report: Paper; family: boolean }>();
   const [pending, setPending] = useState(false);
   const [failed, setFailed] = useState(false);
+  const label = fr ? 'Options' : 'More';
   const title = fr ? 'Copier et imprimer' : 'Copy and print';
   useLayoutEffect(() => {
     const dialog = menu.current;
@@ -46,9 +47,9 @@ export function RecordTools({ person, sources }: { person: Person; sources?: Cat
     } finally { setPending(false); }
   }
   return <>
-    <button type="button" className="profile-copy" aria-label={title} aria-haspopup="dialog" ref={trigger}
+    <button type="button" className="profile-copy" aria-label={label + ' · ' + title} aria-haspopup="dialog" ref={trigger}
       onClick={event => { event.currentTarget.focus({ preventScroll: true }); setOpen(true); }}>
-      <Icon name="more" /><span>{fr ? 'Options' : 'More'}</span>
+      <Icon name="more" /><span>{label}</span>
     </button>
     {createPortal(<>
       {open && <dialog ref={menu} aria-label={title} className="output-menu" onCancel={event => { event.preventDefault(); close(); }}>
