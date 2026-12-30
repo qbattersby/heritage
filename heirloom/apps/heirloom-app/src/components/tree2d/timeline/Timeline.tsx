@@ -1,4 +1,5 @@
 /* Heritage. AGPL-3.0-only. */
+import { exportCsv } from '../../../lib/csv';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { displayName, enumLabel } from '../../../lib/genealogy';
 import { useI18n } from '../../../lib/i18n';
@@ -99,6 +100,15 @@ export default function Timeline({ person, people, families, unions, evidence, v
     const spans = periods.length > 1 && rows.some(row => row.period && row.period.from !== row.period.to);
     return { rows, periods, missing, spans };
   }, [all, ids, filters.evidence, from, to, invalid, query, undated, columns]);
+  function download() {
+    exportCsv(fr ? 'chronologie.csv' : 'timeline.csv', [
+      fr ? ['Date inscrite', 'Personnes', 'Événement', 'Lieu', 'Citations', 'Fiche', 'Identifiant de l’événement']
+        : ['Recorded date', 'People', 'Event', 'Place', 'Citations', 'Record ID', 'Event ID'],
+      ...rows.map(({ event, id, name, label }) => [
+        event.dateValue ?? '', name, label, event.place ?? '', event.citations.length, id, event.id,
+      ]),
+    ]);
+  }
   const max = Math.max(...periods.map(p => p.count), 1);
   const number = Math.min(page, Math.max(0, Math.ceil(rows.length / pageSize) - 1));
   const visible = rows.slice(number * pageSize, (number + 1) * pageSize);
@@ -181,6 +191,10 @@ export default function Timeline({ person, people, families, unions, evidence, v
             </figure>}
             <div className="timeline-summary" tabIndex={-1} ref={summary} aria-live="polite">
               <strong>{count(rows.length)}</strong>
+              {!!rows.length && <button type="button" className="timeline-export" onClick={download}
+                aria-label={fr ? 'Télécharger tous les résultats en CSV' : 'Download all results as CSV'}>
+                <Icon name="download" />CSV
+              </button>}
               {rows.length > pageSize && <span>{number * pageSize + 1}–{number * pageSize + visible.length}</span>}
             </div>
             {!rows.length ? <div className="timeline-empty">

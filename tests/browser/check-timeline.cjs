@@ -5,6 +5,9 @@ const { chromium, webkit } = require('playwright');
 const { createPreview, previewDist } = require('../preview/server.cjs');
 const { period, overlaps, intervals } = require('../../heirloom/apps/heirloom-app/src/components/tree2d/timeline/years.ts');
 
+const { csvText } = require('../../heirloom/apps/heirloom-app/src/lib/csv.ts');
+assert.equal(csvText([[' ~', '=2+2', '\t@cmd', 'A, "B"\nC', 'Émilie', 0]]),
+  '\uFEFF" ~","\'=2+2","\'\t@cmd","A, ""B""\nC","Émilie","0"\r\n');
 const dist = previewDist(process.argv[2]);
 const button = (host, name) => host.getByRole('button', { name, exact: typeof name === 'string' });
 const dates = ['14 MAR 1930', '1930-03-15', 'NOV 1930', 'ABT 1931', 'BEF 1940', 'AFT 1941'].map(period);
@@ -70,6 +73,14 @@ async function check(browser, width, fr = false, mode = 'owner') {
     if (process.env.TIMELINE_SHOTS) await page.screenshot({ path: process.env.TIMELINE_SHOTS + '/' + width + '-' + name + '.png' });
   };
   const timeline = page.locator('dialog.family-timeline');
+  async function download() {
+    const result = page.waitForEvent('download');
+    await button(timeline, fr ? 'Télécharger tous les résultats en CSV' : 'Download all results as CSV').click();
+    const file = await result;
+    const text = require('node:fs').readFileSync(await file.path(), 'utf8');
+    await file.delete();
+    return text;
+  }
   const search = timeline.getByRole('searchbox');
   const list = timeline.locator('li button');
   const branch = timeline.getByRole('combobox', {name: fr ? 'Branche' : 'Branch', exact: true });
@@ -124,6 +135,10 @@ async function check(browser, width, fr = false, mode = 'owner') {
       return;
     }
     assert.equal(await list.count(), 30);
+    const exported = await download();
+    assert.equal(exported.trim().split('\r\n').length, 57);
+    assert.match(exported, /Billie Reed/);
+    assert.match(exported, /ABT 1899/);
     assert.match(await list.first().innerText(), /Julien Porter/);
     assert.match(await list.nth(1).innerText(), /ABT 1899/);
     await button(timeline, fr ? 'Suivante' : 'Next').click();
@@ -149,6 +164,9 @@ async function check(browser, width, fr = false, mode = 'owner') {
     await search.fill('montreal');
     await timeline.getByRole('combobox', { name: 'Citations', exact: true }).selectOption('cited');
     await capture('filtered');
+    const matches = await download();
+    assert.match(matches, /August Reed & Émilie Porter/);
+    assert.doesNotMatch(matches, /Billie Reed/);
     const marriage = list.filter({ hasText: 'August Reed & Émilie Porter' });
     assert.equal(await marriage.count(), 1);
     assert.deepEqual(calls, ['TreeCanvas', 'TreeResearch']);
