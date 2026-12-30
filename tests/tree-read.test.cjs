@@ -8,7 +8,7 @@ const apps = path.resolve(__dirname, '../heirloom/apps');
 const gql = require('../.build/graphql');
 const schemaText = fs.readFileSync(path.join(apps, 'heirloom-api/schema.gql'), 'utf8');
 const {TreeCanvas, Trees} = require('../heirloom/apps/heirloom-api/src/auth/viewer-queries.json');
-const {install, RESEARCH} = require('../heirloom/apps/heirloom-api/tree-read.cjs');
+const {install, RESEARCH, canvas} = require('../heirloom/apps/heirloom-api/tree-read.cjs');
 
 // Supply rows in storage order, deliberately different from ID order.
 function rows(tree) {
@@ -128,6 +128,15 @@ test('the pinned canvas preserves first dates, relationship ordering and nested 
   assert.deepEqual(family.partners.map(p => p.id), ['a1','a3','a2']);
   assert.deepEqual(family.children.map(c => [c.__typename,c.person.id]), [['UnionChild','a5'],['UnionChild','a4']]);
   assert.deepEqual([empty.id,empty.date,empty.dissolved,empty.partners,empty.children], ['au1',null,false,[],[]]);
+});
+
+test('the fast path returns exactly the same fields, order and types as TreeCanvas', async () => {
+  const {run, db} = setup();
+  for (const id of ['a', 'b']) {
+    const {data} = await run(TreeCanvas, [id], id);
+    const {persons, unions} = data.tree;
+    assert.deepEqual(await canvas(db, id), JSON.parse(JSON.stringify({persons, unions})));
+  }
 });
 
 test('one reused document honors independent roots, identity, revocation and empty grants', async () => {

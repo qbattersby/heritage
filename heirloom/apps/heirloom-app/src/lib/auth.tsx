@@ -13,6 +13,7 @@ export interface AuthUser {
   email: string;
   displayName: string | null;
   role: 'ADMIN' | 'MEMBER';
+  canvasVersion?: number;
   treeRoles?: Record<string, TreeRole>;
 }
 

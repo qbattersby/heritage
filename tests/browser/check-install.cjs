@@ -93,12 +93,20 @@ async function recordTools(api, { sharedId, personId, filePath }, actor) {
   check((await marks.json())[0]?.personId === personId && (await scan.json()).value?.text === 'Folio 22', 'Saved records missing.');
 }
 
+async function compareCanvas(api, id) {
+  const standard = await data(api, viewerQueries.TreeCanvas, { id });
+  const response = await expectStatus(await api.post(`/api/trees/${id}/canvas`), 200, 'Tree snapshot');
+  check(response.headers()['cache-control'] === 'private, no-store', 'Snapshot could be cached.');
+  check(require('node:util').isDeepStrictEqual((await response.json()).data, standard), 'Snapshot differs from GraphQL.');
+}
+
 async function readFixture(api) {
   const { trees } = await data(api, viewerQueries.Trees);
   const shared = trees.find(tree => tree.name === sharedName);
   const restricted = trees.find(tree => tree.name === privateName);
   check(trees.length === 2 && shared && restricted, 'The owner did not receive the two synthetic trees.');
   check(shared.persons.length === 1 && restricted.persons.length === 2, 'Synthetic person counts differ.');
+  await compareCanvas(api, restricted.id);
   const personId = shared.persons[0].id;
   const { person } = await data(api, viewerQueries.PersonDetail, { id: personId });
   check(`${person.firstName} ${person.lastName}` === personName, 'The browser-created person is missing.');
@@ -138,6 +146,7 @@ async function compareMedia(api, path) {
 
 async function checkRevoked(viewer, fixture) {
   const { sharedId, personId, filePath } = fixture;
+  await expectStatus(await viewer.post(`/api/trees/${sharedId}/canvas`), 403, 'Revoked snapshot');
   await denied(viewer, viewerQueries.TreeCanvas, { id: sharedId }, 'Revoked tree read');
   await denied(viewer, viewerQueries.PersonDetail, { id: personId }, 'Revoked direct person read');
   await expectStatus(await viewer.get(filePath), 403, 'Revoked media download');
@@ -202,9 +211,12 @@ async function install({ owner, viewer, guest, origin, setupCode, email, viewerE
 
   phase = 'browser-only printed text under the nginx worker policy';
   const scan = await owner.newPage();
+  const snapshots = [];
+  scan.on('response', r => { if (r.url().endsWith(sharedPath + '/canvas')) snapshots.push(r.status()); });
   try {
     await require('./check-ocr.cjs').checkReader(scan, origin + sharedPath, fixture.filePath);
   } finally { await scan.close(); }
+  check(snapshots.includes(200), 'The signed-in browser did not load the fast snapshot.');
   await recordTools(owner.request, fixture, ownerId);
 
   phase = 'read-only invitation and viewer browser';
@@ -254,6 +266,9 @@ async function install({ owner, viewer, guest, origin, setupCode, email, viewerE
   }), 401, 'Request with identity headers but no session');
   await expectStatus(await owner.request.post(`/api/trees/${sharedId}/share`), 404, 'Public share creation route');
   await expectStatus(await guest.get(`/api/public/trees/${sharedId}`), 404, 'Public tree route');
+  await compareCanvas(viewer.request, sharedId);
+  await expectStatus(await guest.post(`/api/trees/${sharedId}/canvas`), 401, 'Anonymous snapshot');
+  await expectStatus(await viewer.request.post(`/api/trees/${privateId}/canvas`, { data: { id: sharedId } }), 403, 'Foreign snapshot');
   await denied(viewer.request, viewerQueries.TreeCanvas, { id: privateId }, 'Foreign tree read');
   await denied(viewer.request, viewerQueries.PersonDetail, { id: fixture.importedPersonId }, 'Foreign direct person read');
   await denied(viewer.request, viewerQueries.UnionDetail, { id: fixture.privateUnionId }, 'Foreign direct union read');

@@ -45,17 +45,20 @@ async function listByTree(db, treeIds) {
 async function persons(db, treeId) {
   // Keep the loader's full sort before projecting the permitted columns.
   // Narrowing it first changes the tie order and moves branches between visits.
-  const rows = await db.$queryRaw`
+  const [rows, lifeEvents] = await Promise.all([
+    db.$queryRaw`
     WITH ordered AS MATERIALIZED (
       SELECT * FROM "Person" WHERE "treeId" = ${treeId}
       ORDER BY "lastName" ASC, "firstName" ASC
     )
-    SELECT id, "firstName", "lastName", sex::text, "photoMediaId" FROM ordered`;
-  const events = group(await db.$queryRaw`
+    SELECT id, "firstName", "lastName", sex::text, "photoMediaId" FROM ordered`,
+    db.$queryRaw`
     SELECT e."personId", e.type::text, e."dateValue"
     FROM "Event" e JOIN "Person" p ON p.id = e."personId"
     WHERE p."treeId" = ${treeId} AND e.type IN ('BIRTH','DEATH','BURIAL','CREMATION')
-    ORDER BY e."dateSort" ASC, e."createdAt" ASC`, 'personId');
+    ORDER BY e."dateSort" ASC, e."createdAt" ASC`,
+  ]);
+  const events = group(lifeEvents, 'personId');
   return rows.map(({id, firstName, lastName, sex, photoMediaId}) => {
     const list = events.get(id) || [];
     return {
@@ -92,6 +95,23 @@ async function unions(db, treeId) {
     row[ready] = true;
   }
   return rows;
+}
+
+// A fixed projection avoids running GraphQL field resolution on every node.
+// Copy only the fields in the public TreeCanvas contract, even if the readers
+// gain extra columns later. Never share rows or session state across requests.
+async function canvas(db, treeId) {
+  const [people, families] = await Promise.all([persons(db, treeId), unions(db, treeId)]);
+  const ref = ({id}) => ({id, __typename:'Person'});
+  return {
+    persons: people.map(({id, firstName, lastName, sex, photoMediaId, birthDate, deceased}) =>
+      ({id, firstName, lastName, sex, photoMediaId, birthDate, deceased, __typename:'Person'})),
+    unions: families.map(({id, type, dissolved, date, partners, children}) => ({
+      id, type, dissolved, date, partners:partners.map(ref),
+      children:children.map(({person}) => ({person:ref(person), __typename:'UnionChild'})),
+      __typename:'Union',
+    })),
+  };
 }
 
 // One optional read for Places, advanced search and the fan evidence lens.
@@ -231,5 +251,5 @@ async function bootstrap() {
   install(app.get(GraphQLSchemaHost).schema, db, require('graphql'));
   await app.listen(process.env.BACKEND_PORT ?? 3000);
 }
+module.exports = { canvas, CANVAS, LIST, RESEARCH, persons, unions, listByTree, install, bootstrap };
 if (require.main === module) void bootstrap();
-module.exports = { CANVAS, LIST, RESEARCH, persons, unions, listByTree, install, bootstrap };

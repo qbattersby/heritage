@@ -132,6 +132,7 @@ heirloom/apps/heirloom-api/src/sources/source-usage.controller.ts
 heirloom/apps/heirloom-api/src/sources/sources.module.ts
 heirloom/apps/heirloom-api/src/sources/sources.resolver.ts
 heirloom/apps/heirloom-api/src/sources/sources.service.ts
+heirloom/apps/heirloom-api/src/trees/canvas.controller.ts
 heirloom/apps/heirloom-api/src/trees/dto/tree.inputs.ts
 heirloom/apps/heirloom-api/src/trees/models/tree.model.ts
 heirloom/apps/heirloom-api/src/trees/trees.module.ts

@@ -68,7 +68,7 @@ export class AuthService {
       select: { treeId: true, role: true },
       orderBy: { treeId: 'asc' },
     });
-    return { ...this.safe(user), treeRoles: Object.fromEntries(trees.map(m => [m.treeId, m.role])) };
+    return { ...this.safe(user), canvasVersion: 1, treeRoles: Object.fromEntries(trees.map(m => [m.treeId, m.role])) };
   }
 
   async accountSecurity(cookies: Cookies, userId: string, currentPassword: string, newPassword?: string) {

@@ -387,6 +387,9 @@ function TreeBrowser({ id }: { id: string }) {
   // into the editor cache blocks the tab, including during profile reads.
   const { data, loading, refetch, error } = useQuery(TREE_CANVAS, {
     variables: { id }, fetchPolicy: 'no-cache',
+    // Keep Apollo refetches and the regular GraphQL path for older servers.
+    context: user?.canvasVersion === 1 && /^[a-z0-9_-]+$/i.test(id)
+      ? { uri: '/api/trees/' + id + '/canvas' } : undefined,
   });
   const [deletePerson] = useMutation(DELETE_PERSON);
   const {
