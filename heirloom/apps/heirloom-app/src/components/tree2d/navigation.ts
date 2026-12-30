@@ -28,7 +28,7 @@ export type FanCamera = {
 export type View = 'family' | 'tree' | 'fan' | 'pedigree' | 'places';
 // A gallery is one visit. Paging replaces the current photo in this private
 // tab's history, so one Back always returns to the same open profile.
-export type Popup = 'find' | 'more' | 'guide' | 'hints' | 'personHints' | 'revisions' | { research: TaskVisit } | 'pick' | 'list' | 'options' | 'about' | 'filters' | { photo: string } | { timeline: TimelineVisit } | { review: ReviewVisit } | { library: LibraryVisit } | null;
+export type Popup = 'find' | 'more' | 'guide' | 'hints' | 'personHints' | 'revisions' | { research: TaskVisit } | 'pick' | 'pickTarget' | 'list' | 'options' | 'about' | 'filters' | { photo: string } | { timeline: TimelineVisit } | { review: ReviewVisit } | { library: LibraryVisit } | null;
 type Stop = {
   id: string; camera: Camera; fan: FanCamera | null; pedigree: FanCamera | null;
   places: PlaceCamera | null; forPerson?: string; family: number; fanGen: number;
@@ -193,11 +193,11 @@ export function useTreeNavigation(treeId: string) {
     move({ selected, panel: null }, !!place.selected);
   }
 
-  function setConnection(from: string) {
+  function setConnection(from: string | undefined, id: string) {
     if (!isActive() || place.panel?.kind !== 'connect') return;
-    const panel = { ...place.panel, from };
+    const panel = { ...place.panel, from, id };
     const base = place.previous && cache.get(place.previous);
-    if (place.popup === 'pick' && place.previous && base) {
+    if ((place.popup === 'pick' || place.popup === 'pickTarget') && place.previous && base) {
       remember(cache, place.previous, { ...base, panel });
       return retreat(1);
     }

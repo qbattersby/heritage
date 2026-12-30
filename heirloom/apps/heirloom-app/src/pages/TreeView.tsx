@@ -22,7 +22,7 @@ import { TreeIdentity, isReference, treeAccess } from '../components/tree2d/Tree
 import { HintReview, type Decisions } from '../components/tree2d/HintReview';
 import type { Book } from '../components/tree2d/notebook';
 import { TreeGuide } from '../components/tree2d/TreeGuide';
-import { Finder, Connection } from '../components/tree2d/Finder';
+import { Finder } from '../components/tree2d/Finder';
 import { Pedigree } from '../components/tree2d/Pedigree';
 import { Family } from '../components/tree2d/Family';
 import { rememberPortrait, returnToTree } from '../components/tree2d/motion';
@@ -87,6 +87,12 @@ const SourcesPanel = lazy(() => import('../components/tree-edit/SourcesPanel').t
   default: function SourcesUnavailable() {
     const { lang } = useI18n();
     return <p role="alert">{lang === 'fr' ? 'Sources indisponibles. Rechargez la page.' : 'Sources unavailable. Reload the page.'}</p>;
+  },
+})));
+const Relationship = lazy(() => import('../components/tree2d/Relationship').catch(() => ({
+  default: function Unavailable() {
+    const fr = useI18n().lang === 'fr';
+    return <p role="alert">{fr ? 'Lien de parenté indisponible.' : 'Relationship calculator unavailable.'}</p>;
   },
 })));
 const ResearchDesk = lazy(() => import('../components/tree2d/ResearchDesk').then(module => ({ default: module.ResearchDesk })).catch(() => ({
@@ -627,7 +633,7 @@ function TreeBrowser({ id }: { id: string }) {
   const title = panel?.kind === 'members' ? t('membersTitle')
     : panel?.kind === 'sources' ? t('sourcesTitle')
     : panel?.kind === 'add' ? t('addPerson')
-    : panel?.kind === 'connect' ? fr ? 'Lien de parenté' : 'How you’re connected'
+    : panel?.kind === 'connect' ? fr ? 'Lien de parenté' : 'Relationship calculator'
     : panel?.kind === 'union' || panel?.kind === 'editUnion' ? t('unionLabel')
     : panel && 'id' in panel ? displayName(people.get(panel.id)) || unnamed : '';
 
@@ -1087,12 +1093,14 @@ function TreeBrowser({ id }: { id: string }) {
           {panel.kind === 'union' && <UnionProfile key={panel.id} id={panel.id} treeId={id} catalogue={evidence?.data}
             eventId={panel.eventId} openPerson={pid => profile(pid)} openUnion={union}
             onEdit={canEdit ? () => setPanel({ kind: 'editUnion', id: panel.id }) : undefined} />}
-          {panel.kind === 'connect' && <Connection key={panel.id} target={panel.id} directory={directory}
-            picking={popup === 'pick'} setPicking={open => setPopup(open ? 'pick' : null)}
-            recent={recent} onFrom={setConnection}
-            from={panel.from && people.has(panel.from) ? panel.from :
-              selfId && selfId !== panel.id ? selfId : current?.id !== panel.id ? current?.id : previousPerson?.id}
-            onProfile={profile} onUnion={union} />}
+          {panel.kind === 'connect' && <Suspense fallback={<p role="status">{fr ? 'Chargement…' : 'Loading…'}</p>}>
+            <Relationship target={panel.id} directory={directory}
+              picking={popup === 'pick' || popup === 'pickTarget' ? popup : null} setPicking={setPopup}
+              recent={recent} onPair={setConnection}
+              from={panel.from && people.has(panel.from) ? panel.from :
+                selfId && selfId !== panel.id ? selfId : current?.id !== panel.id ? current?.id : previousPerson?.id}
+              onProfile={profile} onUnion={union} />
+          </Suspense>}
           {isAdmin && panel.kind === 'members' && <MembersPanel treeId={id} />}
           {panel.kind === 'sources' && <Suspense fallback={<p role="status">{fr ? 'Chargement…' : 'Loading…'}</p>}>
             <SourcesPanel treeId={id} readOnly={!canEdit} isAdmin={isAdmin} openPerson={profile} openUnion={union} />

@@ -474,23 +474,8 @@
 .person-result strong { font-size: 16px; font-weight: 620; }
 .person-result strong span { font-size: 14px; color: var(--muted); margin-left: 4px; font-weight: 500; }
 .person-result small { margin-top: 3px; line-height: 1.35; }
-.connection > p { margin: 12px 0; color: var(--muted); font-size: 15px; }
-.connection strong { color: var(--ink); }
-.connection-from, .connection-person {
-  display: flex; width: 100%; align-items: center; gap: 10px; min-height: 52px;
-  background: var(--page); padding: 10px 12px; border: 1px solid var(--line); text-align: left;
-  border-radius: 12px; font-size: 15px; font-weight: 600;
-}
-.connection-from { border-color: var(--edge); background: var(--panel); }
-.connection-from small { margin-left: auto; font-size: 14px; color: var(--teal); }
-.connection-link {
-  display: flex; align-items: center; gap: 10px; color: var(--teal); font-size: 14px;
-  margin-left: 30px; border-left: 2px solid var(--node); padding: 8px 12px;
-}
-.connection-link strong { font-weight: 600; }
 @media (hover: hover) {
-  .connection button:hover, .family-crumb .family-home:hover { background-color: var(--soft); }
-  .connection-link:hover { text-decoration: underline; }
+  .family-crumb .family-home:hover { background-color: var(--soft); }
 }
 @media (max-width: 1150px) {
   .family-heading { gap: 8px; }

@@ -592,6 +592,74 @@ async function selectionBar(page, base) {
   await page.close();
 }
 
+async function relationship(page, base, fr) {
+  const width = page.viewportSize().width;
+  await page.setViewportSize({ width, height: width > 1000 ? 1000 : 844 });
+  if (fr) await page.addInitScript(() => localStorage.setItem('heirloom-theme', 'dark'));
+  const operations = [], workers = [];
+  page.on('worker', worker => workers.push(worker.url()));
+  page.on('request', request => {
+    if (request.url() === base + '/graphql') operations.push(request.postDataJSON().operationName);
+  });
+  // Exercise the worker path with synthetic unrelated people on a narrow layout.
+  if (width === 320) await page.route('**/graphql', async route => {
+    const response = await route.fetch();
+    const json = await response.json();
+    const persons = json.data.tree.persons;
+    for (let i = 0; i < 500; i++) persons.push({ ...persons[0], id: 'synthetic' + i, firstName: 'Test' });
+    return route.fulfill({ response, json });
+  });
+  await page.goto(base + '/trees/sample');
+  await page.locator('.family-close').waitFor();
+  await page.locator('.person-connect').click();
+  const panel = page.locator('.connection');
+  const summary = panel.locator('.connection-summary');
+  const search = page.locator('dialog.people-search input');
+  async function choose(side, name) {
+    const endpoint = panel.locator('.connection-' + side);
+    await endpoint.press('Enter');
+    await search.fill(name);
+    await search.press('Enter');
+    await search.waitFor({ state: 'detached' });
+    await paint(page);
+    assert(await endpoint.evaluate(el => el === document.activeElement), 'Picker focus lost');
+  }
+  await choose('from', 'Arlo Reed');
+  await choose('to', 'emilie porter');
+  await summary.getByText(fr ? 'Grand-mère' : 'Grandmother', { exact: true }).waitFor();
+  assert.equal(await panel.locator('.connection-person').count(), 3);
+  assert(await panel.evaluate(el => [el, ...el.querySelectorAll('button')].every(n =>
+    n.scrollWidth <= n.clientWidth + 1 && n.getBoundingClientRect().height >= 44)));
+  if (process.env.RELATIONSHIP_SHOTS) {
+    await panel.evaluate(el => Promise.all([...el.querySelectorAll('img')].map(img => img.decode())));
+    await page.screenshot({ path: process.env.RELATIONSHIP_SHOTS + '/' + width + '.png' });
+  }
+  const swap = button(panel, fr ? 'Inverser les personnes' : 'Swap people');
+  await swap.press('Enter');
+  await summary.getByText(fr ? 'Petit-fils' : 'Grandson', { exact: true }).waitFor();
+  assert(await swap.evaluate(el => el === document.activeElement));
+  await choose('to', 'emilie porter');
+  assert.match(await summary.innerText(), fr ? /même personne/ : /same person/);
+  await choose('to', 'emery alone');
+  assert.match(await summary.innerText(), fr ? /Aucun lien/ : /No recorded path/);
+  await choose('from', 'ira reed');
+  await choose('to', 'bea hawthorne');
+  await summary.getByText(fr ? 'Cousine germaine' : 'First cousin', { exact: true }).waitFor();
+  await choose('from', 'August 1960');
+  await summary.getByText(fr ? 'Petite-fille' : 'Granddaughter', { exact: true }).waitFor();
+  await choose('from', 'mina reed');
+  await summary.getByText(fr ? 'Petite-nièce' : 'Great-niece', { exact: true }).waitFor();
+  await panel.locator('.connection-to').click();
+  await search.waitFor();
+  await page.goBack();
+  await search.waitFor({ state: 'detached' });
+  assert.match(await summary.innerText(), /Bea Hawthorne/);
+  assert.deepEqual(operations, ['TreeCanvas']);
+  if (width === 320) assert(workers.some(url => url.includes('kinship')));
+  assert(!await page.evaluate(() => /Reed|Hawthorne|Porter/.test(JSON.stringify([history.state, location.href, localStorage]))));
+  await page.close();
+}
+
 async function check(browser, guest) {
   const server = createPreview({ dist, guest });
   server.listen(0, '127.0.0.1');
@@ -612,6 +680,8 @@ async function check(browser, guest) {
     return page;
   }
   try {
+    if (browser.browserType() === chromium) await relationship(await open(guest ? 320 : 1400, 'en-CA'), base, false);
+    else if (guest) await relationship(await open(390), base, true);
     await lesson(await open(guest ? 320 : 1280), base, guest);
     await lineage(await open(390), base, guest);
     if (guest) await reader(await open(375), base);

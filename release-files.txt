@@ -213,6 +213,7 @@ heirloom/apps/heirloom-app/src/components/tree2d/Landscape.tsx
 heirloom/apps/heirloom-app/src/components/tree2d/Library.tsx
 heirloom/apps/heirloom-app/src/components/tree2d/Pedigree.tsx
 heirloom/apps/heirloom-app/src/components/tree2d/PersonCard.tsx
+heirloom/apps/heirloom-app/src/components/tree2d/Relationship.tsx
 heirloom/apps/heirloom-app/src/components/tree2d/ResearchDesk.tsx
 heirloom/apps/heirloom-app/src/components/tree2d/ResearchTasks.tsx
 heirloom/apps/heirloom-app/src/components/tree2d/TreeCanvas.tsx
@@ -254,6 +255,7 @@ heirloom/apps/heirloom-app/src/components/tree2d/places/places.css
 heirloom/apps/heirloom-app/src/components/tree2d/places/places.worker.ts
 heirloom/apps/heirloom-app/src/components/tree2d/places/records.ts
 heirloom/apps/heirloom-app/src/components/tree2d/record-library.css
+heirloom/apps/heirloom-app/src/components/tree2d/relationship.css
 heirloom/apps/heirloom-app/src/components/tree2d/research-desk.css
 heirloom/apps/heirloom-app/src/components/tree2d/research-tasks.css
 heirloom/apps/heirloom-app/src/components/tree2d/research.ts

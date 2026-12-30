@@ -5,7 +5,6 @@ import { useI18n } from '../../lib/i18n';
 import { Icon } from '../Header';
 import { normalize, year, type FamilyIndex } from './directory';
 import { Portrait, shortDate } from './PersonCard';
-import { connection } from './connection';
 import type { TreePerson } from './layout';
 import { useAtlas, words as placeWords } from './places/records';
 import type { PlaceResolution } from './places/geography';
@@ -194,40 +193,4 @@ export function Finder({ directory, recent = [], onChoose, onClose, evidence, co
       </div>
     </dialog>
   );
-}
-
-export function Connection({ target, from: start, directory, recent, picking, setPicking, onFrom, onProfile, onUnion }: {
-  target: string; from?: string; directory: Directory;
-  recent: string[]; onFrom(id: string): void; onProfile(id: string): void; onUnion(id: string): void;
-  picking: boolean; setPicking(open: boolean): void;
-}) {
-  const { people, families } = directory;
-  const fr = useI18n().lang === 'fr';
-  const path = useMemo(() => start ? connection(people, families, start, target) : [], [people, families, start, target]);
-  const via = fr ? { parent: 'Parent', child: 'Enfant', partner: 'Partenaire' } :
-    { parent: 'Parent', child: 'Child', partner: 'Partner' };
-  const describe = (id: string) => [displayName(people.get(id)), shortDate(people.get(id)?.birthDate, fr)].filter(Boolean).join(' · ');
-  return <div className="connection">
-    <p>{fr ? 'Lien avec ' : 'Connection to '}<strong>{describe(target)}</strong></p>
-    <button className="connection-from" onClick={() => setPicking(true)} aria-haspopup="dialog">
-      <Icon name="search" />{start ? describe(start) : fr ? 'Choisir une autre personne' : 'Choose another person'}
-      {start && <small>{fr ? 'Modifier' : 'Change'}</small>}
-    </button>
-    {picking && <Finder connecting directory={directory} recent={recent} onClose={() => setPicking(false)} onChoose={onFrom} />}
-    {start && !path.length && <p role="status">{fr ? 'Aucun lien enregistré entre ces personnes.' : 'No recorded path connects these people.'}</p>}
-    {path.length === 1 && <p>{fr ? 'Vous avez choisi la même personne.' : 'You chose the same person.'}</p>}
-    {path.length > 1 && <>
-      <p>{fr ? 'Un chemin parmi les liens enregistrés. Chaque étape décrit la personne suivante.' :
-        'One path through the recorded family. Each step describes the next person.'}</p>
-      <ol>{path.map(step => <li key={step.id}>
-        {step.via && <button className="connection-link" onClick={() => onUnion(step.union!)}>
-          <strong>{via[step.via]}</strong> {fr ? 'Voir le lien' : 'View family record'}
-        </button>}
-        <button className="connection-person" onClick={() => onProfile(step.id)}>
-          <Portrait person={people.get(step.id)!} />
-          <span>{describe(step.id)}</span>
-        </button>
-      </li>)}</ol>
-    </>}
-  </div>;
 }

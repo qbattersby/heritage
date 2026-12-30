@@ -1,0 +1,38 @@
+/* Heritage. AGPL-3.0-only. */
+.connection { overflow-wrap: anywhere; }
+.connection-pair { display: grid; grid-template-columns: minmax(0, 1fr) 44px; gap: 8px; align-items: center; }
+.connection-from, .connection-to, .connection-person {
+  display: flex; width: 100%; align-items: center; gap: 10px; min-height: 52px;
+  background: var(--panel); padding: 10px 12px; border: 1px solid var(--edge); text-align: left;
+  border-radius: 12px; font-size: 15px; font-weight: 600;
+}
+.connection-pair button > span:first-child { min-width: 36px; font-weight: 500; font-size: 14px; color: var(--muted); }
+.connection button svg { flex: none; margin-left: auto; color: var(--teal); }
+.connection-swap {
+  display: grid; place-items: center; grid-column: 2; grid-row: 1 / 3; border-radius: 50%;
+  background: var(--paper); border: 1px solid var(--edge);
+}
+.connection .connection-swap svg { margin: 0; }
+.connection-swap:disabled { opacity: .5; }
+.connection-summary { background: var(--paper); padding: 16px 18px; margin-top: 16px; border-radius: 12px; }
+.connection-summary p, .connection > p { color: var(--muted); font-size: 14px; line-height: 1.45; }
+.connection-summary strong { font-weight: 650; color: var(--brass); }
+.family-drawer .connection-summary h3 { margin-block: 4px; font: 500 28px/1.15 var(--display-face); letter-spacing: -.025em; }
+.connection > p { margin-block: 14px; }
+.connection-person { border-color: var(--line); }
+.connection-link {
+  display: flex; align-items: center; gap: 10px; color: var(--teal); font-size: 14px;
+  margin-left: 30px; border-left: 2px solid var(--node); padding: 8px 12px;
+}
+.connection-link strong { color: var(--ink); font-weight: 600; }
+.connection-more { width: 100%; color: var(--teal); font-weight: 600; }
+@media (hover: hover) {
+  .connection button:enabled:hover { background-color: var(--soft); }
+  .connection-link:hover { text-decoration: underline; }
+}
+@media (max-width: 400px) {
+  .connection-from, .connection-to { display: grid; grid-template-columns: 1fr auto; gap: 2px 8px; padding: 8px 12px; }
+  .connection-pair button > span:first-child { font-size: 13px; }
+  .connection-pair button svg { grid-column: 2; grid-row: 1 / 3; }
+  .connection .connection-swap svg { grid-area: auto; }
+}

@@ -125,7 +125,7 @@ function deepest(persons: TreePerson[], families: FamilyIndex) {
 }
 
 type Relationships = Map<string, Kinship>;
-function useRelationships(persons: TreePerson[], unions: TreeUnion[], selfId: string | null) {
+export function useRelationships(persons: TreePerson[], unions: TreeUnion[], selfId: string | null) {
   const job = useMemo(() => selfId && persons.length >= 500
     ? { key: Symbol(), selfId, persons, unions }
     : null, [selfId, persons, unions]);
@@ -195,5 +195,5 @@ export function useDirectory(persons: TreePerson[], unions: TreeUnion[], selfId:
       },
     };
   }, [relationships, linked, lang, people]);
-  return { people, families, deepestId, kinship, findPeople: personSearch(persons) };
+  return { people, families, deepestId, kinship, linked, relationships, persons, unions, findPeople: personSearch(persons) };
 }
