@@ -116,7 +116,7 @@ async function phone(page, base) {
       await connect.evaluate(el => el.scrollWidth <= el.clientWidth + 1),
       width + 'px preview controls overlap, clip or disappear');
     await connect.tap();
-    assert((await page.locator('.connection p strong').innerText()).includes(name));
+    assert((await page.locator('.connection-to strong').innerText()).includes(name));
     await page.keyboard.press('Escape');
     await page.locator('.connection').waitFor({ state: 'hidden' });
   }
@@ -614,46 +614,93 @@ async function relationship(page, base, fr) {
   await page.locator('.person-connect').click();
   const panel = page.locator('.connection');
   const summary = panel.locator('.connection-summary');
-  const search = page.locator('dialog.people-search input');
+  const search = panel.getByRole('searchbox');
   async function choose(side, name) {
     const endpoint = panel.locator('.connection-' + side);
-    await endpoint.press('Enter');
+    const fixed = panel.locator(side === 'to' ? '.connection-from' : '.connection-to');
+    const original = await fixed.innerText();
+    if (await endpoint.count()) {
+      await endpoint.press('Enter');
+      await search.waitFor();
+      assert.equal(await endpoint.getAttribute('aria-expanded'), 'true');
+    } else {
+      assert.equal(side, 'from');
+      await search.waitFor();
+    }
+    assert(await search.evaluate(el => el === document.activeElement), 'Search needs focus');
     await search.fill(name);
     await search.press('Enter');
     await search.waitFor({ state: 'detached' });
     await paint(page);
     assert(await endpoint.evaluate(el => el === document.activeElement), 'Picker focus lost');
+    assert.equal(await fixed.innerText(), original, 'Other person changed');
   }
   await choose('from', 'Arlo Reed');
   await choose('to', 'emilie porter');
-  await summary.getByText(fr ? 'Grand-mère' : 'Grandmother', { exact: true }).waitFor();
+  await summary.locator('h3').getByText(fr ? 'grand-mère' : 'grandmother', { exact: true }).waitFor();
+  assert.equal(await summary.locator('h3').innerText(), fr ? 'Émilie est la grand-mère d’Arlo' : 'Émilie is Arlo’s grandmother');
+  assert.equal(await summary.locator('p').innerText(), fr ? 'Arlo est le petit-fils d’Émilie' : 'Arlo is Émilie’s grandson');
   assert.equal(await panel.locator('.connection-person').count(), 3);
+  assert(await panel.locator('.connection-pair').evaluate(el => getComputedStyle(el, '::before').display !== 'none'),
+    'The portraits of two people should be connected');
   assert(await panel.evaluate(el => [el, ...el.querySelectorAll('button')].every(n =>
     n.scrollWidth <= n.clientWidth + 1 && n.getBoundingClientRect().height >= 44)));
   if (process.env.RELATIONSHIP_SHOTS) {
     await panel.evaluate(el => Promise.all([...el.querySelectorAll('img')].map(img => img.decode())));
     await page.screenshot({ path: process.env.RELATIONSHIP_SHOTS + '/' + width + '.png' });
   }
-  const swap = button(panel, fr ? 'Inverser les personnes' : 'Swap people');
-  await swap.press('Enter');
-  await summary.getByText(fr ? 'Petit-fils' : 'Grandson', { exact: true }).waitFor();
-  assert(await swap.evaluate(el => el === document.activeElement));
-  await choose('to', 'emilie porter');
+  assert.equal(await button(panel, fr ? 'Inverser les personnes' : 'Swap people').count(), 0);
+  const to = panel.locator('.connection-to');
+  await to.click();
+  await search.waitFor();
+  assert.equal(await panel.locator('.person-result strong').filter({ hasText: /Arlo Reed|Émilie Porter/ }).count(), 0);
+  const inputY = (await search.boundingBox()).y;
+  await search.fill('August');
+  assert.equal((await search.boundingBox()).y, inputY, 'Filtering moved the search field');
+  await panel.getByRole('searchbox', { name: /Émilie Porter/ }).waitFor();
+  if (process.env.RELATIONSHIP_SHOTS) {
+    await paint(page);
+    await page.screenshot({ path: process.env.RELATIONSHIP_SHOTS + '/picker-' + width + '.png' });
+  }
+  if (width === 390) {
+    await page.setViewportSize({ width, height: 412 });
+    await paint(page);
+    const firstMatch = await panel.locator('.person-result').first().boundingBox();
+    assert(firstMatch.y + 44 <= 412, 'First match should be reachable in a short viewport');
+    await page.setViewportSize({ width, height: 844 });
+  }
+  await search.press('ArrowDown');
+  await page.keyboard.press('Escape');
+  await search.waitFor({ state: 'detached' });
+  assert(await to.evaluate(el => el === document.activeElement));
+  assert.match(await to.innerText(), /Émilie Porter/);
+  await to.click();
+  await search.fill('August');
+  await panel.locator('.connection-from').click();
+  await panel.getByRole('searchbox', { name: /Arlo Reed/ }).waitFor();
+  assert.equal(await search.inputValue(), '');
+  await panel.locator('.connection-from').click();
+  await search.waitFor({ state: 'detached' });
+  await choose('to', 'Noa Brooks');
+  await summary.locator('h3').getByText(fr ? 'partenaires' : 'partners', { exact: true }).waitFor();
+  assert.equal(await summary.locator('p').count(), 0, 'Symmetric relationships should only be stated once');
+  await choose('to', 'Arlo Reed');
   assert.match(await summary.innerText(), fr ? /même personne/ : /same person/);
   await choose('to', 'emery alone');
   assert.match(await summary.innerText(), fr ? /Aucun lien/ : /No recorded path/);
   await choose('from', 'ira reed');
   await choose('to', 'bea hawthorne');
-  await summary.getByText(fr ? 'Cousine germaine' : 'First cousin', { exact: true }).waitFor();
+  await summary.locator('h3').getByText(fr ? 'cousine germaine' : 'first cousin', { exact: true }).waitFor();
   await choose('from', 'August 1960');
-  await summary.getByText(fr ? 'Petite-fille' : 'Granddaughter', { exact: true }).waitFor();
+  await summary.locator('h3').getByText(fr ? 'petite-fille' : 'granddaughter', { exact: true }).waitFor();
   await choose('from', 'mina reed');
-  await summary.getByText(fr ? 'Petite-nièce' : 'Great-niece', { exact: true }).waitFor();
+  await summary.locator('h3').getByText(fr ? 'petite-nièce' : 'great-niece', { exact: true }).waitFor();
+  await summary.locator('p').getByText(fr ? 'grand-tante' : 'great-aunt', { exact: true }).waitFor();
   await panel.locator('.connection-to').click();
   await search.waitFor();
   await page.goBack();
   await search.waitFor({ state: 'detached' });
-  assert.match(await summary.innerText(), /Bea Hawthorne/);
+  assert.match(await to.innerText(), /Bea Hawthorne/);
   assert.deepEqual(operations, ['TreeCanvas']);
   if (width === 320) assert(workers.some(url => url.includes('kinship')));
   assert(!await page.evaluate(() => /Reed|Hawthorne|Porter/.test(JSON.stringify([history.state, location.href, localStorage]))));

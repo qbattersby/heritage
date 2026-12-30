@@ -20,8 +20,8 @@ function full(p: TreePerson) {
   return [p.firstName?.replace(/,\s*/g, ' '), p.lastName].filter(Boolean).join(' ') || '—';
 }
 
-function Result({ person, directory, onChoose, evidence, names: places }: {
-  names?: ReadonlyMap<string, PlaceResolution>;
+function Result({ person, directory, onChoose, evidence, names: places, connecting }: {
+  names?: ReadonlyMap<string, PlaceResolution>; connecting?: boolean;
   person: TreePerson; directory: Directory; onChoose(id: string): void; evidence?: EvidenceAccess;
 }) {
   const fr = useI18n().lang === 'fr';
@@ -44,19 +44,20 @@ function Result({ person, directory, onChoose, evidence, names: places }: {
     <Portrait person={person} />
     <span>
       <strong>{full(person)}{date && <span> {date}</span>}</strong>
-      <small>{[kinship.get(person.id), hint, aliases, birth].filter(Boolean).join(' · ')}</small>
+      <small>{[!connecting && kinship.get(person.id), hint, aliases, birth].filter(Boolean).join(' · ')}</small>
     </span>
     <Icon name="next" />
   </button>;
 }
 
-export function Finder({ directory, recent = [], onChoose, onClose, evidence, connecting = false }: {
+export function Finder({ directory, recent = [], onChoose, onClose, evidence, connecting }: {
   directory: Directory; recent?: string[]; onChoose(id: string): void; onClose(): void;
-  evidence?: EvidenceAccess; connecting?: boolean;
+  evidence?: EvidenceAccess; connecting?: { title: string; selected: string[] };
 }) {
   const { lang, t } = useI18n();
   const fr = lang === 'fr';
   const dialog = useRef<HTMLDialogElement>(null);
+  const input = useRef<HTMLInputElement>(null);
   const [query, setQuery] = useState('');
   const [limit, setLimit] = useState(30);
   const [details, setDetails] = useState(false);
@@ -64,10 +65,10 @@ export function Finder({ directory, recent = [], onChoose, onClose, evidence, co
   const [place, setPlace] = useState('');
   const resultsBox = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    const el = dialog.current!;
-    el.showModal();
-    el.querySelector('input')?.focus();
-    return () => el.close();
+    const el = dialog.current;
+    el?.showModal();
+    input.current?.focus();
+    return () => el?.close();
   }, []);
   useEffect(() => {
     setLimit(30);
@@ -87,6 +88,10 @@ export function Finder({ directory, recent = [], onChoose, onClose, evidence, co
   const names = atlas?.resolutions;
   const matching = !!(place.trim() && data && labels?.length && atlas === undefined);
   const results = useMemo(() => {
+    if (connecting && !query.trim()) {
+      // Never suggest comparing someone with themselves. An explicit search still finds every record.
+      return findPeople('', limit + 1 + connecting.selected.length).filter(person => !connecting.selected.includes(person.id));
+    }
     if (!data) return findPeople(query, limit + 1);
     const words = normalize(query).trim().split(/\s+/).filter(Boolean);
     const where = placeWords(place).split(' ').filter(Boolean);
@@ -111,23 +116,21 @@ export function Finder({ directory, recent = [], onChoose, onClose, evidence, co
       if (found.length > limit) break;
     }
     return found;
-  }, [query, limit, people, findPeople, data, place, filter, names]);
+  }, [query, limit, people, findPeople, data, place, filter, names, connecting]);
   const choose = (id: string) => onChoose(id);
   const history = !query && !details ? recent.slice(0, 5).map(id => people.get(id)).filter((p): p is TreePerson => !!p) : [];
-  const title = connecting ? fr ? 'Comparer avec' : 'Connect with' : fr ? 'Rechercher une personne' : 'Find person';
+  const title = connecting?.title ?? (fr ? 'Rechercher une personne' : 'Find person');
   const list = (items: TreePerson[]) => items.map(person =>
-    <Result key={person.id} directory={directory} person={person} names={names} onChoose={choose} evidence={details ? evidence : undefined} />);
-  return (
-    <dialog ref={dialog} className="family-search people-search" aria-labelledby="find-title"
-      onCancel={onClose} onClick={e => { if (e.target === dialog.current) onClose(); }}>
+    <Result key={person.id} directory={directory} person={person} names={names} connecting={!!connecting} onChoose={choose} evidence={details ? evidence : undefined} />);
+  const content = (
       <div>
-        <div className="family-row">
+        {connecting ? <h3 id="connection-search-title">{title}</h3> : <div className="family-row">
           <h2 id="find-title">{title}</h2>
           <button onClick={onClose}>{t('close')}</button>
-        </div>
+        </div>}
         <div className="search-field">
           <Icon name="search" />
-          <input type="search" value={query} aria-labelledby="find-title" spellCheck={false} autoComplete="off"
+          <input ref={input} type="search" value={query} aria-labelledby={connecting ? "connection-search-title" : "find-title"} spellCheck={false} autoComplete="off"
             placeholder={fr ? 'Nom ou année de naissance' : 'Name or birth year'}
             onChange={e => setQuery(e.target.value)}
             onKeyDown={e => {
@@ -172,7 +175,7 @@ export function Finder({ directory, recent = [], onChoose, onClose, evidence, co
           event.preventDefault();
           const rows = Array.from(event.currentTarget.querySelectorAll('button'));
           const i = rows.indexOf(event.target as HTMLButtonElement);
-          if (i === 0 && event.key === 'ArrowUp') return dialog.current?.querySelector('input')?.focus();
+          if (i === 0 && event.key === 'ArrowUp') return input.current?.focus();
           rows[i + (event.key === 'ArrowDown' ? 1 : -1)]?.focus();
         }}>
           {history.length > 0 && <><h3>{fr ? 'Consultés récemment' : 'Recent people'}</h3>{list(history)}
@@ -191,6 +194,11 @@ export function Finder({ directory, recent = [], onChoose, onClose, evidence, co
           </>}
         </div>
       </div>
-    </dialog>
   );
+  if (connecting) return <section className="family-search people-search connection-search"
+    aria-labelledby="connection-search-title">{content}</section>;
+  return <dialog ref={dialog} className="family-search people-search" aria-labelledby="find-title"
+    onCancel={onClose} onClick={e => { if (e.target === dialog.current) onClose(); }}>
+    {content}
+  </dialog>;
 }

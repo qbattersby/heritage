@@ -7,7 +7,7 @@ import { Icon } from '../Header';
 import { connection } from './connection';
 import { type useDirectory, useRelationships } from './directory';
 import { Finder } from './Finder';
-import { Portrait, shortDate } from './PersonCard';
+import { Portrait, birthLabel, shortDate } from './PersonCard';
 import './relationship.css';
 
 type Picker = 'pick' | 'pickTarget' | null;
@@ -19,10 +19,8 @@ type Props = {
 
 // The graph has partner links and recorded parents. Neither a wedding nor
 // biological parentage is guaranteed. Avoid inferring a half-sibling here.
-function relationship(kin: Kinship | undefined, sex: string | null | undefined, lang: Lang) {
+function relationship(kin: Kinship, sex: string | null | undefined, lang: Lang) {
   const fr = lang === 'fr';
-  if (!kin) return fr ? 'Lien familial' : 'Family connection';
-  if (kin.kind === 'spouse') return fr ? 'Partenaire' : 'Partner';
   if ('gen' in kin && kin.gen > 5) {
     if (kin.kind !== 'ancestor' && kin.kind !== 'descendant') return fr ? 'Lien familial' : 'Family connection';
     const name = kin.kind === 'ancestor' ? (fr ? 'Ancêtre' : 'Ancestor') : 'Descendant';
@@ -40,7 +38,21 @@ function relationship(kin: Kinship | undefined, sex: string | null | undefined, 
   return degree + suffix + ' cousin' + (removed ? ', ' + distance + ' removed' : '');
 }
 
-export default function Relationship({ directory, recent, from, target, picking, setPicking, onPair, onProfile, onUnion }: Props) {
+// Reverse the same recorded relationship, even if there is another path of
+// equal length. No second graph traversal or background worker is needed.
+function inverse(kin: Kinship): Kinship {
+  switch (kin.kind) {
+    case 'ancestor': return { kind: 'descendant', gen: kin.gen };
+    case 'descendant': return { kind: 'ancestor', gen: kin.gen };
+    case 'pibling': return { kind: 'nibling', gen: kin.gen };
+    case 'nibling': return { kind: 'pibling', gen: kin.gen };
+    case 'parent-in-law': return { kind: 'child-in-law' };
+    case 'child-in-law': return { kind: 'parent-in-law' };
+    default: return kin;
+  }
+}
+
+export default function Relationship({ directory, recent, from, target, picking: picker, setPicking, onPair, onProfile, onUnion }: Props) {
   const { people, families, persons, unions, linked, relationships } = directory;
   const { lang } = useI18n();
   const fr = lang === 'fr';
@@ -48,67 +60,118 @@ export default function Relationship({ directory, recent, from, target, picking,
   const custom = useRelationships(persons, unions, from && from !== linked && path.length > 1 ? from : null);
   const map = from === linked ? relationships : custom;
   const [limit, setLimit] = useState(20);
-  const restore = useRef<HTMLButtonElement | null>(null);
+  // Switching ends of an open comparison should still take just one Back.
+  const [selection, setSelection] = useState<Picker>(null);
+  const picking = picker ? selection ?? picker : !from ? 'pick' : null;
+  const restore = useRef<Picker>(null);
+  const fromButton = useRef<HTMLButtonElement>(null);
+  const toButton = useRef<HTMLButtonElement>(null);
   useEffect(() => { setLimit(20); }, [from, target]);
   useEffect(() => {
-    if (!picking && restore.current) {
-      restore.current.focus({ preventScroll: true });
+    if (picker) return;
+    setSelection(null);
+    if (restore.current) {
+      const button = restore.current === 'pick' ? fromButton : toButton;
+      button.current?.focus({ preventScroll: true });
       restore.current = null;
     }
-  }, [picking, from, target]);
+  }, [picker, from, target]);
   const via = fr ? { parent: 'Parent', child: 'Enfant', partner: 'Partenaire' } :
     { parent: 'Parent', child: 'Child', partner: 'Partner' };
   const name = (id: string) => displayName(people.get(id)) || (fr ? 'Sans nom' : 'Unnamed');
   const describe = (id: string) => [name(id), shortDate(people.get(id)?.birthDate, fr)].filter(Boolean).join(' · ');
-  function endpoint(id: string | undefined, first: boolean) {
-    const label = first ? (fr ? 'De' : 'From') : (fr ? 'À' : 'To');
-    return <button type="button" className={first ? 'connection-from' : 'connection-to'} aria-haspopup="dialog"
-      onClick={e => { restore.current = e.currentTarget; setPicking(first ? 'pick' : 'pickTarget'); }}>
-      <span>{label}</span>
-      <span>{id ? describe(id) : fr ? 'Choisir une personne' : 'Choose a person'}</span>
-      <Icon name="search" />
+  function endpoint(id: string, side: 'pick' | 'pickTarget') {
+    const active = picking === side;
+    const action = active ? (fr ? 'Annuler' : 'Cancel') : (fr ? 'Changer' : 'Change');
+    return <button type="button" className={side === 'pick' ? 'connection-from' : 'connection-to'}
+      ref={side === 'pick' ? fromButton : toButton} aria-expanded={active} aria-label={action + ' · ' + describe(id)}
+      onClick={() => {
+        restore.current = side;
+        if (picker && !active) setSelection(side);
+        else setPicking(active ? null : side);
+      }}>
+      <Portrait person={people.get(id)!} />
+      <strong>{name(id)}</strong>
+      <small>{birthLabel(people.get(id)?.birthDate, fr)}</small>
+      <span className="connection-change">{action}</span>
     </button>;
   }
-  const swap = fr ? 'Inverser les personnes' : 'Swap people';
-  return <div className="connection">
+
+  function summary(start: string, kin?: Kinship) {
+    if (!kin || ('gen' in kin && kin.gen > 5 && kin.kind !== 'ancestor' && kin.kind !== 'descendant')) {
+      return <h3>{fr ? 'Lien familial' : 'Family connection'}</h3>;
+    }
+    const given = (id: string) => displayName({ firstName: people.get(id)?.firstName }) || name(id);
+    const sameName = name(start) === name(target);
+    function identify(id: string) {
+      if (given(start) !== given(target)) return given(id);
+      const born = sameName && shortDate(people.get(id)?.birthDate, fr);
+      return born ? given(id) + ' (' + born + ')' : name(id);
+    }
+    const first = identify(target), second = identify(start);
+    if (kin.kind === 'spouse') return <h3>
+      {first} {fr ? 'et' : 'and'} {second} {fr ? 'sont' : 'are'} <em>{fr ? 'partenaires' : 'partners'}</em>
+    </h3>;
+    const role = relationship(kin, people.get(target)?.sex, lang);
+    const reverse = relationship(inverse(kin), people.get(start)?.sex, lang);
+    function sentence(id: string, subject: string, relative: string, label: string) {
+      const sex = people.get(id)?.sex;
+      // Keep qualified and gender-neutral labels intact without assuming a French article.
+      if (label.includes(' · ') || label.includes('/') || (fr && sex !== 'MALE' && sex !== 'FEMALE')) {
+        return <>{subject} · <em>{label}</em> {fr ? 'par rapport à' : 'relative to'} {relative}</>;
+      }
+      const term = label.toLocaleLowerCase(lang);
+      if (!fr && sameName) return <>{subject} is the <em>{term}</em> of {relative}</>;
+      if (!fr) return <>{subject} is {relative}’s <em>{term}</em></>;
+      const article = /^[aeiouyéèêàâô]/i.test(term) ? 'l’' : sex === 'FEMALE' ? 'la ' : 'le ';
+      return <>{subject} est {article}<em>{term}</em> {/^[aeiouyéèêàâô]/i.test(relative) ? 'd’' : 'de '}{relative}</>;
+    }
+    return <>
+      <h3>{sentence(target, first, second, role)}</h3>
+      {role !== reverse && <p>{sentence(start, second, first, reverse)}</p>}
+    </>;
+  }
+  const changing = picking === 'pick' ? from : target;
+  const other = picking === 'pick' ? target : from;
+  const prompt = changing ? (fr ? 'Remplacer ' : 'Replace ') + name(changing) :
+    (fr ? 'Quel est le lien avec ' : 'How is ') + name(target) + (fr ? ' ?' : ' related to…');
+  return <div className="connection" onKeyDown={e => {
+    if (picker && e.key === 'Escape' && !e.nativeEvent.isComposing) { e.preventDefault(); setPicking(null); }
+  }}>
     <div className="connection-pair">
-      {endpoint(from, true)}
-      {endpoint(target, false)}
-      <button className="connection-swap" type="button" aria-label={swap} title={swap} disabled={!from || from === target}
-        onClick={e => { restore.current = e.currentTarget; if (from) onPair(target, from); }}>
-        <svg className="family-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor"
-          strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
-          <path d="M7 20V4M3 8l4-4 4 4M17 4v16m-4-4 4 4 4-4" />
-        </svg>
-      </button>
+      {from && endpoint(from, 'pick')}
+      {endpoint(target, 'pickTarget')}
     </div>
-    {picking && <Finder connecting directory={directory} recent={recent} onClose={() => setPicking(null)}
-      onChoose={id => picking === 'pick' ? onPair(id, target) : onPair(from, id)} />}
-    <div role="status" className="connection-summary">
-      {!from ? <p>{fr ? 'Choisissez deux personnes pour voir leur lien.' : 'Choose two people to see how they’re connected.'}</p>
-      : !path.length ? <p>{fr ? 'Aucun lien enregistré entre ces personnes.' : 'No recorded path connects these people.'}</p>
-      : path.length === 1 ? <p>{fr ? 'Vous avez choisi la même personne.' : 'You chose the same person.'}</p>
-      : <>
-        <p><strong>{name(target)}</strong></p>
-        <h3>{map ? relationship(map.get(target), people.get(target)?.sex, lang) : fr ? 'Calcul…' : 'Calculating…'}</h3>
-        <p>{fr ? 'Par rapport à ' : 'Relative to '}{name(from)}</p>
-      </>}
-    </div>
-    {path.length > 1 && <>
-      <p>{fr ? 'Le chemin le plus court peut inclure des liens adoptifs.' :
-        'The shortest recorded path may include adoptive relationships.'}</p>
-      <ol>{path.slice(0, limit).map(step => <li key={step.id}>
-        {step.via && <button className="connection-link" onClick={() => onUnion(step.union!)}>
-          <strong>{via[step.via]}</strong> {fr ? 'Voir la famille' : 'View family record'}
+    {picking ? <Finder key={picking} directory={directory} connecting={{ title: prompt, selected: from ? [from, target] : [target] }}
+      recent={recent.filter(id => id !== other && id !== changing)}
+      onClose={() => setPicking(null)} onChoose={id => {
+        restore.current = picking;
+        if (picking === 'pick') onPair(id, target);
+        else onPair(from, id);
+      }} /> : from && <>
+      <div role="status" className="connection-summary">
+        {!path.length ? <p>{fr ? 'Aucun lien enregistré entre ces personnes.' : 'No recorded path connects these people.'}</p>
+        : path.length === 1 ? <p>{fr ? 'Vous avez choisi la même personne.' : 'You chose the same person.'}</p>
+        : !map ? <p>{fr ? 'Calcul…' : 'Calculating…'}</p>
+        : summary(from, map.get(target))}
+      </div>
+      {path.length > 1 && <>
+        <h3 className="connection-heading">{fr ? 'Chemin de parenté' : 'Family path'}</h3>
+        <ol>{path.slice(0, limit).map(step => <li key={step.id}>
+          {step.via && <button className="connection-link" onClick={() => onUnion(step.union!)}>
+            <strong>{via[step.via]}</strong><span>{fr ? 'Voir la famille' : 'View family'}</span>
+          </button>}
+          <button className="connection-person" onClick={() => onProfile(step.id)}>
+            <Portrait person={people.get(step.id)!} />
+            <span>{describe(step.id)}</span><Icon name="next" />
+          </button>
+        </li>)}</ol>
+        {path.length > limit && <button className="connection-more" onClick={() => setLimit(limit + 20)}>
+          {fr ? 'Afficher la suite' : 'Show more'}
         </button>}
-        <button className="connection-person" onClick={() => onProfile(step.id)}>
-          <Portrait person={people.get(step.id)!} />
-          <span>{describe(step.id)}</span><Icon name="next" />
-        </button>
-      </li>)}</ol>
-      {path.length > limit && <button className="connection-more" onClick={() => setLimit(limit + 20)}>
-        {fr ? 'Afficher la suite' : 'Show more'}
-      </button>}
+        <p className="connection-note">{fr ? 'Le chemin le plus court peut inclure des liens adoptifs.' :
+          'The shortest recorded path may include adoptive relationships.'}</p>
+      </>}
     </>}
   </div>;
 }
