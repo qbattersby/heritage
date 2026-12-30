@@ -26,11 +26,11 @@ export function guideTopics(fr: boolean, access: TreeAccess): Chapter[] {
       terms: fr ? 'loupe recherche retrouver noms homonymes revenir accueil moi' : 'search namesakes duplicate names return home go back recent',
       steps: fr ? [
         'Ouvrez **Rechercher** et tapez un nom, une année de naissance ou les deux. Comparez les proches si plusieurs noms se ressemblent.',
-        'Choisissez un résultat pour le retrouver dans l’arbre. Sélectionnez un autre proche pour le voir en aperçu. **Centrer** en fait votre point de départ.',
+        'Choisissez un résultat pour le retrouver dans l’arbre. Dans Famille ou Arbre, sélectionnez un proche pour le voir en aperçu. **Centrer** en fait votre point de départ.',
         'Choisissez **Profil** ou touchez de nouveau la fiche sélectionnée dans Famille ou Arbre. **Retour à l’arbre** retrouve votre branche. **Effacer la sélection** retire la surbrillance.',
       ] : [
         'Open **Find person** and enter a name, a birth year or both. Compare relatives to tell people with the same name apart.',
-        'Pick a result to visit that person. Select a relative to preview them. **Center** makes them the starting person.',
+        'Pick a result to visit that person. In Family or Tree, select a relative to preview them. **Center** makes them the starting person.',
         'Choose **Profile** or tap the selected card again in Family or Tree. **Back to tree** returns to the same branch. **Clear selection** removes the highlight.',
       ],
       tip: fr ? '**Retour** retrouve la personne précédente. ' + (admin ? '**Moi** recentre l’arbre sur votre fiche. ' : '') +
@@ -45,11 +45,11 @@ export function guideTopics(fr: boolean, access: TreeAccess): Chapter[] {
       terms: fr ? 'branches agrandir réduire proches déplacement parents vue écran niveaux générations' : 'move pan expand collapse scroll branches parents generations layout full screen',
       steps: fr ? [
         'Faites défiler **Famille** pour voir chaque groupe. Dans **Arbre**, faites glisser un espace vide pour suivre une branche.',
-        'Dans **Lignée** ou **Éventail**, sélectionnez une petite case pour l’agrandir. **Liste des ancêtres** affiche les noms complets.',
+        'Dans **Lignée** ou **Éventail**, touchez un nom pour le centrer. Une petite case s’agrandit au premier toucher. La **Liste des ancêtres** permet de prévisualiser une personne.',
         'Dans ces graphiques, utilisez la molette, pincez l’écran ou appuyez sur **+** ou **−**. **Ajuster** ou **Tout** rétablit la vue d’ensemble.',
       ] : [
         'Scroll through **Family** to see each group. In **Tree**, drag a blank area to follow a branch.',
-        'In **Pedigree** or **Fan**, select a small shape to enlarge it. **Ancestor list** shows the full names.',
+        'In **Pedigree** or **Fan**, select a name to center it. Small shapes zoom in first. Use **Ancestor list** to preview someone without changing the starting person.',
         'On the charts, use the wheel, pinch or choose **+** or **−** to zoom. **Fit** brings the whole chart back into view.',
       ],
       tip: fr ? '**Plein écran** donne plus de place. Si les onglets sont masqués, touchez le nom de la vue pour en changer.' :
@@ -91,11 +91,11 @@ export function guideTopics(fr: boolean, access: TreeAccess): Chapter[] {
       terms: fr ? 'raccourcis touches clavier flèches tabulation' : 'shortcuts keys keyboard accessibility arrows tab',
       steps: fr ? [
         'Utilisez **Tab** pour atteindre un bouton ou un graphique. Dans **Arbre**, les flèches déplacent le graphique. **Début** ramène la personne au centre.',
-        'Dans **Lignée** ou **Éventail**, les flèches changent de case. Appuyez sur **Entrée** pour sélectionner la personne.',
+        'Dans **Lignée** ou **Éventail**, les flèches changent de case. Appuyez sur **Entrée** pour centrer la personne ou sur **Espace** pour un aperçu.',
         'Sur le graphique, **+** et **−** changent le zoom. **0** rétablit la vue d’ensemble. **Échap** ferme le panneau actif.',
       ] : [
         'Use **Tab** to reach a control or chart. In **Tree**, the arrow keys pan the chart and **Home** brings the current person back into view.',
-        'In **Pedigree** and **Fan**, use the arrow keys to move between ancestors. Press **Enter** to select someone.',
+        'In **Pedigree** and **Fan**, use the arrow keys to move between ancestors. Press **Enter** to center someone. Press **Space** or Shift-click for a preview.',
         'On the chart, **+** and **−** change the zoom. Press **0** to fit the chart. **Escape** closes the active panel.',
       ],
     },

@@ -9,6 +9,7 @@ import type { EvidenceAccess, ResearchData } from '../research';
 import PlacesMap, { type Position } from './Map';
 import { branch, defaults, groupEvents, indexEvents, useAtlas, type Filters } from './records';
 import './places.css';
+import '../section-tabs.css';
 
 export type PlaceCamera = {
   filters: Filters;
@@ -314,7 +315,7 @@ function Explorer({ people, unions, families, focusId, selectedId, onSelect, onP
                 {selected || region ? (
                   <button type="button" className="atlas-back" onClick={leave}>{icons('back')}{back}</button>
                 ) : atlas && matches.count > 0 ? (
-                  <div className="atlas-tabs" role="group" aria-label={fr ? 'Localisation' : 'Location matching'}>
+                  <div className="atlas-tabs section-tabs" role="group" aria-label={fr ? 'Localisation' : 'Location matching'}>
                     <button type="button" disabled={!matches.mapped.length} aria-pressed={!unplaced}
                       onClick={() => change({ unplaced: false, list: true, shown: chunk, top: 0 })}>
                       {fr ? 'Carte' : 'Mapped'} <span>{count(matches.mapped.length)}</span>

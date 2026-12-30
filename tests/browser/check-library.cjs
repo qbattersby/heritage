@@ -72,6 +72,9 @@ async function check(engine, width, fr, guest = false) {
     const namesakes = rows.filter({ hasText: 'August Reed' });
     assert.equal(await namesakes.filter({ hasText: '1930' }).count(), 1);
     assert.equal(await namesakes.filter({ hasText: '1960' }).count(), 1);
+    await require('./section-tabs.cjs')(dialog.locator('.desk-nav'));
+    assert(await rows.first().locator('time').evaluate(el =>
+      el.getBoundingClientRect().height < 2 * parseFloat(getComputedStyle(el).lineHeight)), 'Edit timestamp wrapped');
     await shoot('recent');
     await button(dialog, fr ? 'Calendrier' : 'Calendar').click();
     await rows.filter({ hasText: 'August Reed' }).waitFor();

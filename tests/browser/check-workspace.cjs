@@ -397,7 +397,7 @@ async function lineage(page, base, guest) {
       assert(first.name[1] > 72, at + ' name squeezed out');
       if (width === 390 && chart === 'pedigree' || width === 1368)
         assert(await parent.locator('image').count(), at + ' missing parent photo');
-      await parent.press('Enter');
+      await parent.press('Space');
       await active.locator('.person-center').waitFor();
       assert.deepEqual(await layout(), first, at + ' selection shifted the controls or changed the background');
       assert.equal(await active.locator('.family-self:visible').count(), guest ? 0 : 1);
@@ -556,7 +556,7 @@ async function selectionBar(page, base) {
     await father.waitFor();
     await view('Fan').click();
     const wedge = page.locator('.ancestor-fan [data-slot="2"]');
-    await wedge.press('Enter');
+    await wedge.press('Space');
     await clear.waitFor();
     const fan = await geometry();
     assert(fan.aligned && fan.me >= 44 && fan.name >= 100 && fan.bar[1] <= 60, width + 'px Fan layout');

@@ -76,6 +76,7 @@ async function check(browser, fr, guest) {
     } else {
       await launch.press('Enter');
       await wholeTree();
+      await require('./section-tabs.cjs')(dialog.locator('.hint-filters'));
       assert.deepEqual(research, ['sample']);
       await august.press('Enter');
       const back = button(dialog, fr ? 'Retour aux indices' : 'Back to hints');

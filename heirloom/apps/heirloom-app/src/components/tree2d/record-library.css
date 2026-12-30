@@ -1,4 +1,4 @@
-.record-library .desk-nav { padding-top: 8px; }
+.record-library .desk-nav { padding-top: 4px; }
 .record-library .desk-person + .desk-filter { margin-top: 0; }
 .record-library button.library-save { background: var(--teal); color: var(--on-action); }
 .record-library .library-save:enabled:hover { background: var(--hover-action); }
@@ -10,7 +10,10 @@
 .library-link > span:nth-child(2) { flex: 1; }
 .library-link strong { display: block; font: 500 23px/1.16 var(--display-face); letter-spacing: -.02em; color: var(--ink); }
 .library-link small, .library-caption, .record-library .desk-filter p { display: block; color: var(--muted); margin-top: 4px; font-size: 14px; font-weight: 400; }
-.library-caption { margin: 20px 0; }
+.library-caption { margin: 18px 0; text-wrap: pretty; }
+.library-identity { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 9px; }
+.library-identity small { margin: 0; }
+.library-link time { display: block; margin-top: 3px; color: var(--muted); font-size: 14px; font-weight: 400; text-wrap: balance; }
 .library-link .family-avatar, .library-link > svg:first-child { width: 42px; flex: 0 0 42px; height: 42px; }
 .library-link > svg:first-child { padding: 9px; background: var(--paper); border-radius: 50%; color: var(--brass); }
 .library-date { flex: 0 0 74px; padding: 8px 2px; text-align: center; border-radius: 8px; background: var(--paper); color: var(--brass); }

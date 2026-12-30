@@ -389,7 +389,15 @@ async function exercise(browser, id, width, height, { guest=false, fr=false, dar
   await page.locator('.family-close').waitFor();
   await wait(page);
   assert.equal(catalogReads(),0,'No catalogue while browsing the tree');
-  await byButton(fr?'Profil':'Profile').click();
+  const openProfile=byButton(fr?'Profil':'Profile');
+  // The drawer should acknowledge the click by the next frame, even if
+  // the authorized record read is still in flight.
+  await openProfile.evaluate(button=>button.addEventListener('click',()=>{
+    window.firstProfileFrame=new Promise(resolve=>requestAnimationFrame(()=>
+      resolve(!!document.querySelector('.profile-page'))));
+  },{once:true}));
+  await openProfile.click();
+  assert.equal(await page.evaluate(()=>window.firstProfileFrame),true,'Profile opening missed its first frame');
   await text('Fictional profile').waitFor();
   assert.equal(await panel.locator('input,select,textarea').count(),0);
   assert.equal(await edit.count(),guest?0:1);

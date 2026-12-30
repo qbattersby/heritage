@@ -87,6 +87,7 @@ async function check(browser, width, fr, guest) {
       leads: [{ title: 'School register', url: 'https://example.org/book', detail: 'Read page 7.', credit: 'Town archive',
         question: 'What school did August attend?', surnames: ['Reed'] }] });
     await desk.getByText('School register', {exact:true}).waitFor();
+    await require('./section-tabs.cjs')(desk.locator('.desk-nav'));
     await capture('findings');
     assert(await fits());
     await files.click();

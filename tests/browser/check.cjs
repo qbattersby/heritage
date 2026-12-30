@@ -419,7 +419,7 @@ async function run(browser, label, width, height, colorScheme) {
   await btn('Chart options').click();
   await page.locator('.fan-branch select').selectOption('ancestors');
   await btn('Done').click();
-  await btn('August Reed 1960',chart).press('Enter');
+  await btn('August Reed 1960',chart).press('Space');
   await page.locator('.fan-preview').getByText('August Reed 1960',{exact:true}).waitFor();
   await btn('Center').click();
   await current('August Reed');
