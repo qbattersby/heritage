@@ -86,6 +86,7 @@ class InstallerTests(unittest.TestCase):
         self.compose = self.enterContext(patch.object(heritage.sp, 'run'))
         self.registry = {}
         self.built = []
+        self.builders = set()
         self.enterContext(patch.object(heritage.images, 'run', side_effect=self.image_command))
         return site
 
@@ -93,6 +94,18 @@ class InstallerTests(unittest.TestCase):
         if args[:3] == ['docker', 'image', 'inspect']:
             image = self.registry.get(args[-1])
             return sp.CompletedProcess(args, 0 if image else 1, stdout=json.dumps([image]))
+        if args[:3] == ['docker', 'buildx', 'create']:
+            name = args[args.index('--name') + 1]
+            self.assertRegex(name, r'^heritage-[a-f0-9]{24}$')
+            self.assertNotIn('--use', args)
+            self.assertIn('docker-container', args)
+            self.builders.add(name)
+            return sp.CompletedProcess(args, 0)
+        if args[:3] == ['docker', 'buildx', 'rm']:
+            self.assertEqual(len(args), 4)
+            self.builders.remove(args[3])
+            return sp.CompletedProcess(args, 0)
+        self.assertIn(args[args.index('--builder') + 1], self.builders)
         self.assertEqual(args[:4], ['docker', 'buildx', 'build', '--load'])
         self.assertIn('--no-cache', args)
         tag = args[args.index('--tag') + 1]
@@ -104,6 +117,22 @@ class InstallerTests(unittest.TestCase):
         self.built.append(tag)
         self.registry[tag] = {'Id': 'sha256:' + sha256(tag.encode()).hexdigest(), 'Config': {'Labels': labels}}
         return sp.CompletedProcess(args, 0)
+
+    def test_only_owned_builder_is_removed_even_on_failure(self):
+        self.prepare_rebuild()
+        with self.assertRaisesRegex(RuntimeError, 'interrupted'):
+            with heritage.images.installation_builder(heritage.images.builder()) as command:
+                self.assertEqual(self.builders, {command[-1]})
+                raise RuntimeError('interrupted')
+        self.assertFalse(self.builders)
+
+    def test_no_builder_started_for_installed_images(self):
+        self.prepare_rebuild()
+        with patch.object(heritage.images, 'inspect', return_value='sha256:' + '1' * 64), \
+                patch.object(heritage.images, 'installation_builder') as create:
+            receipt = heritage.images.build({}, SOURCE)
+        create.assert_not_called()
+        self.assertEqual(set(receipt['images']), set(heritage.images.COMPONENTS))
 
     def test_rebuild_replaces_only_the_stopped_instances_receipt(self):
         site = self.prepare_rebuild()
@@ -161,6 +190,7 @@ class InstallerTests(unittest.TestCase):
         self.docker.volumes[site.volume_name('backups')][heritage.STORAGE_LABEL] = 'other'
         with self.assertRaisesRegex(SystemExit, 'different identity'):
             self.command('rebuild')
+        self.assertFalse(self.builders)
         self.assertEqual(self.built, [])
         self.compose.assert_not_called()
         self.assertEqual(heritage.Installation('fixture').cfg, site.cfg)

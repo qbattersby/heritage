@@ -257,6 +257,7 @@ heirloom/apps/heirloom-app/src/pages/TreeView.tsx
 heirloom/apps/heirloom-app/src/pages/Trees.tsx
 heirloom/apps/heirloom-app/tsconfig.json
 heirloom/apps/heirloom-app/vite.config.ts
+heirloom/apps/heritage-migrate/package.json
 heirloom/package.json
 heirloom/pnpm-lock.yaml
 heirloom/pnpm-workspace.yaml

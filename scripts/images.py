@@ -1,10 +1,13 @@
 """Build Heritage on a local Docker engine. No registry writes or checkout mounts."""
+from contextlib import contextmanager
 from hashlib import sha256
 import json
 import os
 from pathlib import Path
 import re
 import shutil
+import secrets
+import sys
 from subprocess import DEVNULL, check_output, run
 import tarfile
 import tempfile
@@ -80,10 +83,32 @@ def inspect(part, version, rebuild=''):
     return data["Id"]
 
 
+@contextmanager
+def installation_builder(command):
+    """Discard only the build cache created for this installation."""
+    # The Docker driver keeps intermediate compilers, caches and dependencies
+    # indefinitely. Use one temporary builder across all five image targets.
+    prefix = command[:-2]  # docker buildx (possibly inside the Colima VM)
+    name = 'heritage-' + secrets.token_hex(12)
+    image = 'moby/buildkit@sha256:806a47f64ca083ba5729962932a9a5221cce2caf09948e20e671161835091f0c'
+    run([*prefix, 'create', '--driver', 'docker-container', '--name', name,
+         '--driver-opt', 'image=' + image], check=True, stdout=DEVNULL)
+    try:
+        yield [*command, '--builder', name]
+    finally:
+        cleanup = run([*prefix, 'rm', name])
+        if cleanup.returncode:
+            print(f'Could not remove the temporary builder {name}. Check Docker Buildx.', file=sys.stderr)
+
+
 def build(files, archive, *, rebuild=''):
     version = sha256(archive).hexdigest()
     command = builder()
-    with tempfile.TemporaryDirectory(prefix='heritage-build-') as directory:
+    if not rebuild:
+        existing = {part: inspect(part, version) for part in COMPONENTS}
+        if all(existing.values()):
+            return {"version": version, "images": existing}
+    with installation_builder(command) as command, tempfile.TemporaryDirectory(prefix='heritage-build-') as directory:
         root = Path(directory)
         work = root / 'context'
         workspace(work, files, archive)
