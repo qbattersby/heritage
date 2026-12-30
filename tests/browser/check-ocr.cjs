@@ -124,7 +124,7 @@ async function checkReader(page, url, imagePath, fr = false, detailed = false) {
   const next = page.waitForEvent('download');
   await button(panel, fr ? 'Télécharger .txt' : 'Download .txt').click();
   const file = await next;
-  assert.equal(file.suggestedFilename(), 'transcription.txt');
+  assert.equal(file.suggestedFilename(), 'transcription-The-harbour-at-dusk-1967.txt');
   assert.equal(await fs.readFile(await file.path(), 'utf8'), await output.inputValue());
   await file.delete();
   await button(panel, fr ? 'Terminer' : 'Done').click();

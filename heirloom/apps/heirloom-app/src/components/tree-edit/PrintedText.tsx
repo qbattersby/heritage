@@ -26,9 +26,9 @@ async function snapshot(photo: HTMLImageElement) {
   }
 }
 
-type Props = { image: RefObject<HTMLImageElement | null>; edited: RefObject<boolean>; done(): void };
+type Props = { title: string; image: RefObject<HTMLImageElement | null>; edited: RefObject<boolean>; done(): void };
 type Job = { worker?: Worker; timer?: number };
-export default function PrintedText({ image, edited, done }: Props) {
+export default function PrintedText({ title, image, edited, done }: Props) {
   const fr = useI18n().lang === 'fr';
   const [language, setLanguage] = useState(fr ? 'fra' : 'eng');
   const [progress, setProgress] = useState<number>();
@@ -100,7 +100,9 @@ export default function PrintedText({ image, edited, done }: Props) {
   function download() {
     const link = document.createElement('a');
     link.href = URL.createObjectURL(new Blob([text], { type: 'text/plain;charset=utf-8' }));
-    link.download = 'transcription.txt';
+    const stem = title.normalize('NFC').replace(/\.(?:jpe?g|png|gif|webp|tiff?|bmp|avif)$/i, '')
+      .replace(/[^\p{L}\p{N}\p{M}]+/gu, '-').replace(/^-+|-+$/g, '');
+    link.download = 'transcription-' + (Array.from(stem).slice(0, 50).join('') || 'image') + '.txt';
     link.click();
     window.setTimeout(() => URL.revokeObjectURL(link.href), 10000);
     edited.current = false;

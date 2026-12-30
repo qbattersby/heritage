@@ -174,7 +174,7 @@ export function PhotoViewer({ gallery, media, portraitId }: {
     {current && <PhotoStage image={image} src={fileUrl(current.id)} title={current.title} closeButton={closeButton}
       onLoaded={() => gallery.mark(current.id, false)} turn={multiple && !reading ? turn : undefined} />}
     {current && reading && <Suspense fallback={<p className="photo-reading-status" role="status">{fr ? 'Chargement…' : 'Loading…'}</p>}>
-      <PrintedText image={image} edited={edited} done={toggleReader} />
+      <PrintedText title={current.title} image={image} edited={edited} done={toggleReader} />
     </Suspense>}
   </dialog>;
 }
