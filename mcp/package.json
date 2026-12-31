@@ -14,6 +14,7 @@
     "config": "node config.mjs",
     "schema": "node schema.mjs",
     "validate": "node validate.mjs",
+    "export-snapshot": "node export-snapshot.mjs",
     "refresh-demo": "node refresh-demo.mjs",
     "demo:write": "node demo-write.mjs",
     "workspace": "node workspace.mjs"

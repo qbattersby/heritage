@@ -50,9 +50,10 @@ function Result({ person, directory, onChoose, evidence, names: places, connecti
   </button>;
 }
 
-export function Finder({ directory, recent = [], onChoose, onClose, evidence, connecting }: {
+export function Finder({ directory, recent = [], onChoose, onClose, evidence, connecting, onFullSearch }: {
   directory: Directory; recent?: string[]; onChoose(id: string): void; onClose(): void;
   evidence?: EvidenceAccess; connecting?: { title: string; selected: string[] };
+  onFullSearch?: () => void;
 }) {
   const { lang, t } = useI18n();
   const fr = lang === 'fr';
@@ -148,6 +149,9 @@ export function Finder({ directory, recent = [], onChoose, onClose, evidence, co
         {evidence && <button className="search-advanced" type="button" aria-expanded={details}
           onClick={() => { if (!details) evidence.load(); setDetails(!details); }}>
           {fr ? 'Autres noms, lieux et filtres' : 'Other names, places & filters'} <Icon name="down" />
+        </button>}
+        {onFullSearch && !connecting && <button className="search-advanced" type="button" onClick={onFullSearch}>
+          {fr ? 'Rechercher dans les notes, sources et dossiers…' : 'Search notes, sources & all records…'} <Icon name="next" />
         </button>}
         {details && evidence && !data && (evidence.error ?
           <p role="alert">{fr ? 'Détails indisponibles.' : 'Details unavailable.'} <button className="family-primary"

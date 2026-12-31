@@ -9,7 +9,10 @@ const validId = (value: unknown): value is string => typeof value === 'string' &
 // Check both ends even if an old import contains inconsistent links.
 const within = (treeId: string) => ({
   source: { treeId },
-  event: { OR: [{ person: { treeId }, unionId: null }, { union: { treeId }, personId: null }] },
+  OR: [
+    { event: { OR: [{ person: { treeId }, unionId: null }, { union: { treeId }, personId: null }] }, personId: null },
+    { person: { treeId }, eventId: null },
+  ],
 });
 
 @Controller('api/trees/:treeId/sources')
@@ -40,17 +43,22 @@ export class SourceUsageController {
     const rows = await this.prisma.citation.findMany({
       where: { ...within(treeId), sourceId: id, ...(after ? { id: { gt: after } } : {}) },
       orderBy: { id: 'asc' }, take: 31,
-      select: { id: true, page: true, event: { select: {
-        id: true, type: true, dateValue: true, personId: true, unionId: true, person: named,
-        union: { select: { partners: { where: { person: { treeId } }, select: { person: named } } } },
-      } } },
+      select: {
+        id: true, page: true, personId: true, person: named,
+        event: { select: {
+          id: true, type: true, dateValue: true, personId: true, unionId: true, person: named,
+          union: { select: { partners: { where: { person: { treeId } }, select: { person: named } } } },
+        } },
+      },
     });
     return {
       more: rows.length > 30,
-      entries: rows.slice(0, 30).map(({ id, page, event }) => ({
-        id, page, eventId: event.id, type: event.type, dateValue: event.dateValue,
-        personId: event.personId, unionId: event.unionId,
-        names: event.person ? [event.person] : event.union?.partners.map(p => p.person) ?? [],
+      entries: rows.slice(0, 30).map(({ id, page, personId, person, event }) => ({
+        id, page, eventId: event?.id ?? null, type: event?.type ?? 'PERSON', dateValue: event?.dateValue ?? null,
+        personId: event?.personId ?? personId, unionId: event?.unionId ?? null,
+        names: event
+          ? (event.person ? [event.person] : event.union?.partners.map(p => p.person) ?? [])
+          : (person ? [person] : []),
       })),
     };
   }

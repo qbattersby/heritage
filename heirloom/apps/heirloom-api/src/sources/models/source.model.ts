@@ -38,8 +38,11 @@ export class Citation {
   @Field(() => ID)
   id!: string;
 
-  @Field(() => ID)
-  eventId!: string;
+  @Field(() => ID, { nullable: true })
+  eventId!: string | null;
+
+  @Field(() => ID, { nullable: true })
+  personId!: string | null;
 
   @Field(() => ID)
   sourceId!: string;

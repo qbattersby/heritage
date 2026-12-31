@@ -54,14 +54,21 @@ export class MutationScopeService {
       case 'source':
       case 'updateSource':
         return this.sourceTree(args.id);
-      case 'createCitation':
-        return this.eventTree(args.input?.eventId);
+      case 'createCitation': {
+        const { eventId, personId } = args.input ?? {};
+        if (eventId) return this.eventTree(eventId);
+        if (personId) return this.personTree(personId);
+        return undefined;
+      }
       case 'updateCitation': {
         const citation = await this.prisma.citation.findUnique({
           where: { id: args.id },
-          select: { eventId: true },
+          select: { eventId: true, personId: true },
         });
-        return citation ? this.eventTree(citation.eventId) : undefined;
+        if (!citation) return undefined;
+        if (citation.eventId) return this.eventTree(citation.eventId);
+        if (citation.personId) return this.personTree(citation.personId);
+        return undefined;
       }
       case 'mediaItem':
       case 'updateMedia':

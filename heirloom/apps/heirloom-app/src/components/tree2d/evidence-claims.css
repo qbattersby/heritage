@@ -1,0 +1,131 @@
+/* Heritage v0.6.0 Evidence Claims & Search Log tabs. AGPL-3.0-only. */
+.evidence-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.evidence-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.evidence-bar-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  align-items: center;
+}
+
+.evidence-card {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+  padding: 0.85rem;
+  border-radius: 0.75rem;
+  border: 1px solid var(--line, rgba(120, 113, 108, 0.25));
+  background: var(--surface, rgba(250, 250, 249, 0.6));
+}
+
+.evidence-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  align-items: center;
+}
+
+.evidence-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.12rem 0.5rem;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+}
+
+.evidence-pill[data-grade='PROVEN'] { background: rgba(22, 163, 74, 0.15); color: #15803d; }
+.evidence-pill[data-grade='PROBABLE'] { background: rgba(15, 118, 110, 0.15); color: #0f766e; }
+.evidence-pill[data-grade='POSSIBLE'] { background: rgba(37, 99, 235, 0.14); color: #1d4ed8; }
+.evidence-pill[data-grade='RECORDED'] { background: rgba(100, 116, 139, 0.16); color: #475569; }
+.evidence-pill[data-grade='UNRESOLVED'] { background: rgba(217, 119, 6, 0.16); color: #b45309; }
+.evidence-pill[data-grade='DISPROVED'] { background: rgba(220, 38, 38, 0.15); color: #b91c1c; }
+.evidence-pill[data-grade='LEGEND'] { background: rgba(147, 51, 234, 0.14); color: #7e22ce; }
+
+.evidence-pill[data-review='QUARANTINED'] {
+  background: rgba(217, 119, 6, 0.18);
+  color: #92400e;
+  border: 1px solid rgba(217, 119, 6, 0.35);
+}
+.evidence-pill[data-review='REVIEWED'] {
+  background: rgba(37, 99, 235, 0.12);
+  color: #1d4ed8;
+}
+.evidence-pill[data-review='ACCEPTED'] {
+  background: rgba(22, 163, 74, 0.12);
+  color: #15803d;
+}
+
+.evidence-pill[data-outcome='FOUND'] { background: rgba(22, 163, 74, 0.15); color: #15803d; }
+.evidence-pill[data-outcome='NEGATIVE'] { background: rgba(100, 116, 139, 0.16); color: #475569; }
+.evidence-pill[data-outcome='BLOCKED'] { background: rgba(217, 119, 6, 0.16); color: #b45309; }
+.evidence-pill[data-outcome='GAP'] { background: rgba(220, 38, 38, 0.14); color: #b91c1c; }
+
+.evidence-field-block {
+  font-size: 0.85rem;
+  line-height: 1.45;
+}
+
+.evidence-field-block strong {
+  display: block;
+  font-size: 0.74rem;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  color: var(--muted, #78716c);
+  margin-bottom: 0.1rem;
+}
+
+.evidence-citations {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+}
+
+.evidence-citation-chip {
+  font-size: 0.76rem;
+  padding: 0.15rem 0.45rem;
+  border-radius: 0.4rem;
+  background: var(--soft, rgba(15, 118, 110, 0.1));
+}
+
+.evidence-form {
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+  padding: 0.85rem;
+  border-radius: 0.75rem;
+  border: 1px solid var(--line, rgba(120, 113, 108, 0.3));
+}
+
+.evidence-form label {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  font-size: 0.82rem;
+  font-weight: 500;
+}
+
+.evidence-form-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr));
+  gap: 0.5rem;
+}
+
+.evidence-form-actions {
+  display: flex;
+  gap: 0.5rem;
+  justify-content: flex-end;
+}

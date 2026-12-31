@@ -12,6 +12,7 @@ import { TreeAccessService } from '../auth/tree-access.service';
 import { EntityLoaders } from '../common/dataloaders/entity-loaders';
 import { Event } from '../events/models/event.model';
 import type { UserModel } from '../generated/prisma/models';
+import { Person } from '../persons/models/person.model';
 import { Tree } from '../trees/models/tree.model';
 import {
   CreateCitationInput,
@@ -90,14 +91,29 @@ export class SourcesResolver {
 export class CitationsResolver {
   constructor(private readonly loaders: EntityLoaders) {}
 
-  @ResolveField(() => Event)
+  @ResolveField(() => Event, { nullable: true })
   event(@Parent() citation: Citation) {
-    return this.loaders.eventById.load(citation.eventId);
+    return citation.eventId ? this.loaders.eventById.load(citation.eventId) : null;
+  }
+
+  @ResolveField(() => Person, { nullable: true })
+  person(@Parent() citation: Citation) {
+    return citation.personId ? this.loaders.personById.load(citation.personId) : null;
   }
 
   @ResolveField(() => Source)
   source(@Parent() citation: Citation) {
     return this.loaders.sourceById.load(citation.sourceId);
+  }
+}
+
+@Resolver(() => Person)
+export class PersonCitationsResolver {
+  constructor(private readonly loaders: EntityLoaders) {}
+
+  @ResolveField(() => [Citation])
+  citations(@Parent() person: Person) {
+    return this.loaders.citationsByPersonId.load(person.id);
   }
 }
 

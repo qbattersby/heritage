@@ -60,6 +60,7 @@ heirloom/apps/heirloom-api/prisma/migrations/20261230072000_person_revisions/mig
 heirloom/apps/heirloom-api/prisma/migrations/20261230110000_research_tasks/migration.sql
 heirloom/apps/heirloom-api/prisma/migrations/20261230133000_record_tools/migration.sql
 heirloom/apps/heirloom-api/prisma/migrations/20261230150000_task_due_dates/migration.sql
+heirloom/apps/heirloom-api/prisma/migrations/20261231010000_evidence_claims_and_search_log/migration.sql
 heirloom/apps/heirloom-api/prisma/migrations/migration_lock.toml
 heirloom/apps/heirloom-api/prisma/schema.prisma
 heirloom/apps/heirloom-api/schema.gql
@@ -123,7 +124,11 @@ heirloom/apps/heirloom-api/src/relationships/models/union.model.ts
 heirloom/apps/heirloom-api/src/relationships/relationships.module.ts
 heirloom/apps/heirloom-api/src/relationships/relationships.resolver.ts
 heirloom/apps/heirloom-api/src/relationships/relationships.service.ts
+heirloom/apps/heirloom-api/src/research/claims.controller.ts
 heirloom/apps/heirloom-api/src/research/records.controller.ts
+heirloom/apps/heirloom-api/src/research/search-logs.controller.ts
+heirloom/apps/heirloom-api/src/research/search.controller.ts
+heirloom/apps/heirloom-api/src/research/search.service.ts
 heirloom/apps/heirloom-api/src/research/tasks.controller.ts
 heirloom/apps/heirloom-api/src/sources/dto/source.inputs.ts
 heirloom/apps/heirloom-api/src/sources/family-sheet.controller.ts
@@ -206,6 +211,7 @@ heirloom/apps/heirloom-app/src/components/tree-edit/revision-history.css
 heirloom/apps/heirloom-app/src/components/tree-edit/source-usage.css
 heirloom/apps/heirloom-app/src/components/tree-edit/ui.tsx
 heirloom/apps/heirloom-app/src/components/tree2d/CompareRecords.tsx
+heirloom/apps/heirloom-app/src/components/tree2d/EvidenceClaims.tsx
 heirloom/apps/heirloom-app/src/components/tree2d/Family.tsx
 heirloom/apps/heirloom-app/src/components/tree2d/FanChart.tsx
 heirloom/apps/heirloom-app/src/components/tree2d/Finder.tsx
@@ -218,10 +224,12 @@ heirloom/apps/heirloom-app/src/components/tree2d/PersonCard.tsx
 heirloom/apps/heirloom-app/src/components/tree2d/Relationship.tsx
 heirloom/apps/heirloom-app/src/components/tree2d/ResearchDesk.tsx
 heirloom/apps/heirloom-app/src/components/tree2d/ResearchTasks.tsx
+heirloom/apps/heirloom-app/src/components/tree2d/SearchLogPanel.tsx
 heirloom/apps/heirloom-app/src/components/tree2d/TreeCanvas.tsx
 heirloom/apps/heirloom-app/src/components/tree2d/TreeGuide.tsx
 heirloom/apps/heirloom-app/src/components/tree2d/TreeIdentity.tsx
 heirloom/apps/heirloom-app/src/components/tree2d/TreeReview.tsx
+heirloom/apps/heirloom-app/src/components/tree2d/TreeSearchModal.tsx
 heirloom/apps/heirloom-app/src/components/tree2d/ancestry.css
 heirloom/apps/heirloom-app/src/components/tree2d/ancestry.ts
 heirloom/apps/heirloom-app/src/components/tree2d/archive-desk.webp
@@ -229,6 +237,7 @@ heirloom/apps/heirloom-app/src/components/tree2d/cards.css
 heirloom/apps/heirloom-app/src/components/tree2d/connection.ts
 heirloom/apps/heirloom-app/src/components/tree2d/directory.ts
 heirloom/apps/heirloom-app/src/components/tree2d/discovery.ts
+heirloom/apps/heirloom-app/src/components/tree2d/evidence-claims.css
 heirloom/apps/heirloom-app/src/components/tree2d/family.css
 heirloom/apps/heirloom-app/src/components/tree2d/guide.css
 heirloom/apps/heirloom-app/src/components/tree2d/guideTopics.ts
@@ -269,6 +278,7 @@ heirloom/apps/heirloom-app/src/components/tree2d/timeline/timeline.css
 heirloom/apps/heirloom-app/src/components/tree2d/timeline/years.ts
 heirloom/apps/heirloom-app/src/components/tree2d/transitions.css
 heirloom/apps/heirloom-app/src/components/tree2d/tree-review.css
+heirloom/apps/heirloom-app/src/components/tree2d/tree-search.css
 heirloom/apps/heirloom-app/src/components/tree2d/viewport.ts
 heirloom/apps/heirloom-app/src/components/tree2d/workspace.css
 heirloom/apps/heirloom-app/src/generated/fragment-masking.ts
@@ -316,6 +326,8 @@ mcp/demo-write.mjs
 mcp/demo.mjs
 mcp/editor.mjs
 mcp/editor.test.mjs
+mcp/export-snapshot.mjs
+mcp/export-snapshot.test.mjs
 mcp/meadow-family.json
 mcp/package-lock.json
 mcp/package.json
@@ -399,6 +411,7 @@ tests/queries.cjs
 tests/record-access.test.cjs
 tests/relationships-postgres.cjs
 tests/research-tasks.test.cjs
+tests/research-v060.test.cjs
 tests/run-api.py
 tests/run-installation.py
 tests/test_archive_consistency.py

@@ -16,8 +16,8 @@ const name = text(100).optional();
 const event = {
   id, dateValue: text(60).optional(), place: text(180).optional(),
   citations: z.array(z.strictObject({
-    sourceId: id, page: text(180).optional(), quality: z.int().min(0).max(3).optional(),
-  })).max(256),
+    sourceId: id, page: text(512).optional(), quality: z.int().min(0).max(3).optional(),
+  })).max(1024),
 };
 
 // A working copy may contain new prose. Keep the original snapshot format
@@ -46,7 +46,7 @@ export const snapshot = z.strictObject({
     })).max(512),
   })).max(50000),
   events: events(event),
-  sources: z.array(z.strictObject({ id, title: text(240) })).max(50000),
+  sources: z.array(z.strictObject({ id, title: text(512) })).max(50000),
 });
 
 const working = snapshot.extend({

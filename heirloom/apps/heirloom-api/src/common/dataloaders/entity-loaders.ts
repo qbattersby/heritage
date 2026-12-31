@@ -33,7 +33,8 @@ export function groupLoader<T>(
     const rows = await fetch([...keys]);
     const groups = new Map<string, T[]>();
     for (const row of rows) {
-      const k = row[key] as string;
+      const k = row[key] as string | null | undefined;
+      if (k == null) continue;
       const group = groups.get(k);
       if (group) group.push(row);
       else groups.set(k, [row]);
@@ -138,6 +139,10 @@ export class EntityLoaders {
 
   readonly citationsByEventId = groupLoader<Citation>('eventId', (eventIds) =>
     this.prisma.citation.findMany({ where: { eventId: { in: eventIds } } }),
+  );
+
+  readonly citationsByPersonId = groupLoader<Citation>('personId', (personIds) =>
+    this.prisma.citation.findMany({ where: { personId: { in: personIds } } }),
   );
 
   readonly citationsBySourceId = groupLoader<Citation>(

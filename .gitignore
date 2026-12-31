@@ -4,6 +4,7 @@ node_modules/
 __pycache__/
 *.pyc
 dist/
+heirloom/apps/heirloom-api/src/generated/
 coverage/
 test-results/
 playwright-report/

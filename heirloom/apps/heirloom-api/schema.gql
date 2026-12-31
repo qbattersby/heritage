@@ -3,18 +3,21 @@
 # ------------------------------------------------------
 
 type Citation {
-  event: Event!
-  eventId: ID!
+  event: Event
+  eventId: ID
   id: ID!
   page: String
+  person: Person
+  personId: ID
   quality: Int
   source: Source!
   sourceId: ID!
 }
 
 input CreateCitationInput {
-  eventId: ID!
+  eventId: ID
   page: String
+  personId: ID
   quality: Int
   sourceId: ID!
 }
@@ -221,6 +224,7 @@ type Person {
   address: String
   birthDate: String
   birthName: String
+  citations: [Citation!]!
   createdAt: DateTime!
   deceased: Boolean!
   email: String

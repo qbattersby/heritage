@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common';
 import {
   CitationsResolver,
   EventCitationsResolver,
+  PersonCitationsResolver,
   SourcesResolver,
   TreeSourcesResolver,
 } from './sources.resolver';
@@ -15,6 +16,7 @@ import { SourcesService } from './sources.service';
     SourcesResolver,
     CitationsResolver,
     EventCitationsResolver,
+    PersonCitationsResolver,
     TreeSourcesResolver,
     SourcesService,
   ],

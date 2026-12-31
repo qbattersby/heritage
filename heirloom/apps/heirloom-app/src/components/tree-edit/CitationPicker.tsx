@@ -13,6 +13,14 @@ function matches(source: SourceItem, values: SourceFields) {
     .every(key => (source[key] ?? '').trim() === (values[key] ?? '').trim());
 }
 
+const QUALITY_OPTIONS: readonly [string, string, string][] = [
+  ['', 'Optional (unspecified)', 'Facultatif (non précisé)'],
+  ['0', '0 — Unreliable', '0 — Peu fiable'],
+  ['1', '1 — Secondary', '1 — Secondaire'],
+  ['2', '2 — Primary', '2 — Primaire'],
+  ['3', '3 — Direct primary', '3 — Primaire directe'],
+];
+
 function cited(event: EventItem, id: string, page: string) {
   return event.citations?.some(c => c.source.id === id && (c.page ?? '').trim() === page);
 }
@@ -35,6 +43,7 @@ export default function CitationPicker({ treeId, ownerType, ownerId, event, even
   const [adding, setAdding] = useState(false);
   const [selected, setSelected] = useState<SourceItem>();
   const [page, setPage] = useState('');
+  const [quality, setQuality] = useState('');
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState('');
   const [saved, setSaved] = useState(false);
@@ -58,12 +67,14 @@ export default function CitationPicker({ treeId, ownerType, ownerId, event, even
     setSelected(item);
     setAdding(!item);
     setPage('');
+    setQuality('');
     setProblem('');
   }
   function back() {
     setSelected(undefined);
     setAdding(false);
     setPage('');
+    setQuality('');
     setProblem('');
     setSaved(false);
     setCheckLink(false);
@@ -125,8 +136,16 @@ export default function CitationPicker({ treeId, ownerType, ownerId, event, even
       if (checkLink && await findLink(source.id, reference)) return close();
       if (!dialog.current?.open) return;
       try {
+        const parsedQuality = quality !== '' ? Number.parseInt(quality, 10) : undefined;
         const { data } = await client.mutate({ mutation: CREATE_CITATION,
-          variables: { input: { eventId: event.id, sourceId: source.id, ...(reference && { page: reference }) } },
+          variables: {
+            input: {
+              eventId: event.id,
+              sourceId: source.id,
+              ...(reference && { page: reference }),
+              ...(parsedQuality !== undefined && { quality: parsedQuality }),
+            },
+          },
           refetchQueries: [ownerType === 'person' ? 'PersonDetail' : 'UnionDetail'] });
         if (!data?.createCitation?.id) throw Error();
       } catch {
@@ -145,10 +164,20 @@ export default function CitationPicker({ treeId, ownerType, ownerId, event, even
     }
   }
 
-  const locator = <label>{fr ? 'Page ou section' : 'Page or section'}
-    <input maxLength={500} value={page} placeholder={fr ? 'Facultatif' : 'Optional'}
-      onChange={e => setPage(e.target.value)} />
-  </label>;
+  const locator = <>
+    <label>{fr ? 'Page ou référence' : 'Page or locator'}
+      <input maxLength={500} value={page} placeholder={fr ? 'Ex. folio 42v, ligne 7 (facultatif)' : 'e.g. p. 42, entry 7 (optional)'}
+        onChange={e => setPage(e.target.value)} />
+    </label>
+    <label>{fr ? 'Fiabilité de la source' : 'Source reliability'}
+      <select value={quality} aria-label={fr ? 'Fiabilité de la source' : 'Source reliability'}
+        onChange={e => setQuality(e.target.value)}>
+        {QUALITY_OPTIONS.map(([val, enLabel, frLabel]) => (
+          <option key={val || 'none'} value={val}>{fr ? frLabel : enLabel}</option>
+        ))}
+      </select>
+    </label>
+  </>;
   function summary(source: SourceItem) {
     const detail = [source.author, source.publication, source.repository].filter(Boolean).join(' · ');
     return <span><strong>{source.title}</strong>{detail && <small>{detail}</small>}</span>;
@@ -176,7 +205,13 @@ export default function CitationPicker({ treeId, ownerType, ownerId, event, even
           <div className="source-choice"><Icon name="sources" />{summary(selected)}</div>
           {locator}
         </fieldset>
-        {duplicate && <p role="status">{fr ? 'Cette référence est déjà citée.' : 'This reference is already cited.'}</p>}
+        {duplicate && <p role="status">{fr
+          ? (page.trim()
+              ? `Cette source est déjà citée sur cet événement avec la référence « ${page.trim()} ». Modifiez la page ou référence pour ajouter une autre mention.`
+              : 'Cette source est déjà citée sur cet événement sans page. Indiquez une page ou référence distincte pour ajouter une autre mention.')
+          : (page.trim()
+              ? `This source is already cited on this event for “${page.trim()}”. Enter a different page or locator to add another citation.`
+              : 'This source is already cited on this event with no page. Enter a specific page or locator to add another citation.')}</p>}
         <footer className="source-actions">
           <button type="button" disabled={busy} onClick={back}>{fr ? 'Retour' : 'Back'}</button>
           <button type="submit" disabled={busy || duplicate} className="family-primary">{busy ? t('submitting') : citation}</button>

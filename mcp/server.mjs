@@ -107,7 +107,7 @@ function serverFor(initial, workspace, directory, registerEditor) {
   if (workspace) {
     register('find_sources', 'Find sources',
       'Search existing titles before citing or creating a source. Omit title to browse the catalogue.',
-      { title: text(240).optional(), ...paging });
+      { title: text(512).optional(), ...paging });
     register('get_group', 'Inspect a family group',
       'Check all partners and page through children with recorded pedigrees before changing a relationship.',
       { unionId: id, ...paging });

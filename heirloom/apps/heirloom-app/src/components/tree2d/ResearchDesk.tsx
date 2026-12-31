@@ -14,13 +14,15 @@ import './research-desk.css';
 import './section-tabs.css';
 
 const ResearchTasks = lazy(() => import('./ResearchTasks').catch(() => ({ default: TasksUnavailable })));
+const EvidenceClaims = lazy(() => import('./EvidenceClaims').catch(() => ({ default: TasksUnavailable })));
+const SearchLogPanel = lazy(() => import('./SearchLogPanel').catch(() => ({ default: TasksUnavailable })));
 function TasksUnavailable() {
   return <p className="desk-notice" role="alert">{useI18n().lang === 'fr' ?
     'Impossible de charger les tâches. Téléchargez votre journal privé avant de recharger la page.' :
     'Tasks could not load. Download your private log before reloading the page.'}</p>;
 }
 
-type View = 'matches' | 'library' | 'leads' | 'log' | 'tasks';
+type View = 'matches' | 'library' | 'leads' | 'log' | 'tasks' | 'claims' | 'searchLog';
 type Row = Pick<Resource, 'title' | 'url'> & {
   entry?: Entry; event?: string; context?: string; label: string; text: string; reason?: string; credits?: string[]; languages?: string[]; fact?: Fact;
 };
@@ -86,7 +88,7 @@ export function ResearchDesk({ treeId, person, people, families, evidence, book,
   const eventLine = (f: Fact) => [enumLabel('eventType', f.type, lang), f.dateValue, f.place].filter(Boolean).join(' · ');
   const surname = fold(person.lastName || '');
   const rows = useMemo<Row[]>(() => {
-    if (view === 'tasks') return [];
+    if (view === 'tasks' || view === 'claims' || view === 'searchLog') return [];
     if (view === 'log') return book.entries.filter(e => (wholeLog || e.person === person.id) && (!filter || e.status === filter))
       .map(entry => {
         const owner = people.get(entry.person);
@@ -119,6 +121,8 @@ export function ResearchDesk({ treeId, person, people, families, evidence, book,
   const tabs: [View, string][] = [['matches', fr ? 'Pistes' : 'Suggestions'], ['library', fr ? 'Répertoire' : 'Directory']];
   if (book.leads.length) tabs.push(['leads', fr ? 'Dossier' : 'Findings']);
   tabs.push(['tasks', fr ? 'Tâches' : 'Tasks']);
+  tabs.push(['claims', fr ? 'Assertions' : 'Claims']);
+  tabs.push(['searchLog', fr ? 'Recherches' : 'Search log']);
   tabs.push(['log', (fr ? 'Journal privé' : 'Private log') + (logCount ? ' (' + logCount + ')' : '')]);
   function switchTo(next: View, resource?: Row) {
     if (view === 'tasks' && (next === view || (leaveTasks.current && !leaveTasks.current()))) return;
@@ -188,7 +192,7 @@ export function ResearchDesk({ treeId, person, people, families, evidence, book,
     <div className="desk-shell">
       <header className="desk-heading">
         <h2 id="desk-title"><Icon name="guide" />{fr ? 'Recherche' : 'Research'}</h2>
-        {view !== 'tasks' && <button type="button" aria-expanded={files} aria-controls="desk-files" onClick={() => { setFiles(!files); setNotice(''); results.current?.scrollTo(0, 0); }}>
+        {view !== 'tasks' && view !== 'claims' && view !== 'searchLog' && <button type="button" aria-expanded={files} aria-controls="desk-files" onClick={() => { setFiles(!files); setNotice(''); results.current?.scrollTo(0, 0); }}>
           <Icon name="sources" />{fr ? 'Fichiers' : 'Files'}
         </button>}
         <button type="button" aria-label={t('close')} onClick={close}><Icon name="close" /></button>
@@ -229,6 +233,12 @@ export function ResearchDesk({ treeId, person, people, families, evidence, book,
           <Suspense fallback={<p className="desk-notice" role="status">{fr ? 'Chargement des tâches…' : 'Loading tasks…'}</p>}>
             <ResearchTasks treeId={treeId} person={person} people={people} families={families}
               data={data} leave={leaveTasks} seed={seed} visit={visit} onProfile={onProfile} onUnion={onUnion} />
+          </Suspense> : view === 'claims' ?
+          <Suspense fallback={<p className="desk-notice" role="status">{fr ? 'Chargement des assertions…' : 'Loading claims…'}</p>}>
+            <EvidenceClaims treeId={treeId} person={person} people={people} data={data} />
+          </Suspense> : view === 'searchLog' ?
+          <Suspense fallback={<p className="desk-notice" role="status">{fr ? 'Chargement du journal…' : 'Loading search log…'}</p>}>
+            <SearchLogPanel treeId={treeId} person={person} people={people} />
           </Suspense> : <>
         <div className="desk-filter">
           <label><Icon name="search" /><input type="search" autoComplete="off" spellCheck={false}

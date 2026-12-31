@@ -55,9 +55,15 @@ export class UpdateSourceInput extends PartialType(
 
 @InputType()
 export class CreateCitationInput {
-  @Field(() => ID)
+  @Field(() => ID, { nullable: true })
+  @IsOptional()
   @IsUUID()
-  eventId!: string;
+  eventId?: string;
+
+  @Field(() => ID, { nullable: true })
+  @IsOptional()
+  @IsUUID()
+  personId?: string;
 
   @Field(() => ID)
   @IsUUID()
@@ -78,5 +84,5 @@ export class CreateCitationInput {
 
 @InputType()
 export class UpdateCitationInput extends PartialType(
-  OmitType(CreateCitationInput, ['eventId', 'sourceId'] as const),
+  OmitType(CreateCitationInput, ['eventId', 'personId', 'sourceId'] as const),
 ) {}

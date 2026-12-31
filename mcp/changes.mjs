@@ -32,7 +32,7 @@ export const changesSchema = z.array(z.discriminatedUnion('op', [
     .describe('Supply exactly one owner. Marriage, engagement and divorce belong to a union. Describe OTHER events.'),
   operation('update_event', { ...event, type: eventType.optional() }),
   operation('add_citation', { eventId: id, ...citation.shape }),
-  operation('update_citation', { eventId: id, index: z.int().min(0).max(255)
+  operation('update_citation', { eventId: id, index: z.int().min(0).max(1023)
     .describe('Zero-based position in all citations for the event.'), ...citation.partial().shape }),
   operation('create_source', source),
   operation('update_source', source),

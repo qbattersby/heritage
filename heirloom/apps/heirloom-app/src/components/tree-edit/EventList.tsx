@@ -192,6 +192,13 @@ function EventForm({
   );
 }
 
+const QUALITY_LABELS: Record<number, [string, string]> = {
+  0: ['Unreliable', 'Peu fiable'],
+  1: ['Secondary', 'Secondaire'],
+  2: ['Primary', 'Primaire'],
+  3: ['Direct primary', 'Primaire directe'],
+};
+
 function Citations({
   treeId, ownerType, ownerId, eventLabel,
   event,
@@ -234,6 +241,14 @@ function Citations({
           <FontAwesomeIcon icon={icons.book} className="mr-1" />
           {citation.source.title}
           {citation.page ? ` · ${citation.page}` : ''}
+          {citation.quality != null && QUALITY_LABELS[citation.quality] && (
+            <span
+              className="ml-1 rounded bg-stone-200/80 px-1 text-[10px] font-semibold text-stone-700 dark:bg-stone-700 dark:text-stone-200"
+              title={QUALITY_LABELS[citation.quality][lang === 'fr' ? 1 : 0]}
+            >
+              Q{citation.quality}
+            </span>
+          )}
         </Chip>
       ))}
       <button type="button" aria-haspopup="dialog" disabled={!sources && !open}

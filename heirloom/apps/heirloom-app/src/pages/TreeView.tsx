@@ -110,6 +110,9 @@ const Timeline = lazy(() => import('../components/tree2d/timeline/Timeline').cat
 const RevisionHistory = lazy(() => import('../components/tree-edit/RevisionHistory').catch(() => ({
   default: (props: { onClose(): void }) => <ToolStatus title={['Revision history', 'Historique']} failed onClose={props.onClose} />,
 })));
+const TreeSearchModal = lazy(() => import('../components/tree2d/TreeSearchModal').catch(() => ({
+  default: (props: { onClose(): void }) => <ToolStatus title={['Search all records', 'Rechercher dans tous les dossiers']} failed onClose={props.onClose} />,
+})));
 
 const addLabelClass =
   'flex flex-col gap-1 text-xs font-medium text-stone-500 dark:text-stone-400';
@@ -934,7 +937,19 @@ function TreeBrowser({ id }: { id: string }) {
             }} />
         </Suspense>}
       {finding && <Finder directory={directory} evidence={evidence} recent={recent}
-        onChoose={visit} onClose={() => setPopup(null)} />}
+        onChoose={visit} onFullSearch={() => setPopup('search')} onClose={() => setPopup(null)} />}
+      {popup === 'search' && tree &&
+        <Suspense fallback={<ToolStatus title={['Search all records', 'Rechercher dans tous les dossiers']} onClose={() => setPopup(null)} />}>
+          <TreeSearchModal
+            treeId={id}
+            canEdit={canEdit}
+            onClose={() => setPopup(null)}
+            onPerson={(pid, evId) => profile(pid, evId)}
+            onUnion={(uid, evId) => { if (evId) union(uid, evId); else setPanel({ kind: 'union', id: uid }); }}
+            onSources={() => setPanel({ kind: 'sources' })}
+            onResearch={() => setPopup({ research: {} })}
+          />
+        </Suspense>}
       {popup === 'guide' && tree && <TreeGuide access={access} view={view} onFind={current ? find : undefined} reference={isReference(tree.name)}
         onClose={() => setPopup(null)} />}
       <dialog ref={tools} className="family-search tree-menu" id="tree-menu" aria-labelledby="manage-tree"
@@ -948,6 +963,9 @@ function TreeBrowser({ id }: { id: string }) {
           <div className="family-results" onClick={e => { if ((e.target as Element).closest('a')) setPopup(null); }}>
             <button type="button" aria-haspopup="dialog" onClick={() => setPopup('guide')}>
               {fr ? 'Guide de l’arbre' : 'Tree guide'}<Icon name="guide" />
+            </button>
+            <button type="button" aria-haspopup="dialog" onClick={() => setPopup('search')}>
+              {fr ? 'Rechercher dans tous les dossiers' : 'Search all records'}<Icon name="search" />
             </button>
             {canEdit && menuPerson && <button type="button" aria-haspopup="dialog" disabled={editing}
               onClick={() => setPopup({ library: {} })}>

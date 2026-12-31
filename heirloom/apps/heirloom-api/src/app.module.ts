@@ -16,10 +16,21 @@ import { SourcesModule } from './sources/sources.module';
 import { TreesModule } from './trees/trees.module';
 import { ResearchTasksController } from './research/tasks.controller';
 import { RecordsController } from './research/records.controller';
+import { TreeSearchController } from './research/search.controller';
+import { TreeSearchService } from './research/search.service';
+import { EvidenceClaimsController } from './research/claims.controller';
+import { SearchLogsController } from './research/search-logs.controller';
 import './graphql/enums';
 
 @Module({
-  controllers: [ResearchTasksController, RecordsController],
+  controllers: [
+    ResearchTasksController,
+    RecordsController,
+    TreeSearchController,
+    EvidenceClaimsController,
+    SearchLogsController,
+  ],
+  providers: [TreeSearchService],
   imports: [
     ConfigModule.forRoot({
       isGlobal: true,
