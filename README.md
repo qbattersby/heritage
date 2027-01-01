@@ -6,9 +6,25 @@ Keep the photos, family stories and evidence behind each connection on a compute
 
 **[Documentation](https://tools.battersby.ca/heritage/docs/)** · [Self-hosting guide](https://tools.battersby.ca/heritage/docs/install/) · [Latest release](https://github.com/qbattersby/heritage/releases/latest)
 
-[Offline guide](docs/guide.md) · [Guide en français](docs/guide.fr.md) · [Hosting and recovery](docs/hosting.md) · [Contribute](CONTRIBUTING.md)
+[Offline guide](docs/guide.md) · [Guide en français](docs/guide.fr.md) · [Hosting and recovery](docs/hosting.md) · [Technical reference](docs/reference.md) · [Contribute](CONTRIBUTING.md)
 
 [![A fictional family in Heritage’s tree view](docs/screenshots/tree.jpg)](docs/guide.md#explore-a-branch)
+
+## What you can do in Heritage
+
+Open a tree and select its name for **Tree menu**. In full screen, use the three dots. To try the controls without touching a real tree, [find the right August Reed](docs/guide.md#which-august-reed) in the fictional practice family.
+
+| I want to… | Start here |
+| --- | --- |
+| Find someone and follow a branch | [Find person](docs/guide.md#explore-a-branch) accepts names and birth years. Explore Family, Tree, Pedigree or Fan. **Show connection** traces a family path and explains the relationship in both directions when they differ. |
+| Check a claim | [Read a profile](docs/guide.md#read-a-profile). Open an event citation or select a citation count in **Tree menu** under **Sources** to see which records use it. |
+| Read a scan | Open a gallery image and choose [Read text (OCR)](docs/guide.md#read-printed-text-from-an-image) for printed English or French. Review the text on your device before copying, downloading or sharing it. |
+| Give a relative a copy | In **Profile**, select **More** to [copy details or print](docs/guide.md#copy-or-print-a-record) an individual profile or a family group sheet with citations. Review the names and dates before sharing. |
+| Trace a family through time | Editors can explore event locations in **Places**, filter **Timeline** by branch or period, and revisit [bookmarks, recent changes and anniversaries](docs/guide.md#return-to-a-record-or-a-date). |
+| Document a search | Editors can [keep a private log](docs/guide.md#keep-a-private-log) or [share a task](docs/guide.md#share-a-research-task) with a question, reference, due date and outcome, including a search that found nothing. |
+| Check the tree | Editors can [review 17 kinds of findings](docs/guide.md#review-the-tree), compare possible duplicates side by side and check missing citations. The checks never change or merge records. |
+| Correct an entry | Editors can [edit people, relationships and events](docs/guide.md#make-a-correction) and [undo eligible corrections](docs/guide.md#check-or-undo-a-correction) to profile and personal event fields. Deletions require a backup for recovery. |
+| Move or protect my work | Administrators can [exchange selected fields in GEDCOM](docs/gedcom.md) or [back up the installation](docs/hosting.md#back-up-and-test-a-restore) with accounts, original uploads and application source. |
 
 ## Ask an agent to install Heritage
 
@@ -44,9 +60,9 @@ There is no fixed limit on accounts or administrators. Each member can edit one 
 
 | Role | Access |
 | --- | --- |
-| **Viewer** | Browse an assigned tree, follow relationships and read profiles, contact details, photos and sources. |
-| **Editor** | Everything a Viewer can do on that tree. Add and edit people, events and sources. Add family links and citations, upload photos, replace portraits, and use Hints and Places. |
-| **Administrator** | All trees. Manage accounts and invitations, create and delete records and trees, and import and export GEDCOM. |
+| **Viewer** | Browse an assigned tree, including living people, contact details, photos and sources. Copy, print and read text from images locally. |
+| **Editor** | Everything a Viewer can do on that tree. Add and edit people, events and sources. Add family links and citations, upload photos, share transcriptions, and use research and review tools. |
+| **Administrator** | All trees. Manage accounts and invitations, create trees, manage deletions, exchange GEDCOM files and request backups. |
 
 To invite someone, open a tree and choose **Tree menu**, **Members**, select a role and expiry, then **Create invitation link**. Send the single-use link privately. Whoever redeems it first gets access, including information about living people. Use **People & access** to update assignments, promote administrators, suspend an account or end its sessions. [Read the sharing guide](docs/guide.md#invite-someone).
 
@@ -69,7 +85,9 @@ The database and original uploads live in Docker volumes. The private `.local/` 
 
 ## Research a relative
 
-Open **Research** on a profile to find archives by place, period and event. Search the built-in directory or open a local JSON directory. Track what you checked in a private research file. [Find a record](docs/guide.md#find-a-record)
+Open **Research** on a profile to [find archives](docs/guide.md#find-a-record) by place, period and event. Suppose the 1930 birth register lists two people with the same name. Record the volume and pages you checked, compare relatives and cite the relevant entry on the event.
+
+**Tasks** are saved for the tree’s editors and administrators. **Private log** stays in this tab. Use **Files** then **Download research** before reloading or leaving the tree. A site backup cannot recover notes you kept only in the browser.
 
 ## Research with an agent
 

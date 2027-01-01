@@ -51,8 +51,9 @@ def main():
     with TemporaryDirectory(prefix='heritage-client-') as temp, TemporaryDirectory(dir=build) as output:
         project = Path(temp).resolve() / 'heirloom'
         workspace(project, source_files, archive)
+        # env uses execvp so npm's shebang-free pnpm shim works with --ignore-scripts on Linux.
         for args in [('install', '--ignore-scripts', '--frozen-lockfile'), ('build',)]:
-            subprocess.run(['pnpm', '--filter', 'heirloom-app', *args], cwd=project, env=env, check=True)
+            subprocess.run(['env', 'pnpm', '--filter', 'heirloom-app', *args], cwd=project, env=env, check=True)
 
         app = project / 'apps/heirloom-app'
         dist = app / 'dist'

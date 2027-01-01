@@ -6,8 +6,8 @@ const { mock } = require('./check.cjs');
 const chromeOptions = process.env.HERITAGE_CHROMIUM === 'chrome' ? { channel: 'chrome' } : {};
 const button = (host, name) => host.getByRole('button', { name, exact: true });
 
-async function exercise(browser, { width, height, fr = false, guest = false, dark = false }) {
-  const label = [width, fr ? 'fr' : 'en', guest ? 'reader' : 'owner'].join('-');
+async function exercise(browser, { width, height, fr = false, guest = false, editor = false, dark = false }) {
+  const label = [width, fr ? 'fr' : 'en', guest ? 'reader' : editor ? 'editor' : 'admin'].join('-');
   const page = await browser.newPage({ viewport: { width, height }, locale: fr ? 'fr-CA' : 'en-CA',
     hasTouch: width < 900, colorScheme: dark ? 'dark' : 'light', reducedMotion: 'reduce' });
   const errors = [], reads = [];
@@ -16,6 +16,10 @@ async function exercise(browser, { width, height, fr = false, guest = false, dar
   await page.route('**/*', route => {
     const request = route.request();
     if (request.method() !== 'GET') reads.push(request.postDataJSON()?.operationName);
+    if (editor && new URL(request.url()).pathname === '/api/auth/me') {
+      return route.fulfill({ json: { id: 'e', role: 'MEMBER', email: 'editor@example.invalid',
+        displayName: 'Editor', treeRoles: { sample: 'CONTRIBUTOR' } } });
+    }
     return mock(route, errors, guest);
   });
   await page.addInitScript(() => localStorage.setItem('heirloom-theme', 'system'));
@@ -55,14 +59,44 @@ async function exercise(browser, { width, height, fr = false, guest = false, dar
   assert.equal(await guide.locator('details[open]').count(), 0);
   if (guest) assert.doesNotMatch(await guide.textContent(), /Quick relatives|Manage trees and access|Proches rapides|Places|Lieux/);
 
-  // Search matches words in a lesson, even without accents. Hidden owner topics must not leak.
+  // Search matches words without accents and only offers lessons for the current role.
+  async function topic(query, expected, stage, visible = true) {
+    await search.fill(query);
+    assert.equal(await guide.locator('summary').count(), visible ? 1 : 0, label + ' ' + query);
+    if (!visible) return;
+    await search.press('Enter');
+    const lesson = guide.locator('details[open]');
+    await lesson.waitFor();
+    assert.match(await lesson.innerText(), expected);
+    await verify(stage);
+    // The 320px-high landscape view may need a scroll to read the final step.
+    const last = lesson.locator('.guide-lesson li').last();
+    await last.scrollIntoViewIfNeeded();
+    assert(await last.evaluate(el => {
+      const area = el.closest('section').getBoundingClientRect(), step = el.getBoundingClientRect();
+      return step.bottom <= area.bottom + 1 && step.top >= area.top - 1;
+    }), label + ' last step hidden in ' + stage);
+  }
+  await topic(fr ? 'utilisation de la source' : 'source usage', /Sources/, 'source-usage');
+  await topic(fr ? 'signets' : 'bookmarks', /Calendrier|Calendar/, 'bookmarks', !guest);
+  await topic(fr ? 'chronologie' : 'timeline', /CSV/, 'timeline', !guest);
+  await topic('OCR', /Read image|Lire l’image/, 'ocr');
+  assert.equal(/Save and share|Enregistrer et partager/.test(await guide.innerText()), !guest);
+  await topic(fr ? 'fiche familiale' : 'family group sheet', /Copier et imprimer|Copy and print/, 'print');
+  await topic(fr ? 'journal prive' : 'private log', /Télécharger|Download research/, 'log', !guest);
+  await topic(fr ? 'fiabilite enregistrer evenement' : 'page locator', /Ajouter la citation|Add citation/, 'cite', !guest);
+  await topic(fr ? 'echeance' : 'overdue', /En retard|Overdue/, 'task', !guest);
+  await topic(fr ? 'comparer deux fiches' : 'review tree checks', /Retour aux résultats|Back to findings/, 'review', !guest);
+  await topic(fr ? 'revisions' : 'undo correction', /Rétablir|Restore previous values/, 'undo', !guest);
+  await topic('GEDCOM', /25 MiB|25 Mio/, 'exchange', !guest && !editor);
+  await topic(fr ? 'derniere sauvegarde' : 'last successful backup', /heritage collect/, 'backup', !guest && !editor);
   await search.fill(fr ? 'adoption' : 'foster');
   assert.equal(await guide.locator('summary').count(), guest ? 0 : 1);
   if (!guest) {
     await search.press('Enter');
     await guide.locator('details[open]').waitFor();
     assert.match(await guide.locator('details[open]').innerText(), /Enregistrer le lien|Save relationship/);
-    await verify('owner');
+    await verify('relative');
   }
   await search.fill(fr ? 'selection' : 'birth year');
   assert((await guide.locator('summary').count()) > 0);
@@ -162,8 +196,8 @@ async function exercise(browser, { width, height, fr = false, guest = false, dar
 
 (async () => {
   for (const [engine, cases] of [
-    [chromium, [{ width: 1280, height: 840 }, { width: 320, height: 568, guest: true, fr: true, dark: true }]],
-    [webkit, [{ width: 390, height: 844, guest: true }, { width: 680, height: 320, fr: true, dark: true }]],
+    [chromium, [{ width: 1280, height: 840 }, { width: 390, height: 844, fr: true, editor: true }, { width: 320, height: 568, guest: true, fr: true, dark: true }]],
+    [webkit, [{ width: 390, height: 844, guest: true }, { width: 1024, height: 768, editor: true, dark: true }, { width: 680, height: 320, fr: true, dark: true }]],
   ]) {
     const browser = await engine.launch(engine === chromium ? chromeOptions : {});
     try { for (const settings of cases) await exercise(browser, settings); }

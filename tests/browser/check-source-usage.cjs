@@ -85,7 +85,7 @@ async function run(engine, width, fr, guest) {
       const picker = page.locator('dialog.citation-picker');
       await button(picker, 'Add a source').click();
       await picker.getByLabel('Title', { exact: true }).fill('Wedding announcement');
-      await picker.getByLabel('Page or section').fill('12');
+      await picker.getByLabel('Page or locator').fill('12');
       await button(picker, 'Save and cite').click();
       await picker.waitFor({ state: 'detached' });
       await drawer.getByText('Wedding announcement · 12', { exact: true }).waitFor();
@@ -181,7 +181,7 @@ async function cite(engine, width, count, fr = false) {
     await picker.locator('[name=date]').fill('2026-12-30');
     await picker.locator('[name=author]').fill('Meadow County');
     await picker.locator('[name=publication]').fill('County archives');
-    await picker.getByLabel(fr ? 'Page ou section' : 'Page or section').fill('Staff, 1932');
+    await picker.getByLabel(fr ? 'Page ou référence' : 'Page or locator').fill('Staff, 1932');
     assert.equal(await picker.getByRole('alert').count(), 0);
     await shot('form');
     assert(await picker.evaluate(el => [el, ...el.querySelectorAll('form, fieldset')].every(n => n.scrollWidth <= n.clientWidth + 1)));
@@ -203,9 +203,9 @@ async function cite(engine, width, count, fr = false) {
     await trigger.click();
     await picker.getByRole('searchbox').fill(title);
     await results.first().click();
-    await picker.getByLabel(fr ? 'Page ou section' : 'Page or section').fill('Staff, 1932');
+    await picker.getByLabel(fr ? 'Page ou référence' : 'Page or locator').fill('Staff, 1932');
     assert(await button(picker, fr ? 'Ajouter la citation' : 'Add citation').isDisabled());
-    await picker.getByLabel(fr ? 'Page ou section' : 'Page or section').press('Escape');
+    await picker.getByLabel(fr ? 'Page ou référence' : 'Page or locator').press('Escape');
     await picker.waitFor({ state: 'detached' });
     assert(await trigger.evaluate(el => document.activeElement === el));
     assert.deepEqual(errors, []);
