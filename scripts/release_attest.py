@@ -138,10 +138,7 @@ def _statement(data):
 
 
 def verify(identifier, bundle_path):
-    verify_subject(release_oci.load_lock(), identifier, bundle_path)
-
-
-def verify_subject(lock, identifier, bundle_path):
+    lock = release_oci.load_lock()
     entry = next((item for item in subjects(lock) if item["id"] == identifier), None)
     if entry is None:
         raise SystemExit(f"Unknown subject: {identifier}")

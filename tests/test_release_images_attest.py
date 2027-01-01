@@ -208,17 +208,6 @@ class ReleaseAttestVerifyTests(unittest.TestCase):
         self.assertEqual(calls, [self.expected_command(path)])
         self.assertEqual((self.root / 'out/bundles/api-amd64-sbom.jsonl').read_bytes(), data)
 
-    def test_accepts_supplied_lock_in_verify_subject(self):
-        data = bundle_bytes(statement(self.lock))
-        path = self.root / 'bundle.jsonl'
-        path.write_bytes(data)
-        calls = []
-        with patch.object(release_attest.release_oci, 'load_lock',
-                          side_effect=AssertionError('unexpected load_lock')):
-            with self.patch_run(calls):
-                release_attest.verify_subject(self.lock, ID, str(path))
-        self.assertEqual(calls, [self.expected_command(path)])
-
     def test_rejects_unversioned_sbom_predicate(self):
         path = self.root / 'bundle.jsonl'
         path.write_bytes(bundle_bytes(
