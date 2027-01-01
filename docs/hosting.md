@@ -1,6 +1,6 @@
 # Hosting Heritage
 
-[User guide](guide.md) · [Privacy checklist](../SECURITY.md) · [Backup and recovery](#back-up-and-test-a-restore) · [Troubleshooting](#troubleshooting)
+[User guide](guide.md) · [Privacy checklist](../SECURITY.md) · [Backup and recovery](#back-up-and-test-a-restore) · [Rollback](#roll-back-to-the-retained-release) · [Troubleshooting](#troubleshooting)
 
 If someone invited you to their tree, open their invitation and [join the tree](guide.md). Only the person hosting the site needs to install Heritage.
 
@@ -22,7 +22,7 @@ Each installation has its own settings, passwords and storage. The default name 
 
 ### Prepare your computer
 
-Use Docker Engine 28 or newer with Linux containers, Docker Compose 2.24 or newer, Buildx with the `docker-container` driver, Python 3.11 or newer and a POSIX shell. The first build needs internet access. Run these steps on the host, using a folder with Unix permissions that only you control.
+Use Docker Engine 28 or newer with Linux containers, Docker Compose 2.24 or newer, Python 3.11 or newer and a POSIX shell. Local builds also need Buildx with the `docker-container` driver and internet access for base images and packages. Run these steps on the host, using a folder with Unix permissions that only you control.
 
 - **macOS.** Install [Docker Desktop for Mac](https://docs.docker.com/desktop/setup/install/mac-install/) for your Mac’s processor. Open Docker and wait for the engine to start. Open Terminal. Install [Python for macOS](https://www.python.org/downloads/macos/) if your version is too old.
 - **Linux or a home server.** Open a terminal on the server, or sign in over SSH. Follow the [Docker Engine instructions for your distribution](https://docs.docker.com/engine/install/), including the Compose and Buildx plugins. Install Python 3 from your distribution. Use one trusted account for Docker and Heritage. Access to the [Docker group](https://docs.docker.com/engine/install/linux-postinstall/) grants extensive control over the host.
@@ -79,7 +79,7 @@ tar -xzf heritage-*.tar.gz
 cd heritage
 ```
 
-This is your installation folder. In a new terminal, use `cd ~/family-site/heritage` to return to it.
+This is your installation folder, a reviewed checkout. When building images, Heritage generates the source archive internally from `release-files.txt`; do not create or upload a tarball. Backups copy the source archive from the running release instead of regenerating it. In a new terminal, use `cd ~/family-site/heritage` to return to it.
 
 ### Start on one computer
 
@@ -91,7 +91,7 @@ Run each command in order. Wait for it to finish before continuing.
 ./heritage status
 ```
 
-`check` verifies the release files and tools. `start` builds missing images and starts the services. `status` checks the storage and application, then prints the address, release identifier and sign-in options. If you see **Sign in** instead of a setup address, check whether the site is already claimed.
+`check` verifies the release files and tools and, like local builds, requires Buildx. For a new site, `start` builds missing images from the checkout and starts the services. On an existing site, `start` accepts no image options and starts only the recorded local images. `status` checks the storage and application, then prints the address, release identifier and sign-in options. If you see **Sign in** instead of a setup address, check whether the site is already claimed.
 
 **Using a home server without a browser?** On your own computer, open a separate terminal and replace `user@server` with your usual SSH destination. This forwards your local port to the server’s private port while the SSH connection stays open. Both ports must match the port chosen for Heritage. If you already use port 4387 locally, [configure HTTPS](#share-over-https) or choose a different free port on both computers during installation.
 
@@ -113,6 +113,25 @@ Run the following command in your **original host terminal**. Keep the code out 
 4. Use fictional records in a saved tree to [test a restore](#back-up-and-test-a-restore) before relying on the site for your research. Choose the final hostname before **Account** › **Add a passkey**. Keep your password for recovery and sensitive changes.
 
 You can close the SSH tunnel with Ctrl+C when you finish. Keep Docker and the host running whenever you need access.
+
+### Optional: verified prebuilt images
+
+Building from source is the default. No prebuilt release is available yet. See the [publication block](releasing-images.md#current-publication-block). Prebuilt images are optional: pull mode uses `--images pull --image-lock PATH --lock-sha256 HEX` for `check`, a new `start`, `restore` and `upgrade`. Plain `check` requires Buildx; `check --images pull` takes the verified lock pair. Pulling needs Docker Engine 28 or newer and Compose 2.24 or newer, not Buildx.
+
+A lock file and its digest are untrusted until you verify them yourself. Follow [Verify on a trusted workstation](releasing-images.md#verify-on-a-trusted-workstation), passing the SHA-256 you verified, not one copied from the lock or an example. The CLI never fetches a lock or verifies attestations; it checks only the SHA-256 you supply.
+
+For a new site, give both commands the same verified lock and digest:
+
+```sh
+./heritage check --images pull --image-lock PATH --lock-sha256 HEX
+./heritage start --images pull --image-lock PATH --lock-sha256 HEX
+```
+
+`check --images pull` validates the checkout, exact lock bytes, lock fields and local daemon platform without pulling, building or changing an installation. `start` pulls any missing image by its exact digest, checks all five and records them for this installation only. A cold pull needs network access and disk; budget for old and new image sets and backups when upgrading or retaining rollback. If all five locked images are already present locally, acquiring and verifying them needs no network.
+
+The lock must describe the five components (`db`, `backup`, `api`, `migrate`, `app`) at `ghcr.io/qbattersby/heritage-<component>`, with an index digest and `linux/amd64` and `linux/arm64` manifest and config digests, plus a stable `vMAJOR.MINOR.PATCH` tag, a 40-character commit and a matching `heritage-<tag>.tar.gz` archive name and SHA-256 equal to the source archive generated from this checkout. Recompressing or repacking changes the generated bytes and fails. Pull mode assumes a Linux amd64 or arm64 daemon and accepts either the locked config digest or, as verified live on Docker 29's containerd store, the locked platform manifest digest as image ID. A descriptor is required only for a manifest ID; a config ID may omit it, but any provided descriptor must match. Other engines or stores are unverified. The CLI does not detect store type: it compares observed values, fails closed on mismatch and leaves downloaded layers in Docker's store. Validate natively or build locally (default build for a new site; `--images build` for a healthy running existing site).
+
+Each pulled image must also match the lock's repository digest, platform, labels for the source archive SHA-256, component, fixed source repository, commit and tag without the leading `v`, and config digest where exposed. The Docker engine ID and platform must not change during the pull. The CLI supplies all five pinned references through `deploy/prebuilt.yaml`, with `pull_policy: never`. Existing `start`, `stop` and ordinary restarts never pull; only a new `start`, `restore` or `upgrade` in pull mode, and stopped `repull`, may pull missing locked images. Mismatches fail closed before an installation is switched or created. Do not edit `.local`, retag images, change a checksum or use another lock to get past a check; use a trusted checkout and a lock you verified.
 
 ### Estimate space and responsiveness
 
@@ -222,7 +241,7 @@ The [GEDCOM exchange](gedcom.md) covers only selected fields in one tree. The **
 
 As an administrator, open **Account** and select **Create backup** under **Backups**. In **Confirm backup**, enter your current password and select **Create backup** again. You can leave the page and check the completion time later. The web service shows progress and the last successful time. There is no download or remote restore control.
 
-A separate worker takes a database snapshot, copies only referenced media and includes the corresponding application source. Changes to media may briefly wait. A successful backup atomically replaces the previous quick backup in the host’s private Docker volume. A failed run keeps the previous completed archive. Allow at least a minute between starts and keep disk space for the previous backup, the temporary files and the new archive.
+A separate worker takes a database snapshot, copies only referenced media and copies the source archive from the running release rather than regenerating it. Changes to media may briefly wait. A successful backup atomically replaces the previous quick backup in the host’s private Docker volume. A failed run keeps the previous completed archive. Allow at least a minute between starts and keep disk space for the previous backup, the temporary files and the new archive.
 
 Wait for **Last successful backup** to show the new completion time. Run `./heritage collect` on the host to copy the latest completed quick backup to a new private file. If a backup is still running, the command can collect an older copy. It checks the structure and checksums first. Use `--instance` for a named site. Encrypt the file before storing a copy on another device. One quick backup on the same disk cannot protect against disk failure.
 
@@ -247,7 +266,9 @@ Use the file from either backup method. Choose an unused installation name and a
 
 **Before reconnecting a restored site**, review every administrator, tree assignment and suspended account. A backup restores the password hashes, passkey registrations and access levels from the day it was made. Revoke any access removed since then. If a device or password was compromised, [recover that account and remove its passkeys](#recover-an-account) while the site is still isolated.
 
-Restore checks archive structure and checksums, then uses the current reviewed checkout to start a separate site. It never runs backed-up code automatically. Only restore your own trusted archives. Keep the release that created a backup for compatibility. Protect old backups according to the sensitivity of the records they contain. If restoration is interrupted, check `./heritage status --instance rehearsal`, stop that instance and retry with a fresh name. Keep the original installation and archive intact.
+Restore checks archive structure and checksums, then uses the current reviewed CLI to start a separate site. It never runs backed-up code automatically. Only restore your own trusted archives. Keep the release that created a backup for compatibility. Protect old backups according to the sensitivity of the records they contain. If restoration is interrupted after creating the instance, check `./heritage status --instance rehearsal`, stop that instance and retry with a fresh name. Keep the original installation and archive intact.
+
+Where a release provides verified prebuilt images and you have verified a lock yourself, add `--images pull --image-lock PATH --lock-sha256 HEX` for the matching release. To roll back an upgraded site to the release that made a backup, see [Roll back to the retained release](#roll-back-to-the-retained-release).
 
 ## Upgrade or restart
 
@@ -259,15 +280,37 @@ Check `./heritage status` and record the running release. Save a separate backup
 ./heritage status
 ```
 
-Upgrade builds the new images and makes a backup before switching a running installation. It can apply database migrations. Check the release shown by `status`, sign in, revisit a cited event, open an original photo and verify that revoked access stays revoked. Make a new backup once satisfied. To recover after a failed upgrade, keep the original volumes and restore the pre-upgrade archive to a fresh name with a matching release.
+`./heritage upgrade` keeps the installation's image mode and makes a backup before switching a running installation. A build installation builds the new checkout's images. A pull installation needs a verified lock pair matching the new checkout: run `./heritage check --images pull --image-lock PATH --lock-sha256 HEX` and `./heritage upgrade --image-lock PATH --lock-sha256 HEX` (or add `--images pull` to `upgrade`, still with the lock pair). To change modes, pass `--images build` from a pull installation, with no lock options, or `--images pull --image-lock PATH --lock-sha256 HEX` from a build installation. Lock options are rejected for builds. If the source and image receipt are unchanged, upgrade reports `Already on this release` and makes no backup. Upgrade can apply database migrations and does not enforce version order or roll back schema changes: do not use it to downgrade. Check the release shown by `status`, sign in, revisit a cited event, open an original photo and verify that revoked access stays revoked. Make a new backup once satisfied.
 
-Use `./heritage stop` and `./heritage start` for an ordinary restart. An existing installation verifies its engine and storage identities before starting. After a host restart, make sure Docker is running and check `./heritage status` again.
+When the release or image receipt changes, upgrade writes the pre-upgrade backup and saves the previous image receipt beside it as `<backup>.receipt.json`, printing its SHA-256. Keep that backup, receipt file, separately recorded digest, retained images and reviewed old release source. A failure after the switch stops the services but retains the new release settings and volumes; use the pre-upgrade backup and receipt to [roll back](#roll-back-to-the-retained-release) to a fresh instance. Keep the original volumes and backup intact.
+
+Use `./heritage stop` and `./heritage start` for an ordinary restart. An existing installation takes no image flags on `start` and never pulls or builds; it verifies its engine, storage identities and recorded local images before starting. After a host restart, make sure Docker is running and check `./heritage status` again.
+
+### Roll back to the retained release
+
+`./heritage upgrade` does not check version order and has no automatic schema rollback. Never deliberately downgrade through upgrade. To return to a retained release, restore its pre-upgrade backup to a fresh instance; the existing installation is not modified. Before upgrading, keep the reviewed source of the release you trust and the original Docker engine with its images: local tags for built images, including any `-<rebuild>` suffix, and local pulled images. Do not prune them. Keep the pre-upgrade backup, the `<backup>.receipt.json` written beside it by upgrade, and the receipt SHA-256 recorded separately on a trusted channel. The receipt is untrusted data: it records the prior build version, image IDs and optional rebuild token, or the pull platform, lock text, lock SHA-256 and image IDs. Restore checks its exact SHA-256 against `--receipt-sha256` before parsing, requires an ordinary non-symlink file, and validates every field. Never take the digest from the receipt or an example.
+
+Restore the pre-upgrade backup to a fresh instance on a free port different from the running site's port, using the current reviewed compatible CLI:
+
+```sh
+./heritage restore /path/to/pre-upgrade-backup.tar --instance rollback --port 4389 \
+  --previous-receipt /path/to/pre-upgrade-backup.tar.receipt.json --receipt-sha256 HEX
+./heritage status --instance rollback
+```
+
+Give `--previous-receipt` and `--receipt-sha256` together; they cannot be combined with `--images`, `--image-lock` or `--lock-sha256`. The restore verifies the backup structure, checksums and media, and requires the backup's source archive SHA-256 to equal the receipt's version. It verifies all five retained images locally against the receipt (build tags including any rebuild suffix, labels and image IDs; or locked pulled repository digests, labels, platform and image IDs) without building, pulling or running files from the backup or an old installer CLI. The current reviewed CLI orchestrates the restore. It creates a separate installation with its own volumes and database and does not modify or replace the existing site.
+
+**Quarantine.** Once the separate instance has been created, a failure or interruption leaves it quarantined: `status` reports the quarantined restore and other commands refuse. Run `./heritage stop --instance rollback` to stop remaining services, then retry with another fresh name. Do not edit `.local`, reuse its name or remove volumes to clear it. Failures before the instance is created leave nothing quarantined.
+
+**Acceptance checks.** Confirm `status` names the new instance and expected localhost address. Sign in with a password from the backup date. Check an original photo, a parent link, a cited event and a known task. Review every administrator and tree assignment, revoked or suspended accounts, passkey registrations and invitation settings while the site is isolated. Do not use the restored site for normal writes until these checks pass. After accepting it, create a new backup before normal use, then point users or your proxy at the new instance, changing configuration with `configure` if needed. Record the backup date and what you verified.
+
+**Limits.** The restored site holds records from the backup date, not changes made after the backup; sessions, passkey challenges and invitations were excluded, so users sign in again and issue new links. Exact recovery of a v0.6.0 installation is unproven. Pulled prior images are not downloaded again and built images are not rebuilt: missing or changed images fail closed. The original compatible Docker engine and platform are required, restored pulled images must pass the [pull-mode checks](#optional-verified-prebuilt-images), and the CLI must accept the retained receipt and backup format; do not run an old copy of `./heritage`. Keep disk for both retained and new image sets and backups. Passkeys are tied to the hostname. The retained release receives no newer security fixes; keep the old site and backups protected and leave the upgraded installation intact during review.
 
 ### Recover missing or replaced Docker images
 
-If an image is missing or its ID changed, first select the original local Docker engine. Use the exact trusted source release installed on that site. If you were preparing an upgrade, put the original source files back in place and preserve `.local/`. Investigate unexpected image changes before continuing.
+If an image is missing or its ID changed, first select the original local Docker engine. Use the exact trusted source release installed on that site and preserve `.local/`. Investigate unexpected image changes before continuing. Recovery follows the installation's image mode: a built image is not fixed by repulling, and a pulled image is not fixed by rebuilding. `upgrade --images build` only switches modes on a healthy running installation; it is not a repair path for stopped or missing images.
 
-For the default site, run these commands in order. Add `--instance research` to each command for a site named `research`.
+For a default built installation, run these commands in order. Add `--instance research` to each command for a site named `research`.
 
 ```sh
 ./heritage stop
@@ -277,9 +320,21 @@ For the default site, run these commands in order. Add `--instance research` to 
 ./heritage backup
 ```
 
-Rebuild checks the full source SHA-256, the Docker engine and all three volume identities. It builds fresh images under separate tags, verifies them and records the new image IDs for this installation only. Allow time, disk space and network access for a full build. The site stays stopped until you start it. The ordinary `./heritage build` command leaves existing installations’ image IDs unchanged.
+Rebuild checks the full source SHA-256, the Docker engine and all three volume identities. It builds fresh images under separate tags with a new rebuild suffix, verifies them and records the new image IDs for this installation only. The site must be stopped; allow time, disk space and network access. It refuses a pull installation. The ordinary `./heritage build` command leaves existing installations’ image IDs unchanged.
 
-If the source differs, compare the SHA-256 printed by `./heritage check` with the one requested by `rebuild`. A failed rebuild leaves the previous settings in place. Never edit image IDs, remove volumes or create empty replacements to bypass a failed check. If the original storage is lost or a restore was interrupted, [restore a trusted backup into a fresh installation](#restore-to-a-separate-site).
+For a pulled installation, stop the site and re-download only missing images from the saved, verified lock:
+
+```sh
+./heritage stop
+./heritage repull
+./heritage start
+./heritage status
+./heritage backup
+```
+
+Repull checks the engine, volumes and that the source matches the saved version, then pulls missing images by the locked digest and platform only. Every observed image ID must equal the saved receipt before all five are verified; it never rebuilds, changes the lock or accepts a different image. It refuses a built installation and points to `./heritage rebuild`.
+
+If the source differs, compare the SHA-256 printed by `./heritage check` with the one recorded in the installation or requested by `rebuild`. A failed rebuild or repull leaves the previous settings in place. Never edit image IDs, remove volumes, retag or create empty replacements to bypass a failed check. If the original storage is lost or a restore was interrupted, [restore a trusted backup into a fresh installation](#restore-to-a-separate-site).
 
 ## Troubleshooting
 
@@ -287,14 +342,17 @@ Run `./heritage status` from the original installation folder on the host. Add `
 
 | Symptom | First thing to check |
 | --- | --- |
-| A command is missing, or Docker shows only a client | Start Docker Desktop or the Linux Docker service. Check the server version, Compose and Buildx in the same terminal. In WSL, verify distribution integration. |
+| A command is missing, or Docker shows only a client | Start Docker Desktop or the Linux Docker service. Check the server version, Compose and, for builds, Buildx in the same terminal. In WSL, verify distribution integration. |
 | Permission denied or a private folder warning | Use the original account on a filesystem supporting Unix permissions. For a new site, extract the verified archive in your home folder. Avoid opening access to `.local/` or the Docker socket. |
 | A remote engine or changed storage is reported | Check `docker context show` and select the original local engine. Preserve all volumes. Do not bypass the identity check or create replacements. |
 | Port already in use | For a new site, try `./heritage start --port 4388`. On a running site, use `./heritage configure --port 4388`. If stopped, free the original port and start the site first. |
-| “Could not check the setup status” over SSH | Keep the tunnel open and open the exact `localhost` address from `./heritage status` in your browser. On v0.6.0, changing `127.0.0.1` to `localhost` is enough if the port matches and the services are ready. You can finish setup without reinstalling or updating. |
+| “Could not check the setup status” over SSH | Keep the tunnel open and open the exact `localhost` address from `./heritage status` in your browser. On v0.6.0 (issue #2), use `localhost` rather than `127.0.0.1` if the port matches and the services are ready. You can finish setup without reinstalling or updating. |
 | Setup code unavailable | Use an interactive terminal on the host. Check the instance and `status`. If already claimed, sign in or [recover the account](#recover-an-account). |
 | Page unavailable or sign-in rejected | Use the exact address and port from `status`. On another device check DNS, VPN, certificate and proxy headers. For a missing service, run `./heritage start` on the original instance. |
 | A collected backup is older than expected | Wait for a new **Last successful backup** time, then run `./heritage collect` again. Check available space and the backup worker in `status`. |
 | An image is missing | Follow [image recovery](#recover-missing-or-replaced-docker-images) with the exact installed source. Keep the data volumes intact. |
+| A lock, checksum or source check fails | Compare the exact `--lock-sha256` with the digest verified on your trusted workstation ([releasing images](releasing-images.md#verify-on-a-trusted-workstation)) and use the matching trusted checkout. Do not edit the lock, checksum, image IDs or `.local/`. |
+| Pulled image, platform or store rejected | Follow the [pull-mode checks](#optional-verified-prebuilt-images) and validate your Linux amd64 or arm64 engine and image identity natively; other engines or stores are unverified. For a pulled installation, stop it and run `./heritage repull`; if storage is lost or a restore was interrupted, restore a trusted backup into a fresh installation. Use `./heritage upgrade --images build` only to switch a healthy running installation, not to repair stopped or missing images. Unsupported values fail closed. |
+| A restore reports quarantined | Keep the volumes intact. Stop that instance with `./heritage stop --instance NAME`, then retry with a fresh name and trusted archive. |
 
 For help, share the release identifier, mode, steps and exact error with private details removed. Use a fictional example. Keep setup codes, invitations, family data, logs and backups private. [Report a security issue privately](../SECURITY.md#report-a-security-problem-privately).

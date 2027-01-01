@@ -8,15 +8,22 @@ import subprocess as sp
 import sys
 import tarfile
 import tempfile
+from types import SimpleNamespace
 import unittest
 from unittest.mock import Mock, patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'scripts'))
+sys.path.insert(0, str(Path(__file__).resolve().parent))
 import archives
 import heritage
+import test_image_lock
 
 SOURCE = b'Synthetic source archive'
-RECEIPT = {'version': sha256(SOURCE).hexdigest(), 'images': {}}
+RECEIPT = {
+    'version': sha256(SOURCE).hexdigest(),
+    'images': {part: 'sha256:' + sha256(('fixture-' + part).encode()).hexdigest()
+               for part in heritage.images.COMPONENTS},
+}
 OPTIONS = dict(port=4387, mode='local', origin='http://localhost:4387', network='', passkeys='on', invites='on')
 SERVICES = {'app', 'api', 'db', 'backup'}
 
@@ -73,6 +80,25 @@ class InstallerTests(unittest.TestCase):
         with patch.object(sys, 'argv', ['./heritage', command, '--instance', 'fixture']), \
                 patch.object(heritage.images, 'local_engine'), patch.object(heritage.os, 'umask'):
             heritage.main()
+
+    def invoke(self, *args):
+        with patch.object(sys, 'argv', ['./heritage', *args]), \
+                patch.object(heritage.images, 'local_engine'), patch.object(heritage.os, 'umask'):
+            heritage.main()
+
+    def lock_file(self, name='image-lock.json', data=b'{"fixture":"lock"}'):
+        path = self.root / name
+        path.write_bytes(data)
+        return path, data, sha256(data).hexdigest()
+
+    def pull_receipt(self, version=None):
+        version = version or RECEIPT['version']
+        return {
+            'mode': 'pull', 'version': version, 'platform': 'linux/amd64',
+            'lock': '{"fixture":"lock"}', 'lock_sha256': 'a' * 64,
+            'images': {part: 'sha256:' + sha256(('pull-' + part).encode()).hexdigest()
+                       for part in heritage.images.COMPONENTS},
+        }
 
     def prepare_rebuild(self, restoring=False):
         site = self.create_site(restoring)
@@ -323,7 +349,10 @@ class InstallerTests(unittest.TestCase):
         site.resume = Mock()
         site.compose = Mock(side_effect=self.capture)
 
-        def handoff():
+        def handoff(path):
+            self.assertIsInstance(path, Path)
+            self.assertTrue(path.is_file())
+            self.assertEqual(path.stat().st_mode & 0o777, 0o600)
             site.compose.assert_any_call('stop', 'app', 'api', 'backup')
             self.assertEqual(site.compose.call_args.args[0], 'run')
             site.resume.assert_not_called()
@@ -375,6 +404,566 @@ class InstallerTests(unittest.TestCase):
         with self.assertRaisesRegex(SystemExit, 'linked backup directory'):
             archives.collect(site)
         site.compose.assert_not_called()
+
+    def test_saved_pull_receipt_and_duplicate_settings_checked_on_read(self):
+        site = self.create_site()
+        base = dict(site.cfg)
+        for bad, fragment in (
+            ({'mode': 'other', 'version': RECEIPT['version'], 'images': RECEIPT['images']}, 'mode'),
+            ({'version': RECEIPT['version'], 'images': RECEIPT['images'], 'platform': 'linux/amd64'}, 'fields'),
+            ({'mode': 'pull', 'version': RECEIPT['version'], 'images': {}, 'rebuild': 'a' * 32}, 'pull receipt'),
+            ({'version': RECEIPT['version'], 'images': {}}, 'components'),
+        ):
+            with self.subTest(fragment=fragment):
+                heritage.save(site.path, {**base, 'release': bad})
+                with self.assertRaisesRegex(SystemExit, fragment):
+                    heritage.Installation('fixture')
+        bad_pull = self.pull_receipt()
+        heritage.save(site.path, {**base, 'release': bad_pull})
+        with patch.object(heritage.pulled_images, 'validate', side_effect=SystemExit('bad saved pull')) as validate:
+            with self.assertRaisesRegex(SystemExit, 'bad saved pull'):
+                heritage.Installation('fixture')
+        validate.assert_called_once_with(bad_pull)
+        heritage.save(site.path, base)
+        text = site.path.read_text()
+        duplicate = text.replace('"project":', '"project": "duplicate", "project":', 1)
+        self.assertNotEqual(text, duplicate)
+        site.path.write_text(duplicate)
+        with self.assertRaisesRegex(SystemExit, 'duplicate'):
+            heritage.Installation('fixture')
+
+    def test_pull_compose_uses_prebuilt_overlay_and_validated_references(self):
+        receipt = self.pull_receipt()
+        refs = {part: f'ghcr.io/qbattersby/heritage-{part}@sha256:' + 'b' * 64
+                for part in heritage.images.COMPONENTS}
+        with patch.object(heritage.pulled_images, 'validate', return_value={'tag': 'v1.2.3'}) as validate, \
+                patch.object(heritage.pulled_images, 'references', return_value=refs) as references:
+            self.site.create(OPTIONS, receipt)
+            site = heritage.Installation('fixture')
+            validate.reset_mock()
+            references.reset_mock()
+            with patch.dict(heritage.os.environ, {'HERITAGE_IMAGE_DB': 'evil', 'COMPOSE_PROJECT_NAME': 'evil'}):
+                with patch.object(heritage.sp, 'run') as run:
+                    site.compose('ps')
+            cmd = run.call_args.args[0]
+            env = run.call_args.kwargs['env']
+        self.assertEqual(cmd[:4], ['docker', 'compose', '--env-file', heritage.os.devnull])
+        self.assertEqual([cmd[i + 1] for i, item in enumerate(cmd) if item == '-f'],
+                         ['compose.yaml', 'deploy/loopback.yaml', 'deploy/prebuilt.yaml'])
+        validate.assert_not_called()
+        references.assert_called_once_with(receipt)
+        for part, ref in refs.items():
+            self.assertEqual(env[f'HERITAGE_IMAGE_{part.upper()}'], ref)
+        self.assertEqual(env['HERITAGE_BUILD'], receipt['version'][:20])
+        self.assertEqual(env['HERITAGE_SOURCE'], receipt['version'])
+        self.assertEqual(env['HERITAGE_ORIGIN'], OPTIONS['origin'])
+        self.assertNotIn('evil', env.values())
+        built = heritage.Installation('built')
+        built.create(OPTIONS, RECEIPT)
+        with patch.object(heritage.sp, 'run') as run:
+            built.compose('ps')
+        cmd = run.call_args.args[0]
+        env = run.call_args.kwargs['env']
+        self.assertNotIn('deploy/prebuilt.yaml', cmd)
+        self.assertFalse(any(key.startswith('HERITAGE_IMAGE_') for key in env))
+        self.assertEqual(env['HERITAGE_BUILD'], RECEIPT['version'][:20])
+
+    def test_status_shows_pull_mode_source_and_tag(self):
+        receipt = self.pull_receipt()
+        with patch.object(heritage.pulled_images, 'validate', return_value={'tag': 'v9.8.7'}) as validate:
+            self.site.create(OPTIONS, receipt)
+            site = heritage.Installation('fixture')
+            site.running = Mock(return_value=SERVICES)
+            site.ready = Mock(return_value=dict(setupRequired=False, passkeysEnabled=True, invitationsEnabled=True))
+            with redirect_stdout(io.StringIO()) as output:
+                self.assertTrue(site.status())
+        text = output.getvalue()
+        self.assertIn('pull', text)
+        self.assertIn(receipt['version'][:20], text)
+        self.assertIn('v9.8.7', text)
+        validate.assert_called_with(receipt)
+
+    def test_check_pull_plans_without_builder_and_build_rejects_lock_options(self):
+        lock, data, digest = self.lock_file()
+        files = {'fixture': b'fixture'}
+        with patch.object(heritage, 'snapshot', return_value=files), \
+                patch.object(heritage, 'source', return_value=SOURCE), \
+                patch.object(heritage.images, 'builder') as builder, \
+                patch.object(heritage.pulled_images, 'plan', return_value={'mode': 'pull'}) as plan:
+            self.invoke('check', '--images', 'pull', '--image-lock', str(lock), '--lock-sha256', digest)
+            plan.assert_called_once_with(data, digest, sha256(SOURCE).hexdigest())
+            builder.assert_not_called()
+            with self.assertRaisesRegex(SystemExit, 'requires both'):
+                self.invoke('check', '--images', 'pull', '--image-lock', str(lock))
+            with self.assertRaisesRegex(SystemExit, 'require --images pull'):
+                self.invoke('check', '--image-lock', str(lock), '--lock-sha256', digest)
+            with self.assertRaisesRegex(SystemExit, 'require --images pull'):
+                self.invoke('check', '--images', 'build', '--image-lock', str(lock), '--lock-sha256', digest)
+            self.invoke('check')
+            builder.assert_called_once_with()
+
+    def test_new_pull_start_acquires_and_existing_start_rejects_selection(self):
+        lock, data, digest = self.lock_file()
+        receipt = self.pull_receipt()
+        files = {'fixture': b'fixture'}
+        plan = {'mode': 'pull', 'version': receipt['version'], 'platform': 'linux/amd64',
+                'lock': data.decode(), 'lock_sha256': digest, 'images': {}}
+        with patch.object(heritage, 'snapshot', return_value=files), \
+                patch.object(heritage, 'source', return_value=SOURCE), \
+                patch.object(heritage, 'preflight'), \
+                patch.object(heritage.images, 'builder') as builder, \
+                patch.object(heritage.pulled_images, 'plan', return_value=plan) as planned, \
+                patch.object(heritage.pulled_images, 'acquire', return_value=receipt) as acquire, \
+                patch.object(heritage.pulled_images, 'verify') as verify, \
+                patch.object(heritage.pulled_images, 'validate', return_value={'tag': 'v1.2.3'}), \
+                patch.object(heritage.Installation, 'up') as up:
+            self.invoke('start', '--instance', 'fixture', '--images', 'pull',
+                        '--image-lock', str(lock), '--lock-sha256', digest)
+            self.assertEqual(heritage.Installation('fixture').cfg['release'], receipt)
+        planned.assert_called_once_with(data, digest, sha256(SOURCE).hexdigest())
+        acquire.assert_called_once_with(plan)
+        verify.assert_called()
+        builder.assert_not_called()
+        up.assert_called_once_with()
+
+    def test_existing_start_rejects_selection_and_never_pulls(self):
+        self.create_site()
+        lock, _, digest = self.lock_file()
+        with patch.object(heritage.pulled_images, 'acquire') as acquire:
+            with self.assertRaisesRegex(SystemExit, 'only for a new installation'):
+                self.invoke('start', '--instance', 'fixture', '--images', 'build')
+            with self.assertRaisesRegex(SystemExit, 'only for a new installation'):
+                self.invoke('start', '--instance', 'fixture', '--images', 'pull',
+                            '--image-lock', str(lock), '--lock-sha256', digest)
+            acquire.assert_not_called()
+
+    def test_existing_pull_start_never_acquires(self):
+        receipt = self.pull_receipt()
+        with patch.object(heritage.pulled_images, 'validate', return_value={'tag': 'v1.2.3'}):
+            self.site.create(OPTIONS, receipt)
+            with patch.object(heritage.pulled_images, 'acquire') as acquire, \
+                    patch.object(heritage.pulled_images, 'verify') as verify, \
+                    patch.object(heritage.Installation, 'up') as up:
+                self.invoke('start', '--instance', 'fixture')
+        acquire.assert_not_called()
+        verify.assert_called()
+        up.assert_called_once_with()
+
+    def test_upgrade_inherits_pull_mode_and_requires_lock_pair(self):
+        receipt = self.pull_receipt()
+        with patch.object(heritage.pulled_images, 'validate', return_value={'tag': 'v1.2.3'}):
+            self.site.create(OPTIONS, receipt)
+            site = heritage.Installation('fixture')
+        with self.assertRaisesRegex(SystemExit, 'requires both'):
+            heritage.upgrade(site, SimpleNamespace(images=None, image_lock=None, lock_sha256=None))
+
+    def test_upgrade_build_to_pull_same_source_saves_previous_then_switches(self):
+        site = self.create_site()
+        old = site.cfg['release']
+        lock, data, digest = self.lock_file()
+        receipt = self.pull_receipt()
+        files = {'fixture': b'fixture'}
+        published = self.root / 'backup.tar'
+        events = []
+
+        def backup(target, *, handoff):
+            self.assertIs(target, site)
+            handoff(published)
+            return published
+
+        def save_previous(path, saved):
+            self.assertEqual(site.cfg['release'], old)
+            events.append((path, saved))
+
+        with patch.object(heritage, 'snapshot', return_value=files), \
+                patch.object(heritage, 'source', return_value=SOURCE), \
+                patch.object(heritage.pulled_images, 'plan', return_value={'mode': 'pull'}) as plan, \
+                patch.object(heritage.pulled_images, 'acquire', return_value=receipt), \
+                patch.object(heritage, 'verify_images') as verify_images, \
+                patch.object(archives, 'backup', side_effect=backup), \
+                patch.object(heritage.previous_release, 'save_previous', side_effect=save_previous) as save, \
+                patch.object(site, 'up') as up:
+            heritage.upgrade(site, SimpleNamespace(images='pull', image_lock=lock, lock_sha256=digest))
+        plan.assert_called_once_with(data, digest, sha256(SOURCE).hexdigest())
+        verify_images.assert_any_call(old)
+        verify_images.assert_any_call(receipt)
+        save.assert_called_once_with(published, old)
+        self.assertEqual(events, [(published, old)])
+        up.assert_called_once_with()
+        self.assertEqual(json.loads(site.path.read_text())['release'], receipt)
+
+    def test_upgrade_pull_to_build_same_source_builds_and_switches(self):
+        old = self.pull_receipt()
+        with patch.object(heritage.pulled_images, 'validate', return_value={'tag': 'v1.2.3'}):
+            self.site.create(OPTIONS, old)
+            site = heritage.Installation('fixture')
+        built = dict(RECEIPT)
+        files = {'fixture': b'fixture'}
+        published = self.root / 'backup.tar'
+
+        def backup(target, *, handoff):
+            handoff(published)
+            return published
+
+        with patch.object(heritage, 'snapshot', return_value=files), \
+                patch.object(heritage, 'source', return_value=SOURCE), \
+                patch.object(heritage.pulled_images, 'validate', return_value={'tag': 'v1.2.3'}), \
+                patch.object(heritage.images, 'build', return_value=built) as build, \
+                patch.object(heritage, 'verify_images'), \
+                patch.object(archives, 'backup', side_effect=backup), \
+                patch.object(heritage.previous_release, 'save_previous') as save, \
+                patch.object(site, 'up') as up:
+            heritage.upgrade(site, SimpleNamespace(images='build', image_lock=None, lock_sha256=None))
+        build.assert_called_once_with(files, SOURCE)
+        save.assert_called_once_with(published, old)
+        up.assert_called_once_with()
+        self.assertEqual(json.loads(site.path.read_text())['release'], built)
+
+    def test_upgrade_preserves_unchanged_build_rebuild_token(self):
+        old = {**RECEIPT, 'rebuild': 'a' * 32}
+        self.site.create(OPTIONS, old)
+        site = heritage.Installation('fixture')
+        with patch.object(heritage, 'snapshot', return_value={'fixture': b'fixture'}), \
+                patch.object(heritage, 'source', return_value=SOURCE), \
+                patch.object(heritage.images, 'build') as build, \
+                patch.object(heritage, 'verify_images') as verify, \
+                patch.object(archives, 'backup') as backup, \
+                patch.object(site, 'up') as up, \
+                redirect_stdout(io.StringIO()) as output:
+            heritage.upgrade(site, SimpleNamespace(images=None, image_lock=None, lock_sha256=None))
+        build.assert_not_called()
+        backup.assert_not_called()
+        up.assert_not_called()
+        verify.assert_called_with(old)
+        self.assertEqual(site.cfg['release'], old)
+        self.assertIn('Already on this release', output.getvalue())
+
+    def test_restore_previous_receipt_is_exclusive_and_verifies_exact_images(self):
+        archive = self.root / 'restore.tar'
+        archive.write_bytes(b'backup')
+        receipt = dict(RECEIPT)
+        digest = 'b' * 64
+        with patch.object(heritage, 'preflight'):
+            with self.assertRaisesRegex(SystemExit, 'both --previous-receipt'):
+                self.invoke('restore', str(archive), '--instance', 'fixture',
+                            '--previous-receipt', str(archive))
+            with self.assertRaisesRegex(SystemExit, 'both --previous-receipt'):
+                self.invoke('restore', str(archive), '--instance', 'fixture',
+                            '--receipt-sha256', digest)
+            with self.assertRaisesRegex(SystemExit, 'cannot be combined'):
+                self.invoke('restore', str(archive), '--instance', 'fixture',
+                            '--previous-receipt', str(archive), '--receipt-sha256', digest,
+                            '--images', 'build')
+        captured = {}
+
+        def fake_restore(site, config, path, callback, *, exact_source=None):
+            captured.update(site=site, config=config, path=path, exact_source=exact_source)
+            self.assertEqual(callback(), receipt)
+            captured['verified'] = True
+
+        with patch.object(heritage.previous_release, 'load', return_value=receipt) as load, \
+                patch.object(heritage, 'verify_images') as verify, \
+                patch.object(heritage, 'preflight'), \
+                patch.object(archives, 'restore', side_effect=fake_restore):
+            self.invoke('restore', str(archive), '--instance', 'fixture',
+                        '--previous-receipt', str(archive), '--receipt-sha256', digest)
+        load.assert_called_once_with(archive, digest)
+        verify.assert_called_once_with(receipt)
+        self.assertEqual(captured['exact_source'], receipt['version'])
+        self.assertEqual(captured['config'], OPTIONS)
+        self.assertTrue(captured['verified'])
+
+    def test_normal_restore_supplies_zero_argument_build_and_pull_closures(self):
+        archive = self.root / 'restore.tar'
+        archive.write_bytes(b'backup')
+        build_results = []
+
+        def restore_build(site, config, path, callback, *, exact_source=None):
+            self.assertIsNone(exact_source)
+            build_results.append(callback())
+
+        with patch.object(heritage, 'release', return_value=RECEIPT) as release, \
+                patch.object(heritage, 'preflight'), \
+                patch.object(archives, 'restore', side_effect=restore_build):
+            self.invoke('restore', str(archive), '--instance', 'fixture')
+        release.assert_called_once_with()
+        self.assertEqual(build_results, [RECEIPT])
+
+        lock, data, digest = self.lock_file()
+        pull = self.pull_receipt()
+        plan = {'mode': 'pull', 'version': pull['version'], 'platform': 'linux/amd64',
+                'lock': data.decode(), 'lock_sha256': digest, 'images': {}}
+        pull_results = []
+
+        def restore_pull(site, config, path, callback, *, exact_source=None):
+            self.assertIsNone(exact_source)
+            pull_results.append(callback())
+
+        with patch.object(heritage, 'snapshot', return_value={'fixture': b'fixture'}), \
+                patch.object(heritage, 'source', return_value=SOURCE), \
+                patch.object(heritage.pulled_images, 'plan', return_value=plan) as planned, \
+                patch.object(heritage.pulled_images, 'acquire', return_value=pull) as acquire, \
+                patch.object(heritage.pulled_images, 'verify') as verify, \
+                patch.object(heritage, 'preflight'), \
+                patch.object(archives, 'restore', side_effect=restore_pull):
+            self.invoke('restore', str(archive), '--instance', 'fixture', '--images', 'pull',
+                        '--image-lock', str(lock), '--lock-sha256', digest)
+        planned.assert_called_once_with(data, digest, sha256(SOURCE).hexdigest())
+        acquire.assert_called_once_with(plan)
+        verify.assert_called_once_with(pull)
+        self.assertEqual(pull_results, [pull])
+
+    def test_rebuild_rejects_pull_and_repull_guards_use_only_saved_ids(self):
+        pull = self.pull_receipt()
+        files = {'fixture': b'fixture'}
+        with patch.object(heritage.pulled_images, 'validate', return_value={'tag': 'v1.2.3'}):
+            self.site.create(OPTIONS, pull)
+            site = heritage.Installation('fixture')
+        self.run_docker.reset_mock()
+        with self.assertRaisesRegex(SystemExit, 'repull.*restore.*upgrade --images build'):
+            site.rebuild()
+        self.run_docker.assert_not_called()
+        built = heritage.Installation('built')
+        built.create(OPTIONS, RECEIPT)
+        with self.assertRaisesRegex(SystemExit, 'locally built images'):
+            built.repull()
+        with patch.object(heritage, 'snapshot', return_value=files), \
+                patch.object(heritage, 'source', return_value=SOURCE), \
+                patch.object(heritage.pulled_images, 'acquire') as acquire:
+            self.docker.engine = 'other'
+            with self.assertRaisesRegex(SystemExit, 'different Docker engine'):
+                site.repull()
+            self.docker.engine = 'fixture-engine'
+            self.docker.active[f"label={heritage.PROJECT_LABEL}={site.cfg['project']}"] = 'abc'
+            with self.assertRaisesRegex(SystemExit, 'Stop this installation'):
+                site.repull()
+            self.docker.active = {'volume=' + site.volume_name('media'): 'abc'}
+            with self.assertRaisesRegex(SystemExit, 'using the media volume'):
+                site.repull()
+            self.docker.active.clear()
+            with patch.object(heritage, 'source', return_value=b'unrelated'):
+                with self.assertRaisesRegex(SystemExit, 'Source does not match'):
+                    site.repull()
+            acquire.assert_not_called()
+        changed = {**pull, 'images': {**pull['images'], 'db': 'sha256:' + '0' * 64}}
+        with patch.object(heritage, 'snapshot', return_value=files), \
+                patch.object(heritage, 'source', return_value=SOURCE), \
+                patch.object(heritage.pulled_images, 'validate', return_value={'tag': 'v1.2.3'}), \
+                patch.object(heritage.pulled_images, 'acquire', return_value=changed), \
+                patch.object(heritage.pulled_images, 'verify') as verify, \
+                redirect_stdout(io.StringIO()):
+            with self.assertRaisesRegex(SystemExit, 'Unexpected repull receipt'):
+                site.repull()
+            verify.assert_not_called()
+        with patch.object(heritage, 'snapshot', return_value=files), \
+                patch.object(heritage, 'source', return_value=SOURCE), \
+                patch.object(heritage.pulled_images, 'validate', return_value={'tag': 'v1.2.3'}), \
+                patch.object(heritage.pulled_images, 'acquire', return_value=pull) as acquire, \
+                patch.object(heritage.pulled_images, 'verify') as verify, \
+                redirect_stdout(io.StringIO()) as output:
+            site.repull()
+        acquire.assert_called_once_with(pull)
+        verify.assert_called_once_with(pull)
+        self.assertIn('Verified pulled images', output.getvalue())
+
+    def test_upgrade_treats_semantically_equal_pull_locks_as_unchanged(self):
+        lock = test_image_lock.make_lock()
+        lock['archive']['sha256'] = RECEIPT['version']
+        pretty = json.dumps(lock, indent=2).encode()
+        reordered = {key: lock[key] for key in reversed(list(lock))}
+        compact = json.dumps(reordered, separators=(',', ':')).encode()
+        self.assertNotEqual(pretty, compact)
+        self.assertNotEqual(sha256(pretty).hexdigest(), sha256(compact).hexdigest())
+        old = self.pull_receipt()
+        old.update(lock=pretty.decode(), lock_sha256=sha256(pretty).hexdigest())
+        new = {**old, 'lock': compact.decode(), 'lock_sha256': sha256(compact).hexdigest()}
+        compact_path = self.root / 'compact.lock'
+        compact_path.write_bytes(compact)
+        site = heritage.Installation('semantic')
+        site.create(OPTIONS, old)
+        site = heritage.Installation('semantic')
+        files = {'fixture': b'fixture'}
+        with patch.object(heritage, 'snapshot', return_value=files), \
+                patch.object(heritage, 'source', return_value=SOURCE), \
+                patch.object(heritage.pulled_images, 'plan', return_value={'mode': 'pull'}), \
+                patch.object(heritage.pulled_images, 'acquire', return_value=new), \
+                patch.object(heritage, 'verify_images'), \
+                patch.object(archives, 'backup') as backup, \
+                redirect_stdout(io.StringIO()) as output:
+            heritage.upgrade(site, SimpleNamespace(images=None, image_lock=compact_path,
+                                                   lock_sha256=sha256(compact).hexdigest()))
+        backup.assert_not_called()
+        self.assertEqual(site.cfg['release'], old)
+        self.assertIn('Already on this release', output.getvalue())
+        changed = json.loads(json.dumps(lock))
+        changed['images']['db']['platforms']['linux/amd64']['manifest'] = 'sha256:' + 'c' * 64
+        changed_bytes = json.dumps(changed, indent=2).encode()
+        changed_path = self.root / 'changed.lock'
+        changed_path.write_bytes(changed_bytes)
+        changed_receipt = {**old, 'lock': changed_bytes.decode(),
+                           'lock_sha256': sha256(changed_bytes).hexdigest()}
+        published = self.root / 'backup.tar'
+
+        def backup_fake(target, *, handoff):
+            handoff(published)
+            return published
+
+        with patch.object(heritage, 'snapshot', return_value=files), \
+                patch.object(heritage, 'source', return_value=SOURCE), \
+                patch.object(heritage.pulled_images, 'plan', return_value={'mode': 'pull'}), \
+                patch.object(heritage.pulled_images, 'acquire', return_value=changed_receipt), \
+                patch.object(heritage, 'verify_images'), \
+                patch.object(archives, 'backup', side_effect=backup_fake) as backup, \
+                patch.object(heritage.previous_release, 'save_previous') as save, \
+                patch.object(site, 'up') as up:
+            heritage.upgrade(site, SimpleNamespace(images=None, image_lock=changed_path,
+                                                   lock_sha256=sha256(changed_bytes).hexdigest()))
+        backup.assert_called_once()
+        save.assert_called_once_with(published, old)
+        up.assert_called_once_with()
+        self.assertEqual(site.cfg['release'], changed_receipt)
+        self.assertEqual(json.loads(site.path.read_text())['release'], changed_receipt)
+
+    def test_create_refuses_changed_engine_without_any_mutation(self):
+        site = heritage.Installation('guard')
+        site.expected_engine = site.engine_id()
+        self.docker.engine = 'changed-engine'
+        with self.assertRaisesRegex(SystemExit, 'engine changed'):
+            site.create(OPTIONS, RECEIPT)
+        self.assertFalse(site.folder.exists())
+        self.assertFalse(site.path.exists())
+        self.assertEqual(self.docker.volumes, {})
+        self.docker.engine = 'fixture-engine'
+        site = heritage.Installation('during')
+        site.expected_engine = site.engine_id()
+        original = self.docker
+
+        def drifting(*args):
+            value = original(*args)
+            if args[:2] == ('volume', 'ls'):
+                original.engine = 'changed-engine'
+            return value
+
+        with patch.object(heritage.images, 'docker', side_effect=drifting):
+            with self.assertRaisesRegex(SystemExit, 'engine changed'):
+                site.create(OPTIONS, RECEIPT)
+        self.assertFalse(site.folder.exists())
+        self.assertFalse(site.path.exists())
+        self.assertEqual(original.volumes, {})
+
+    def test_configure_handoff_accepts_backup_path_and_updates_settings(self):
+        self.create_site()
+        published = self.root / 'backup.tar'
+        seen = []
+
+        def backup(target, *, handoff):
+            seen.append(target.name)
+            handoff(published)
+            return published
+
+        with patch.object(heritage, 'verify_images'), \
+                patch.object(heritage.Installation, 'sql') as sql, \
+                patch.object(heritage.Installation, 'up') as up, \
+                patch.object(archives, 'backup', side_effect=backup):
+            self.invoke('configure', '--instance', 'fixture', '--invites', 'off')
+        self.assertEqual(seen, ['fixture'])
+        sql.assert_called_once_with('TRUNCATE "Session", "PasskeyChallenge", "Invitation"')
+        up.assert_called_once_with()
+        saved = json.loads((self.root / 'state' / 'fixture' / 'settings.json').read_text())
+        self.assertEqual(saved['settings']['invites'], 'off')
+        self.assertEqual(saved['settings']['passkeys'], 'on')
+
+    def test_configure_handoff_rechecks_settings_before_revocation(self):
+        site = self.create_site()
+        published = self.root / 'backup.tar'
+
+        def backup(target, *, handoff):
+            heritage.save(site.path, {**site.cfg, 'settings': {**site.cfg['settings'], 'passkeys': 'off'}})
+            handoff(published)
+            return published
+
+        with patch.object(heritage, 'verify_images'), \
+                patch.object(heritage.Installation, 'sql') as sql, \
+                patch.object(heritage.Installation, 'up') as up, \
+                patch.object(archives, 'backup', side_effect=backup), \
+                redirect_stdout(io.StringIO()):
+            with self.assertRaisesRegex(SystemExit, 'Settings changed'):
+                self.invoke('configure', '--instance', 'fixture', '--invites', 'off')
+        sql.assert_not_called()
+        up.assert_not_called()
+        saved = json.loads((self.root / 'state' / 'fixture' / 'settings.json').read_text())
+        self.assertEqual(saved['settings']['passkeys'], 'off')
+        self.assertEqual(saved['settings']['invites'], 'on')
+
+    def test_upgrade_rechecks_storage_settings_source_and_exact_images(self):
+        lock, _, digest = self.lock_file()
+        files = {'fixture': b'fixture'}
+        published = self.root / 'backup.tar'
+        receipt = self.pull_receipt()
+        cases = (
+            (False, 'engine', None, 'different Docker engine'),
+            (False, 'settings', None, 'Settings changed'),
+            (False, 'source', None, 'Source changed'),
+            (False, 'old image', 2, 'image replaced'),
+            (False, 'new image', 3, 'image replaced'),
+            (True, 'engine', None, 'different Docker engine'),
+            (True, 'settings', None, 'Settings changed'),
+            (True, 'source', None, 'Source changed'),
+            (True, 'old image', 4, 'image replaced'),
+            (True, 'new image', 5, 'image replaced'),
+        )
+        for index, (during_handoff, kind, fail_at, fragment) in enumerate(cases):
+            with self.subTest(phase='handoff' if during_handoff else 'before', kind=kind):
+                self.docker.engine = 'fixture-engine'
+                site = heritage.Installation(f'upgrade-{index}')
+                site.create(OPTIONS, RECEIPT)
+                site = heritage.Installation(f'upgrade-{index}')
+                current_files = [files]
+                calls = []
+
+                def mutate():
+                    if kind == 'engine':
+                        self.docker.engine = 'other'
+                    elif kind == 'settings':
+                        heritage.save(site.path, {**site.cfg, 'settings': {**site.cfg['settings'], 'invites': 'off'}})
+                    elif kind == 'source':
+                        current_files[0] = {'fixture': b'changed'}
+
+                def acquire_value(_selection):
+                    if not during_handoff:
+                        mutate()
+                    return receipt
+
+                def backup(_target, *, handoff):
+                    if during_handoff:
+                        mutate()
+                        handoff(published)
+                    return published
+
+                def verify_value(saved):
+                    calls.append(saved)
+                    if fail_at is not None and len(calls) == fail_at:
+                        raise SystemExit('image replaced')
+
+                with patch.object(heritage, 'snapshot', side_effect=lambda: current_files[0]), \
+                        patch.object(heritage, 'source', return_value=SOURCE), \
+                        patch.object(heritage.pulled_images, 'plan', return_value={'mode': 'pull'}), \
+                        patch.object(heritage.pulled_images, 'acquire', side_effect=acquire_value), \
+                        patch.object(heritage, 'verify_images', side_effect=verify_value), \
+                        patch.object(archives, 'backup', side_effect=backup) as backup_mock, \
+                        patch.object(heritage.previous_release, 'save_previous') as save, \
+                        patch.object(site, 'up') as up:
+                    with self.assertRaisesRegex(SystemExit, fragment):
+                        heritage.upgrade(site, SimpleNamespace(images='pull', image_lock=lock, lock_sha256=digest))
+                if during_handoff:
+                    backup_mock.assert_called_once()
+                else:
+                    backup_mock.assert_not_called()
+                save.assert_not_called()
+                up.assert_not_called()
+                self.assertEqual(json.loads(site.path.read_text())['release'], RECEIPT)
+                if fail_at is not None:
+                    self.assertGreaterEqual(len(calls), fail_at)
 
 
 if __name__ == '__main__':

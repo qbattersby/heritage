@@ -1,6 +1,6 @@
 # Héberger Heritage
 
-[Guide d’utilisation](guide.fr.md) · [Confidentialité](../SECURITY.md) · [Sauvegarde et restauration](#sauvegarder-et-tester-une-restauration) · [Dépannage](#dépannage)
+[Guide d’utilisation](guide.fr.md) · [Confidentialité](../SECURITY.md) · [Sauvegarde et restauration](#sauvegarder-et-tester-une-restauration) · [Retour à la version conservée](#revenir-à-la-version-conservée) · [Dépannage](#dépannage)
 
 Vous avez reçu une invitation à consulter un arbre ? Ouvrez le lien et [rejoignez l’arbre](guide.fr.md). Seule la personne qui héberge le site doit installer Heritage.
 
@@ -22,7 +22,7 @@ Chaque installation a ses propres paramètres, mots de passe et volumes. Le nom 
 
 ### Préparer votre ordinateur
 
-Utilisez Docker Engine 28 ou plus récent avec des conteneurs Linux, Docker Compose 2.24 ou plus récent, Buildx avec le pilote `docker-container`, Python 3.11 ou plus récent et un interpréteur de commandes compatible POSIX. La première compilation nécessite une connexion Internet. Travaillez sur l’hôte, dans un dossier dont vous contrôlez les accès et qui accepte les permissions Unix.
+Utilisez Docker Engine 28 ou plus récent avec des conteneurs Linux, Docker Compose 2.24 ou plus récent, Python 3.11 ou plus récent et un interpréteur de commandes compatible POSIX. Les compilations locales exigent aussi Buildx avec le pilote `docker-container`, ainsi qu’un accès Internet pour les images de base et les paquets. Travaillez sur l’hôte, dans un dossier dont vous contrôlez les accès et qui accepte les permissions Unix.
 
 - **macOS.** Installez [Docker Desktop pour Mac](https://docs.docker.com/desktop/setup/install/mac-install/) selon le processeur de votre Mac. Ouvrez Docker et attendez le démarrage du moteur. Ouvrez Terminal. Si votre version de Python est trop ancienne, installez [Python pour macOS](https://www.python.org/downloads/macos/).
 - **Linux ou serveur à domicile.** Ouvrez un terminal sur le serveur ou connectez-vous par SSH. Suivez les [instructions de Docker Engine pour votre distribution](https://docs.docker.com/engine/install/), y compris pour les modules Compose et Buildx. Installez Python 3 à partir de votre distribution. Utilisez un seul compte de confiance pour Docker et Heritage. Les membres du [groupe Docker](https://docs.docker.com/engine/install/linux-postinstall/) disposent de droits très étendus sur l’hôte.
@@ -79,7 +79,7 @@ tar -xzf heritage-*.tar.gz
 cd heritage
 ```
 
-Vous êtes maintenant dans le dossier d’installation. Pour y revenir dans un nouveau terminal, exécutez `cd ~/family-site/heritage`.
+Vous êtes maintenant dans le dossier d’installation, le dossier source de confiance. Lors des compilations, Heritage génère lui-même l’archive source à partir de `release-files.txt` ; ne créez et ne téléversez pas d’archive tar. Les sauvegardes copient l’archive source de la version en cours sans la régénérer. Pour revenir ici dans un nouveau terminal, exécutez `cd ~/family-site/heritage`.
 
 ### Démarrer sur un seul ordinateur
 
@@ -91,7 +91,7 @@ Exécutez les commandes dans l’ordre. Attendez la fin de chaque commande avant
 ./heritage status
 ```
 
-La commande `check` vérifie les fichiers de la version et les outils. La commande `start` construit les images manquantes et démarre les services. La commande `status` vérifie les volumes et l’application, puis affiche l’adresse, l’identifiant de version et les options de connexion. Si vous voyez **Sign in** à la place de l’adresse d’installation, vérifiez si quelqu’un a déjà créé le premier compte.
+La commande `check` vérifie les fichiers de la version et les outils. Pour un nouveau site, `start` construit les images manquantes à partir du dossier extrait et démarre les services. Sur un site existant, `start` n’accepte aucune option d’image et démarre seulement les images locales enregistrées. La commande `status` vérifie les volumes et l’application, puis affiche l’adresse, l’identifiant de version et les options de connexion. Si vous voyez **Sign in** à la place de l’adresse d’installation, vérifiez si quelqu’un a déjà créé le premier compte.
 
 **Votre serveur à domicile n’a pas de navigateur ?** Sur votre ordinateur personnel, ouvrez un autre terminal et remplacez `user@server` par votre destination SSH habituelle. Le tunnel relie le port local au port privé du serveur tant que la connexion SSH reste ouverte. Utilisez le port choisi pour Heritage aux deux extrémités. Si votre ordinateur utilise déjà le port 4387, [configurez HTTPS](#partager-par-https) ou choisissez à l’installation un autre port libre sur les deux ordinateurs.
 
@@ -113,6 +113,27 @@ Revenez au **terminal d’origine sur l’hôte**. Exécutez la commande suivant
 4. Utilisez des fiches fictives dans un arbre enregistré pour [tester une restauration](#sauvegarder-et-tester-une-restauration) avant de confier vos recherches au site. Choisissez le nom d’hôte définitif avant de sélectionner **Compte** › **Ajouter une clé d’accès**. Gardez votre mot de passe pour récupérer votre compte et autoriser les opérations sensibles.
 
 Une fois la visite terminée, vous pouvez fermer le tunnel SSH avec Ctrl+C. Gardez Docker et l’hôte en marche lorsque vous avez besoin du site.
+
+### Facultatif : images précompilées vérifiées
+
+La compilation depuis les sources est le mode par défaut. Le mode pull est facultatif pour `check`, un nouveau `start`, `restore` et `upgrade` avec `--images pull --image-lock PATH --lock-sha256 HEX` ; il exige Docker Engine 28 ou plus récent et Compose 2.24 ou plus récent, sans Buildx. Aucune version précompilée n’est encore disponible. La publication des images est actuellement bloquée par des vulnérabilités HIGH/CRITICAL non corrigées ; voir le [guide de publication des images](releasing-images.md).
+
+Un verrou et son empreinte ne sont fiables qu’après votre vérification. Sur un poste de confiance, contrôlez hors bande l’empreinte SHA-256 des octets exacts du verrou, le workflow, le dépôt, la référence, le commit et les sujets des attestations, ainsi que l’attestation de l’archive source, avec des outils de confiance. Fournissez l’empreinte vérifiée, jamais une valeur recopiée du verrou ou d’un exemple. La CLI ne récupère aucun verrou et ne confirme pas sa provenance.
+
+Pour un nouveau site, utilisez le même verrou et la même empreinte vérifiés :
+
+```sh
+./heritage check --images pull --image-lock PATH --lock-sha256 HEX
+./heritage start --images pull --image-lock PATH --lock-sha256 HEX
+```
+
+`check` sans option vérifie les outils, dont Buildx. En mode pull, il exige le verrou et son empreinte, puis valide le dossier extrait, les octets exacts du verrou, ses champs et la plateforme locale sans télécharger, compiler ni modifier l’installation. `start` télécharge les images manquantes par leur empreinte exacte, vérifie les cinq images et les enregistre pour cette installation seulement. Un premier téléchargement demande réseau et espace pour un second jeu d’images ; si les cinq images sont déjà locales, aucune connexion n’est nécessaire. Prévoyez l’espace des anciens et nouveaux jeux d’images et de leurs sauvegardes lors d’une mise à niveau ou d’un retour arrière.
+
+Le verrou couvre les cinq composants (`db`, `backup`, `api`, `migrate`, `app`) sous `ghcr.io/qbattersby/heritage-<composant>`, avec l’empreinte d’index et celles du manifeste et de la configuration pour `linux/amd64` et `linux/arm64`, une étiquette stable `vMAJEUR.MINEUR.CORRECTIF`, un commit de 40 caractères et un nom `heritage-<étiquette>.tar.gz` dont l’empreinte SHA-256 égale celle de l’archive source générée depuis ce dossier. Toute recompression ou modification des octets change l’empreinte et est refusée. Le mode pull suppose un moteur Linux amd64 ou arm64. Il accepte l’identifiant de configuration classique ou l’identifiant du manifeste de plateforme avec un descripteur d’image unique concordant, cas vérifié avec le magasin containerd de Docker 29. Aucune promesse n’est faite pour toutes les plateformes : validez sur votre moteur et votre plateforme avant d’utiliser le mode pull, sinon compilez localement (`--images build` sur une installation saine en marche, ou compilation par défaut).
+
+Chaque image téléchargée doit correspondre au dépôt et à l’empreinte verrouillés, à la plateforme, à l’identifiant d’image (configuration classique ou manifeste avec descripteur unique concordant) et aux étiquettes pour l’archive source, le composant, le dépôt source, le commit et l’étiquette sans le `v`. L’identifiant et la plateforme du moteur ne doivent pas changer pendant le téléchargement. `deploy/prebuilt.yaml` épingle ensuite les cinq services sur leur dépôt et leur empreinte, et Compose maintient `pull_policy: never`. Un `start` sur une installation existante, `stop` et les redémarrages ordinaires ne téléchargent jamais ; un nouveau `start`, `restore` ou `upgrade` en mode pull, ou `repull` sur un site arrêté, peut télécharger les images manquantes.
+
+Tout écart de verrou, d’archive source, d’image, d’étiquette, de plateforme, de moteur ou de magasin est refusé avant de créer ou modifier une installation ; les images ou couches déjà téléchargées peuvent rester dans Docker. Ne modifiez pas `.local`, ne réétiquetez pas les images et ne changez ni somme de contrôle ni verrou pour contourner un contrôle.
 
 ### Estimer l’espace et les temps de réponse
 
@@ -222,7 +243,7 @@ Les [échanges GEDCOM](gedcom.fr.md) couvrent certains champs d’un seul arbre.
 
 Avec un compte administrateur, ouvrez **Compte**, puis choisissez **Créer une sauvegarde** sous **Sauvegardes**. Dans **Confirmer la sauvegarde**, saisissez votre mot de passe actuel et choisissez de nouveau **Créer une sauvegarde**. Vous pouvez quitter la page et revenir plus tard vérifier l’heure de fin. Le site indique la progression et l’heure de la dernière réussite. Le téléchargement et la restauration à distance sont indisponibles.
 
-Un service distinct prend un instantané de la base de données, copie uniquement les médias référencés et inclut le code source correspondant. Les modifications aux médias peuvent attendre brièvement. Une fois terminée, la nouvelle sauvegarde rapide remplace la précédente dans un volume Docker privé sur l’hôte. En cas d’échec, la dernière archive complète reste intacte. Attendez au moins une minute entre deux lancements. Prévoyez de la place pour la sauvegarde précédente, les fichiers temporaires et la nouvelle archive.
+Un service distinct prend un instantané de la base de données, copie uniquement les médias référencés et copie l’archive source de la version en cours au lieu de la régénérer. Les modifications aux médias peuvent attendre brièvement. Une fois terminée, la nouvelle sauvegarde rapide remplace la précédente dans un volume Docker privé sur l’hôte. En cas d’échec, la dernière archive complète reste intacte. Attendez au moins une minute entre deux lancements. Prévoyez de la place pour la sauvegarde précédente, les fichiers temporaires et la nouvelle archive.
 
 Attendez que **Dernière sauvegarde réussie** affiche la nouvelle heure de fin. Exécutez `./heritage collect` sur l’hôte pour copier la dernière sauvegarde rapide terminée dans un nouveau fichier privé. Si une sauvegarde est en cours, la commande peut récupérer une archive plus ancienne. Elle vérifie d’abord la structure et les sommes de contrôle. Utilisez `--instance` pour une installation nommée. Chiffrez le fichier avant d’en conserver une copie sur un autre appareil. Une seule sauvegarde sur le même disque ne vous protège pas d’une panne de disque.
 
@@ -249,9 +270,11 @@ Utilisez le fichier provenant de l’une ou l’autre méthode. Choisissez un no
 
 La restauration vérifie la structure et les sommes de contrôle de l’archive, puis utilise votre copie actuelle et vérifiée de Heritage pour démarrer un site distinct. Elle n’exécute jamais automatiquement le code sauvegardé. Restaurez uniquement vos propres archives de confiance. Conservez la version qui a créé chaque sauvegarde pour assurer la compatibilité. Protégez les anciennes sauvegardes selon la sensibilité des données qu’elles contiennent. Après une interruption, vérifiez `./heritage status --instance rehearsal`, arrêtez cette installation et réessayez avec un nom inédit. Gardez l’installation d’origine et l’archive intactes.
 
+Pour restaurer avec des images précompilées vérifiées, ajoutez `--images pull --image-lock PATH --lock-sha256 HEX` pour la version correspondante. Pour revenir sur un site mis à niveau à la version qui a créé une sauvegarde, consultez [Revenir à la version conservée](#revenir-à-la-version-conservée).
+
 ## Mettre à niveau ou redémarrer
 
-Exécutez `./heritage status` et notez la version active. Créez une sauvegarde distincte et testez la restauration. Gardez une copie de la version correspondante. Lisez les [notes de version](https://github.com/qbattersby/heritage/releases/latest) et [vérifiez la nouvelle archive](#télécharger-et-vérifier-heritage) dans un autre dossier, avec le nom du fichier et la somme de contrôle de cette nouvelle version. Copiez tout le contenu du dossier `heritage/` que vous venez d’extraire dans le dossier existant, y compris les fichiers sources cachés. Gardez vos personnalisations à part. Laissez en place `.local/`, les volumes et le moteur Docker d’origine. Lancez la mise à niveau pendant que le site fonctionne.
+Exécutez `./heritage status` et notez la version active. Créez une sauvegarde distincte et testez la restauration. Gardez une copie de la version correspondante. Lisez les [notes de version](https://github.com/qbattersby/heritage/releases/latest) et [vérifiez la nouvelle archive](#télécharger-et-vérifier-heritage) dans un autre dossier, avec le nom du fichier et la somme de contrôle de cette nouvelle version. Copiez tout le contenu du dossier `heritage/` que vous venez d’extraire dans le dossier existant, y compris les fichiers sources cachés. Gardez vos personnalisations à part. Laissez en place `.local/`, les volumes Docker et le moteur Docker d’origine. Lancez la mise à niveau pendant que le site fonctionne.
 
 ```sh
 ./heritage check
@@ -259,15 +282,37 @@ Exécutez `./heritage status` et notez la version active. Créez une sauvegarde 
 ./heritage status
 ```
 
-La mise à niveau construit les nouvelles images et crée une sauvegarde avant de faire basculer le site vers la nouvelle version. Elle peut modifier la structure de la base de données. Vérifiez la version indiquée par `status`, connectez-vous, retrouvez un événement et sa citation, ouvrez une photo originale et vérifiez qu’un accès révoqué reste bloqué. Créez ensuite une nouvelle sauvegarde. En cas d’échec, gardez les volumes d’origine et restaurez la sauvegarde préalable sous un nouveau nom avec la version correspondante.
+`./heritage upgrade` conserve le mode d’images de l’installation et sauvegarde avant de basculer un site en marche. En mode build, il construit les images du nouveau dossier extrait. En mode pull, fournissez un nouveau verrou et son empreinte vérifiés : `./heritage check --images pull --image-lock PATH --lock-sha256 HEX` puis `./heritage upgrade --image-lock PATH --lock-sha256 HEX` (vous pouvez aussi ajouter `--images pull` à cette commande). Pour changer de mode, passez `--images build` depuis le mode pull ou `--images pull --image-lock PATH --lock-sha256 HEX` depuis le mode build ; les options de verrou sont refusées en mode build. Si source et reçu d’images sont inchangés, la commande affiche `Already on this release` sans sauvegarde. Elle peut migrer la base sans imposer d’ordre de versions ni annuler de migration : ne l’utilisez pas pour rétrograder. Vérifiez la version dans `status`, connectez-vous, contrôlez un événement cité, une photo originale et un accès révoqué, puis créez une nouvelle sauvegarde.
 
-Pour un redémarrage ordinaire, utilisez `./heritage stop` puis `./heritage start`. Une installation existante vérifie l’identité du moteur et des volumes avant le démarrage. Après un redémarrage de l’hôte, assurez-vous que Docker fonctionne et vérifiez de nouveau `./heritage status`.
+Si la version ou le reçu d’images change, la mise à niveau sauvegarde le site et conserve le reçu précédent dans `<sauvegarde>.receipt.json` en affichant son empreinte SHA-256. Conservez cette sauvegarde, le reçu, l’empreinte notée à part, les images et les sources vérifiées de l’ancienne version. En cas d’échec après la bascule, les services s’arrêtent mais les nouveaux réglages et volumes restent ; utilisez la sauvegarde et le reçu pour [revenir à la version conservée](#revenir-à-la-version-conservée) dans une nouvelle installation, sans toucher aux volumes ni à la sauvegarde d’origine.
+
+Pour un redémarrage ordinaire, exécutez `./heritage stop` puis `./heritage start`. Sur un site existant, `start` refuse les options d’image et ne télécharge ni ne compile rien ; il vérifie le moteur, l’identité des volumes et les images locales enregistrées au démarrage. Après un redémarrage de l’hôte, vérifiez que Docker fonctionne puis `./heritage status`.
+
+### Revenir à la version conservée
+
+`./heritage upgrade` ne vérifie pas l’ordre des versions et n’annule pas les migrations. Ne rétrogradez jamais par `upgrade` : restaurez la sauvegarde préalable dans une nouvelle installation, sans modifier l’installation existante. Avant une mise à niveau, conservez les sources vérifiées de la version de confiance et le moteur Docker d’origine avec ses images : étiquettes locales des images compilées, y compris le suffixe `-<reconstruction>`, et images téléchargées locales. Conservez aussi la sauvegarde préalable, le fichier `<sauvegarde>.receipt.json` écrit à côté par `upgrade` et l’empreinte SHA-256 du reçu notée séparément sur un canal de confiance. Le reçu reste une donnée non fiable : il décrit la version compilée précédente, ses identifiants d’images et son jeton de reconstruction éventuel, ou le mode pull, le verrou, son empreinte et les identifiants d’images. La restauration vérifie l’empreinte exacte avec `--receipt-sha256` avant d’en analyser le contenu, exige un fichier ordinaire sans lien symbolique et valide chaque champ. Ne copiez jamais l’empreinte depuis le reçu ou un exemple.
+
+Restaurez la sauvegarde préalable dans une nouvelle installation, sur un port libre différent de celui du site en marche, avec la version actuelle vérifiée et compatible de l’outil :
+
+```sh
+./heritage restore /path/to/pre-upgrade-backup.tar --instance rollback --port 4389 \
+  --previous-receipt /path/to/pre-upgrade-backup.tar.receipt.json --receipt-sha256 HEX
+./heritage status --instance rollback
+```
+
+`--previous-receipt` et `--receipt-sha256` vont ensemble et excluent `--images`, `--image-lock` et `--lock-sha256`. La restauration vérifie la sauvegarde (structure, sommes de contrôle, médias) et exige que l’empreinte SHA-256 de son archive source corresponde à la version du reçu. Elle vérifie localement les cinq images conservées par rapport au reçu (étiquettes de compilation avec éventuel suffixe de reconstruction, ou empreintes verrouillées téléchargées, étiquettes, plateforme et identifiants) sans compiler, télécharger ni exécuter de fichiers de la sauvegarde ou d’un ancien installateur. La version actuelle vérifiée de l’outil orchestre la restauration et crée une installation distincte avec ses propres volumes et base, sans modifier le site existant.
+
+**Quarantaine.** Si l’instance est déjà créée, un échec ou une interruption la laisse en quarantaine : `status` la signale et seul `stop` reste disponible pour arrêter les services. Arrêtez les services restants avec `./heritage stop --instance rollback`, puis réessayez avec un autre nom inédit. Ne modifiez pas `.local`, ne réutilisez pas ce nom et ne supprimez pas les volumes. Un échec avant la création de l’instance ne laisse rien en quarantaine.
+
+**Contrôles d’acceptation.** Vérifiez le nom et l’adresse localhost dans `status`, connectez-vous avec un mot de passe valide à la date de la sauvegarde, puis contrôlez une photo originale, un lien de filiation, un événement cité et une tâche connue. Sur ce site isolé, examinez tous les administrateurs et affectations d’arbres, les comptes révoqués ou suspendus, les clés d’accès et les invitations. N’y faites pas d’écritures courantes avant la fin de ces contrôles. Ensuite, créez une nouvelle sauvegarde, puis dirigez les utilisateurs ou votre mandataire vers la nouvelle instance, en modifiant la configuration avec `configure` si nécessaire. Notez la date de la sauvegarde et vos vérifications.
+
+**Limites.** Le site restauré contient les données de la date de la sauvegarde, sans les modifications ultérieures ; sessions, demandes de clé d’accès et invitations étaient exclues : reconnectez-vous et créez de nouveaux liens. La récupération exacte d’une installation v0.6.0 n’est pas prouvée. Les images précédentes ne sont ni retéléchargées ni reconstruites : une image manquante ou modifiée est refusée. Le moteur Docker et la plateforme compatibles d’origine sont requis, les images téléchargées doivent passer les contrôles du mode pull (configuration classique ou manifeste de plateforme avec descripteur unique concordant), l’outil doit accepter le reçu et le format de sauvegarde, et il ne faut pas exécuter une ancienne copie de `./heritage`. Prévoyez l’espace des images et sauvegardes conservées et nouvelles. Les clés d’accès sont liées au nom d’hôte. La version conservée ne reçoit plus les correctifs de sécurité : protégez l’ancien site et ses sauvegardes, et laissez l’installation mise à niveau intacte pendant l’examen.
 
 ### Récupérer les images Docker absentes ou remplacées
 
-Si une image manque ou si son identifiant a changé, sélectionnez d’abord le moteur Docker local d’origine. Utilisez les sources de confiance de la version exacte installée sur ce site. Si vous prépariez une mise à niveau, remettez en place les anciens fichiers sources en préservant `.local/`. Examinez tout changement inattendu des images avant de poursuivre.
+Si une image manque ou si son identifiant a changé, sélectionnez d’abord le moteur Docker local d’origine, utilisez les sources de confiance de la version exactement installée et préservez `.local/`. Examinez tout changement inattendu avant de poursuivre. La récupération suit le mode d’images : ne réparez pas une image compilée par un nouveau téléchargement ni une image téléchargée par une reconstruction.
 
-Pour le site par défaut, exécutez ces commandes dans l’ordre. Ajoutez `--instance research` à chaque commande pour un site nommé `research`.
+Pour une installation compilée par défaut, exécutez ces commandes dans l’ordre. Ajoutez `--instance research` à chaque commande pour un site nommé `research`.
 
 ```sh
 ./heritage stop
@@ -277,9 +322,21 @@ Pour le site par défaut, exécutez ces commandes dans l’ordre. Ajoutez `--ins
 ./heritage backup
 ```
 
-La reconstruction vérifie la somme SHA-256 de l’ensemble des sources, le moteur Docker et l’identité des trois volumes. Elle construit les images sous de nouvelles étiquettes, les vérifie et enregistre leurs nouveaux identifiants uniquement pour cette installation. Prévoyez du temps, de l’espace disque et une connexion réseau pour une compilation complète. Le site reste arrêté jusqu’à ce que vous le redémarriez. La commande ordinaire `./heritage build` conserve les identifiants d’images des installations existantes.
+La reconstruction vérifie la somme SHA-256 des sources, le moteur Docker et l’identité des trois volumes. Elle construit de nouvelles images sous de nouvelles étiquettes avec un suffixe de reconstruction, les vérifie et enregistre leurs identifiants pour cette installation seulement. Le site doit être arrêté ; prévoyez temps, espace disque et réseau. Elle refuse une installation en mode pull et indique `./heritage upgrade --images build`, à utiliser uniquement sur un site sain en marche ; sinon, utilisez `repull` ou restaurez une sauvegarde de confiance dans une nouvelle installation. `./heritage build` ordinaire conserve les identifiants d’images des installations existantes.
 
-Si les sources diffèrent, comparez la somme SHA-256 affichée par `./heritage check` à celle demandée par `rebuild`. En cas d’échec, la configuration précédente reste en place. Ne modifiez jamais les identifiants d’images et ne supprimez ni ne remplacez les volumes pour contourner une vérification. Si vous avez perdu les volumes d’origine ou si une restauration a été interrompue, [restaurez une sauvegarde de confiance dans une nouvelle installation](#restaurer-sur-un-site-distinct).
+Pour une installation en mode pull, arrêtez le site et retéléchargez seulement les images manquantes depuis le verrou enregistré et vérifié :
+
+```sh
+./heritage stop
+./heritage repull
+./heritage start
+./heritage status
+./heritage backup
+```
+
+`repull` vérifie le moteur, les volumes et la correspondance de la source avec la version enregistrée, puis télécharge seulement les images manquantes via l’empreinte et la plateforme verrouillées. Chaque identifiant observé doit correspondre au reçu enregistré avant la vérification des cinq images ; elle ne reconstruit jamais, ne change pas le verrou et n’accepte aucune autre image. Elle refuse une installation compilée et indique `rebuild`. Pour passer aux images compilées, exécutez `./heritage upgrade --images build` uniquement sur un site sain en marche ; si le site est arrêté ou incomplet, utilisez `repull` ou restaurez une sauvegarde de confiance dans une nouvelle installation.
+
+Si les sources diffèrent, comparez l’empreinte SHA-256 de `./heritage check` à celle enregistrée dans l’installation ou demandée par `rebuild`. Un échec de reconstruction ou de `repull` laisse les réglages précédents. Ne modifiez jamais les identifiants d’images, ne supprimez pas les volumes, ne réétiquetez rien et ne créez pas de remplacements vides pour contourner un contrôle. En cas de stockage perdu ou de restauration interrompue, [restaurez une sauvegarde de confiance dans une nouvelle installation](#restaurer-sur-un-site-distinct).
 
 ## Dépannage
 
@@ -296,5 +353,8 @@ Sur l’hôte, exécutez `./heritage status` depuis le dossier d’installation 
 | Page indisponible ou connexion refusée | Reprenez l’adresse et le port exacts de `status`. Depuis un autre appareil, vérifiez le DNS, le VPN, le certificat et les en-têtes du mandataire. Si un service manque, exécutez `./heritage start` sur l’installation d’origine. |
 | Sauvegarde récupérée trop ancienne | Attendez que l’heure de **Dernière sauvegarde réussie** change, puis relancez `./heritage collect`. Vérifiez l’espace libre et l’état du service de sauvegarde dans `status`. |
 | Image manquante | Suivez les [étapes de récupération des images](#récupérer-les-images-docker-absentes-ou-remplacées) avec les sources de la version exacte installée. Gardez les volumes de données intacts. |
+| Échec d’un contrôle de verrou, de somme de contrôle ou de source | Comparez l’option `--lock-sha256` à l’empreinte vérifiée sur votre poste de confiance et utilisez le dossier extrait correspondant. Ne modifiez ni verrou, ni somme de contrôle, ni identifiant d’image, ni `.local/`. |
+| Image téléchargée, plateforme ou magasin refusé | Le mode pull exige un moteur Linux amd64 ou arm64 et vérifie l’identité locale de l’image (configuration classique ou manifeste de plateforme avec descripteur unique concordant). Validez nativement sur votre moteur. Après `./heritage stop`, exécutez `./heritage repull` pour les images manquantes ; pour passer aux images compilées, n’utilisez `./heritage upgrade --images build` que sur un site sain en marche, sinon restaurez une sauvegarde de confiance dans une nouvelle installation. Les valeurs non prises en charge sont refusées. |
+| Une restauration signalée en quarantaine | Gardez les volumes intacts. Arrêtez cette instance avec `./heritage stop --instance NOM`, puis réessayez avec un nom inédit et une archive de confiance. |
 
 Pour obtenir de l’aide, indiquez l’identifiant de version, le mode, les étapes et le message d’erreur exact après en avoir retiré les renseignements privés. Utilisez un exemple fictif. Gardez vos codes, invitations, données familiales, journaux et sauvegardes confidentiels. [Signalez un problème de sécurité en privé](../SECURITY.md#report-a-security-problem-privately).

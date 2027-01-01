@@ -18,6 +18,8 @@ from urllib.parse import urlsplit
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import images
+import previous_release
+import pulled_images
 from release import ROOT, source, snapshot
 
 STATE = ROOT / '.local'
@@ -34,6 +36,51 @@ STORAGE_LABEL = 'org.heritage.storage'
 def require(condition, explanation):
     if not condition:
         raise SystemExit(explanation)
+
+
+def receipt_mode(receipt):
+    require(isinstance(receipt, dict), 'Invalid image receipt.')
+    mode = receipt.get('mode', 'build')
+    require(mode in ('build', 'pull'), 'Unknown image receipt mode.')
+    if mode == 'build':
+        require(not any(key in receipt for key in ('platform', 'lock', 'lock_sha256')),
+                'Build image receipt contains pull fields.')
+    else:
+        require('rebuild' not in receipt, 'Pull image receipt contains build fields.')
+    return mode
+
+
+def verify_images(receipt):
+    if receipt_mode(receipt) == 'pull':
+        return pulled_images.verify(receipt)
+    return images.verify(receipt)
+
+
+def same_selection(left, right):
+    left_mode = receipt_mode(left)
+    right_mode = receipt_mode(right)
+    if left_mode != right_mode:
+        return False
+    if left_mode == 'pull':
+        left_lock = pulled_images.validate(left)
+        right_lock = pulled_images.validate(right)
+        return (left['version'] == right['version']
+                and left['platform'] == right['platform']
+                and left['images'] == right['images']
+                and left_lock == right_lock)
+    return left == right
+
+
+def unique_settings(pairs):
+    result = {}
+    for key, value in pairs:
+        require(key not in result, 'Settings file contains duplicate keys.')
+        result[key] = value
+    return result
+
+
+def read_settings(path):
+    return json.loads(path.read_text(), object_pairs_hook=unique_settings)
 
 
 def private(folder):
@@ -127,6 +174,44 @@ def preflight(options):
                 raise SystemExit('Local port is unavailable. Choose a free port with --port.') from None
 
 
+def read_lock_file(path):
+    require(path is not None and path.is_file() and not path.is_symlink(),
+            'Choose an ordinary, trusted image lock file.')
+    return path.read_bytes()
+
+
+def requested_mode(args, current=None):
+    return args.images or current or 'build'
+
+
+def lock_arguments(args, mode):
+    if mode == 'build':
+        require(args.image_lock is None and args.lock_sha256 is None,
+                'Image lock options require --images pull.')
+        return None, None
+    require(args.image_lock is not None and args.lock_sha256 is not None,
+            'Pulling images requires both --image-lock PATH and --lock-sha256 HEX.')
+    return args.image_lock, args.lock_sha256
+
+
+def build_images(files, archive, current=None):
+    version = sha256(archive).hexdigest()
+    if (current is not None and receipt_mode(current) == 'build'
+            and current.get('version') == version):
+        return current
+    return images.build(files, archive)
+
+
+def pull_images(archive, lock_path, lock_sha256):
+    source_sha256 = sha256(archive).hexdigest()
+    selection = pulled_images.plan(read_lock_file(lock_path), lock_sha256, source_sha256)
+    receipt = pulled_images.acquire(selection)
+    require(isinstance(receipt, dict) and receipt.get('mode') == 'pull'
+            and receipt.get('version') == source_sha256, 'Unexpected pulled image receipt.')
+    verify_images(receipt)
+    return receipt
+
+
 class Installation:
     def __init__(self, name):
         require(re.fullmatch(SLUG, name), "Use a short lowercase installation name with letters, digits or dashes.")
@@ -140,22 +225,30 @@ class Installation:
             info = self.path.lstat()
             require(not self.path.is_symlink() and self.path.is_file() and info.st_nlink == 1 and
                     info.st_uid == os.getuid() and not info.st_mode & 0o077, 'Protect settings.json with mode 0600.')
-            cfg = json.loads(self.path.read_text())
+            cfg = read_settings(self.path)
             validate(cfg['settings'])
             secret_keys = SECRET_KEYS if 'storage' in cfg else SECRET_KEYS[:-1]
             require(re.fullmatch(f"heritage-{name}-[a-f0-9]{{10}}", cfg['project']) and
                     all(re.fullmatch('[a-f0-9]{64}', cfg['secrets'].get(k, '')) for k in secret_keys),
                     'Installation settings are incomplete.')
+            previous_release.validate(cfg['release'])
             self.cfg = cfg
 
     def create(self, options, receipt, restoring=False):
         require(not self.cfg, 'Use a new --instance name. No existing tree is replaced.')
-        private(self.folder)
+        expected = getattr(self, 'expected_engine', None)
+        if expected is not None:
+            require(self.engine_id() == expected,
+                    'The Docker engine changed before creation. No data has been changed.')
         project = 'heritage-' + self.name + '-' + secrets.token_hex(5)
-        engine = self.engine_id()
         for command in (['ps', '-aq'], ['volume', 'ls', '-q'], ['network', 'ls', '-q']):
             require(not images.docker(*command, '--filter', f'label={PROJECT_LABEL}={project}'),
                     'A Docker project with this ID already exists.')
+        engine = self.engine_id()
+        if expected is not None:
+            require(engine == expected,
+                    'The Docker engine changed during creation. No data has been changed.')
+        private(self.folder)
         volumes = {role: secrets.token_hex(32) for role in VOLUMES}
         self.cfg = {'project': project, 'settings': options, 'release': receipt,
                     'secrets': {k: secrets.token_hex(32) for k in SECRET_KEYS},
@@ -217,9 +310,17 @@ class Installation:
                    HERITAGE_PASSKEYS=s['passkeys'], HERITAGE_INVITES=s['invites'],
                    HERITAGE_BUILD=images.build_tag(receipt['version'], receipt.get('rebuild', '')),
                    HERITAGE_SOURCE=receipt['version'])
-        cmd = ['docker', 'compose', '--env-file', os.devnull, '--project-name', cfg['project'],
-               '-f', 'compose.yaml', '-f', f'deploy/{overlay}.yaml', *args]
-        return sp.run(cmd, env=env, check=True, cwd=ROOT, **kwargs)
+        files = ['compose.yaml', f'deploy/{overlay}.yaml']
+        if receipt_mode(receipt) == 'pull':
+            refs = pulled_images.references(receipt)
+            require(isinstance(refs, dict) and set(refs) == set(images.COMPONENTS),
+                    'Incomplete pulled image references.')
+            env.update({f'HERITAGE_IMAGE_{part.upper()}': ref for part, ref in refs.items()})
+            files.append('deploy/prebuilt.yaml')
+        cmd = ['docker', 'compose', '--env-file', os.devnull, '--project-name', cfg['project']]
+        for name in files:
+            cmd += ['-f', name]
+        return sp.run([*cmd, *args], env=env, check=True, cwd=ROOT, **kwargs)
 
     def running(self):
         lines = self.compose('ps', '--status', 'running', '--services', stdout=sp.PIPE, text=True)
@@ -234,8 +335,13 @@ require('http').get({host:'127.0.0.1',port:3000,headers:{host:origin.host},path:
 
     def status(self):
         s = self.cfg['settings']
+        receipt = self.cfg['release']
+        mode = receipt_mode(receipt)
         print(f"Heritage {self.name}   {s['mode']}   {s['origin']}")
-        print('Release', self.cfg['release']['version'][:20])
+        line = f"Release {receipt['version'][:20]}   Images {mode}"
+        if mode == 'pull':
+            line += f"   Source tag {pulled_images.validate(receipt)['tag']}"
+        print(line)
         if s['mode'] == 'proxy':
             print(f"Reverse proxy target http://127.0.0.1:{s['port']}")
         elif s['mode'] == 'network':
@@ -270,7 +376,7 @@ require('http').get({host:'127.0.0.1',port:3000,headers:{host:origin.host},path:
 
     def up(self, *, restoring=False):
         self.verify_storage()
-        images.verify(self.cfg['release'])
+        verify_images(self.cfg['release'])
         self.compose('up', '-d', '--wait', '--wait-timeout', '180')
         if restoring:
             require({'api', 'app', 'db', 'backup'} <= self.running(), 'Some services did not start.')
@@ -281,9 +387,9 @@ require('http').get({host:'127.0.0.1',port:3000,headers:{host:origin.host},path:
     def resume(self, services):
         with self.stop_on_failure():
             self.verify_storage()
-            require(json.loads(self.path.read_text()) == self.cfg,
+            require(read_settings(self.path) == self.cfg,
                     'Installation settings changed during the backup. Check status before restarting services.')
-            images.verify(self.cfg['release'])
+            verify_images(self.cfg['release'])
             self.compose('up', '-d', '--no-deps', '--wait', '--wait-timeout', '120', *services)
 
     def active_containers(self):
@@ -295,15 +401,19 @@ require('http').get({host:'127.0.0.1',port:3000,headers:{host:origin.host},path:
         if containers:
             images.docker('stop', *containers.splitlines())
 
-    def rebuild(self):
-        def check_stopped():
-            self.verify_storage()
-            require(not self.active_containers(), f'Stop this installation with ./heritage stop --instance {self.name} first.')
-            for role in VOLUMES:
-                require(not images.docker('ps', '-q', '--filter', f'volume={self.volume_name(role)}'),
-                        f'A container is still using the {role} volume. Check the original storage.')
+    def check_stopped(self):
+        self.verify_storage()
+        require(not self.active_containers(), f'Stop this installation with ./heritage stop --instance {self.name} first.')
+        for role in VOLUMES:
+            require(not images.docker('ps', '-q', '--filter', f'volume={self.volume_name(role)}'),
+                    f'A container is still using the {role} volume. Check the original storage.')
 
-        check_stopped()
+    def rebuild(self):
+        require(receipt_mode(self.cfg['release']) == 'build',
+                'This installation uses pulled images. Use ./heritage repull, or restore a trusted backup into a new '
+                'instance. To switch to locally built images, run ./heritage upgrade --images build on a healthy '
+                'running installation.')
+        self.check_stopped()
         files = snapshot()
         archive = source(files)
         version = self.cfg['release']['version']
@@ -312,12 +422,29 @@ require('http').get({host:'127.0.0.1',port:3000,headers:{host:origin.host},path:
         token = secrets.token_hex(16)
         receipt = images.build(files, archive, rebuild=token)
         require(receipt['version'] == version and receipt.get('rebuild') == token, 'Unexpected rebuild receipt.')
-        check_stopped()
+        self.check_stopped()
         require(Installation(self.name).cfg == self.cfg and snapshot() == files,
                 'Settings or source changed during the rebuild. The image receipt was not updated.')
-        images.verify(receipt)
+        verify_images(receipt)
         self.update(release=receipt)
         print(f'Verified rebuilt images. The installation is stopped. Run ./heritage start --instance {self.name}.')
+
+    def repull(self):
+        receipt = self.cfg['release']
+        require(receipt_mode(receipt) == 'pull',
+                'This installation uses locally built images. Use ./heritage rebuild instead.')
+        self.check_stopped()
+        files = snapshot()
+        archive = source(files)
+        require(sha256(archive).hexdigest() == receipt['version'],
+                f'Source does not match this installation. Use the trusted release with source SHA-256 {receipt["version"]}.')
+        new = pulled_images.acquire(receipt)
+        require(new == receipt, 'Unexpected repull receipt.')
+        self.check_stopped()
+        require(Installation(self.name).cfg == self.cfg and snapshot() == files,
+                'Settings or source changed during the repull. The image receipt was not updated.')
+        verify_images(receipt)
+        print(f'Verified pulled images. The installation is stopped. Run ./heritage start --instance {self.name}.')
 
     @contextmanager
     def stop_on_failure(self):
@@ -338,13 +465,50 @@ require('http').get({host:'127.0.0.1',port:3000,headers:{host:origin.host},path:
 
 def release(current=None):
     files = snapshot()
-    archive = source(files)
-    if current and sha256(archive).hexdigest() == current['version']:
+    receipt = build_images(files, source(files), current)
+    if receipt is current:
         return current
-    receipt = images.build(files, archive)
-    images.verify(receipt)
+    verify_images(receipt)
     print(f"Verified {len(receipt['images'])} local images for", receipt['version'][:20])
     return receipt
+
+
+def upgrade(site, args):
+    old = site.cfg['release']
+    old_mode = receipt_mode(old)
+    mode = requested_mode(args, old_mode)
+    lock_path, lock_sha256 = lock_arguments(args, mode)
+    files = snapshot()
+    archive = source(files)
+    if mode == 'pull':
+        new = pull_images(archive, lock_path, lock_sha256)
+    else:
+        new = build_images(files, archive, old if old_mode == 'build' else None)
+        verify_images(new)
+    if same_selection(old, new):
+        print('Already on this release.')
+        return
+
+    def check_switch():
+        site.verify_storage()
+        require(Installation(site.name).cfg == site.cfg,
+                'Settings changed during the upgrade. The release was not updated.')
+        require(snapshot() == files,
+                'Source changed during the upgrade. The release was not updated.')
+        verify_images(old)
+        verify_images(new)
+
+    check_switch()
+
+    def handoff(path):
+        check_switch()
+        previous_release.save_previous(path, old)
+        site.update(release=new)
+
+    from archives import backup
+    backup(site, handoff=handoff)
+    with site.stop_on_failure():
+        site.up()
 
 
 def options(parser):
@@ -354,6 +518,12 @@ def options(parser):
     parser.add_argument('--network', help='Existing dedicated Docker proxy network')
     parser.add_argument('--passkeys', choices=('on', 'off'), help='Offer passkeys, default on')
     parser.add_argument('--invites', choices=('on', 'off'), help='Allow new Viewer and Editor invitations, default on')
+
+
+def selection_options(parser):
+    parser.add_argument('--images', choices=('build', 'pull'), help='Use locally built images or verified prebuilt images from an authenticated lock')
+    parser.add_argument('--image-lock', type=Path, help='Trusted image lock file for --images pull')
+    parser.add_argument('--lock-sha256', metavar='HEX', help='Externally verified SHA-256 of the exact image lock bytes')
 
 
 def parser():
@@ -372,6 +542,7 @@ def parser():
         ('recover', 'Reset an existing account password from this host and revoke sessions'),
         ('build', 'Verify or build the current source for this local Docker engine'),
         ('rebuild', 'Rebuild lost images for a stopped installation using its exact original source'),
+        ('repull', 'Download the saved verified images again for a stopped installation'),
         ('check', 'Validate the release inputs and Docker connection')):
         p = commands.add_parser(name, help=helptext)
         p.add_argument('--instance', default='main', help='Name for this isolated installation')
@@ -379,10 +550,14 @@ def parser():
             p.description = ('Check the original Docker engine and release, then run ./heritage stop for this instance. '
                              'Rebuild verifies the source and volumes, builds fresh images and replaces only this '
                              'installation’s image receipt. Run ./heritage start separately when ready.')
+        if name in ('check', 'start', 'restore', 'upgrade'):
+            selection_options(p)
         if name in ('start', 'restore', 'configure'):
             options(p)
         if name == 'restore':
             p.add_argument('file', type=Path, help='A trusted backup saved by ./heritage backup or ./heritage collect')
+            p.add_argument('--previous-receipt', type=Path, help='Private prior image receipt saved beside a backup')
+            p.add_argument('--receipt-sha256', metavar='HEX', help='Retained SHA-256 of the exact previous image receipt file')
         if name == 'recover':
             p.add_argument('--remove-passkeys', action='store_true', help='Also revoke all passkeys for that account')
     return result
@@ -394,9 +569,16 @@ def main():
     images.local_engine()
     command = args.command
     if command == 'check':
+        mode = requested_mode(args)
+        lock_path, lock_sha256 = lock_arguments(args, mode)
         files = snapshot()
-        images.builder()
-        print(f'Docker and Compose ready. {len(files)} files. Source SHA-256 {sha256(source(files)).hexdigest()}')
+        source_sha256 = sha256(source(files)).hexdigest()
+        if mode == 'pull':
+            pulled_images.plan(read_lock_file(lock_path), lock_sha256, source_sha256)
+            print(f'Docker, Compose and image lock ready. {len(files)} files. Source SHA-256 {source_sha256}')
+        else:
+            images.builder()
+            print(f'Docker and Compose ready. {len(files)} files. Source SHA-256 {source_sha256}')
         return
     with lock():
         if command == 'build':
@@ -407,14 +589,52 @@ def main():
             from archives import restore
             require(not site.cfg, 'Restore requires a fresh --instance name. No data has been changed.')
             config = settings(args)
+            previous_path = args.previous_receipt
+            previous_sha256 = args.receipt_sha256
+            require((previous_path is None) == (previous_sha256 is None),
+                    'Restoring a previous receipt requires both --previous-receipt PATH and --receipt-sha256 HEX.')
+            if previous_path is not None:
+                require(args.images is None and args.image_lock is None and args.lock_sha256 is None,
+                        'Previous receipt restore cannot be combined with image selection options.')
+                site.expected_engine = site.engine_id()
+                previous = previous_release.load(previous_path, previous_sha256)
+                preflight(config)
+
+                def verified():
+                    verify_images(previous)
+                    return previous
+
+                restore(site, config, args.file, verified, exact_source=previous['version'])
+                return
+            mode = requested_mode(args)
+            lock_path, lock_sha256 = lock_arguments(args, mode)
+            site.expected_engine = site.engine_id()
             preflight(config)
-            restore(site, config, args.file, release)
+            if mode == 'pull':
+                def chosen():
+                    return pull_images(source(snapshot()), lock_path, lock_sha256)
+
+                restore(site, config, args.file, chosen)
+            else:
+                restore(site, config, args.file, release)
             return
+        created = False
         if not site.cfg:
             require(command == 'start', 'No installation with this name. Start one with ./heritage start.')
+            mode = requested_mode(args)
+            lock_path, lock_sha256 = lock_arguments(args, mode)
             config = settings(args)
+            site.expected_engine = site.engine_id()
             preflight(config)
-            site.create(config, release())
+            if mode == 'pull':
+                receipt = pull_images(source(snapshot()), lock_path, lock_sha256)
+            else:
+                receipt = release()
+            site.create(config, receipt)
+            created = True
+        if command == 'start' and not created:
+            require(args.images is None and args.image_lock is None and args.lock_sha256 is None,
+                    'Image selection options are only for a new installation or upgrade.')
         if command == 'stop':
             site.stop()
             print('Stopped. The database, media and backup volumes were retained.')
@@ -425,6 +645,9 @@ def main():
         require(not site.cfg['restoring'], 'Restore did not finish. Data is isolated. Retry in another fresh instance.')
         if command == 'rebuild':
             site.rebuild()
+            return
+        if command == 'repull':
+            site.repull()
             return
         if command == 'collect':
             from archives import collect
@@ -437,7 +660,7 @@ def main():
             require(site.ready()['setupRequired'], 'Already claimed. Use your password or a passkey.')
             print(site.cfg['secrets']['SETUP_CODE'])
             return
-        images.verify(site.cfg['release'])
+        verify_images(site.cfg['release'])
         if command == 'start':
             require(settings(args, site.cfg['settings']) == site.cfg['settings'],
                     'Use ./heritage configure to change an existing installation.')
@@ -450,13 +673,7 @@ def main():
             if command == 'backup':
                 backup(site)
             elif command == 'upgrade':
-                new = release(current=site.cfg['release'])
-                if new == site.cfg['release']:
-                    print('Already on this release.')
-                    return
-                backup(site, handoff=lambda: site.update(release=new))
-                with site.stop_on_failure():
-                    site.up()
+                upgrade(site, args)
             elif command == 'configure':
                 s = settings(args, site.cfg['settings'])
                 if s == site.cfg['settings']:
@@ -465,7 +682,10 @@ def main():
                 if (s['mode'] == 'network' or site.cfg['settings']['mode'] == 'network' or
                         s['port'] != site.cfg['settings']['port']):
                     preflight(s)
-                def switch():
+                def switch(_backup_path):
+                    site.verify_storage()
+                    require(Installation(site.name).cfg == site.cfg,
+                            'Settings changed during the configuration. The settings were not updated.')
                     site.sql('TRUNCATE "Session", "PasskeyChallenge", "Invitation"')
                     site.update(settings=s)
 

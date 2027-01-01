@@ -1,0 +1,295 @@
+"""Check filtered image contexts and build arguments without Docker."""
+from contextlib import contextmanager, redirect_stdout
+from hashlib import sha256
+import io
+from pathlib import Path
+import subprocess as sp
+import sys
+import tarfile
+import tempfile
+import unittest
+from unittest.mock import patch
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'scripts'))
+import images
+import release
+
+VERSION = 'a' * 64
+REBUILD = 'b' * 32
+ARCHIVE = b'original synthetic source archive\x00\x01\x02' * 17
+
+FILES = {
+    'README.md': b'Approved root file that is not copied into the image workspace.\n',
+    'deploy/Dockerfile': b'FROM scratch\n',
+    'deploy/init-db.sh': b'#!/bin/sh\nexit 0\n',
+    'deploy/loopback.yaml': b'services: {}\n',
+    'deploy/backup.Dockerfile': b'FROM scratch\n',
+    'scripts/backup_service.py': b'print("backup")\n',
+    'scripts/archives.py': b'print("archives")\n',
+    'scripts/release.py': b'print("release")\n',
+    'heirloom/.dockerignore': b'node_modules\n',
+    'heirloom/LICENSE': b'Fixture license\n',
+    'heirloom/package.json': b'{}\n',
+    'heirloom/pnpm-workspace.yaml': b'packages: []\n',
+    'heirloom/pnpm-lock.yaml': b'lockfileVersion: 9\n',
+    'heirloom/apps/heirloom-api/Dockerfile': b'FROM scratch AS runtime\nFROM scratch AS migrate\n',
+    'heirloom/apps/heirloom-api/prisma/schema.prisma': b'datasource db {}\n',
+    'heirloom/apps/heirloom-api/src/main.ts': b'export {};\n',
+    'heirloom/apps/heirloom-app/Dockerfile': b'FROM scratch AS runtime\n',
+    'heirloom/apps/heirloom-app/nginx.conf': b'server {}\n',
+    'heirloom/apps/heirloom-app/local-entry.sh': b'#!/bin/sh\n',
+}
+
+HEIRLOOM_NAMES = {
+    '.dockerignore',
+    'LICENSE',
+    'package.json',
+    'pnpm-workspace.yaml',
+    'pnpm-lock.yaml',
+    'apps/heirloom-api/Dockerfile',
+    'apps/heirloom-api/prisma/schema.prisma',
+    'apps/heirloom-api/src/main.ts',
+    'apps/heirloom-app/Dockerfile',
+    'apps/heirloom-app/nginx.conf',
+    'apps/heirloom-app/local-entry.sh',
+}
+FIXED_NAMES = {
+    'Dockerfile',
+    'init-db.sh',
+    'backup.Dockerfile',
+    'backup_service.py',
+    'archives.py',
+    'release.py',
+    release.ARCHIVE,
+}
+FULL_NAMES = HEIRLOOM_NAMES | FIXED_NAMES
+DB_NAMES = {'Dockerfile', 'init-db.sh'}
+BACKUP_NAMES = {'backup.Dockerfile', 'backup_service.py', 'archives.py', 'release.py', release.ARCHIVE}
+EXPECTED_CONTEXTS = {
+    'db': DB_NAMES,
+    'backup': BACKUP_NAMES,
+    'api': FULL_NAMES,
+    'migrate': FULL_NAMES,
+    'app': FULL_NAMES,
+}
+
+
+def labels(args):
+    return dict(value.split('=', 1) for flag, value in zip(args, args[1:]) if flag == '--label')
+
+
+def argument(args, flag):
+    return args[args.index(flag) + 1]
+
+
+class ImageContextTests(unittest.TestCase):
+    def setUp(self):
+        self.root = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        checkout = self.root / 'checkout'
+        checkout.mkdir()
+        (checkout / 'stray-sentinel.txt').write_bytes(b'not an approved release file')
+        (checkout / '.env').write_bytes(b'SECRET=fixture')
+        self.work = self.root / 'work'
+        release.workspace(self.work, FILES, ARCHIVE)
+
+    def read_context(self, part):
+        with images.context_stream(self.work, part) as stream:
+            with tarfile.open(fileobj=stream, mode='r:gz') as tar:
+                members = tar.getmembers()
+                contents = {m.name: tar.extractfile(m).read() for m in members if m.isfile()}
+        return [m.name for m in members], contents
+
+    def test_synthetic_workspace_contains_only_approved_workspace_files(self):
+        actual = {
+            path.relative_to(self.work).as_posix()
+            for path in self.work.rglob('*')
+            if path.is_file()
+        }
+        self.assertEqual(actual, FULL_NAMES)
+        for excluded in ('README.md', 'loopback.yaml', 'stray-sentinel.txt', '.env'):
+            self.assertNotIn(excluded, actual)
+
+    def test_component_contexts_match_exact_sets(self):
+        for part, expected in EXPECTED_CONTEXTS.items():
+            with self.subTest(part=part):
+                names, contents = self.read_context(part)
+                self.assertEqual(len(names), len(set(names)))
+                self.assertEqual(set(names), expected)
+                self.assertEqual(set(contents), expected)
+
+    def test_contexts_have_no_checkout_paths_or_sentinels(self):
+        for part in images.COMPONENTS:
+            with self.subTest(part=part):
+                names, _ = self.read_context(part)
+                for name in names:
+                    self.assertFalse(name.startswith('/'))
+                    self.assertNotIn('..', Path(name).parts)
+                    self.assertNotIn(str(self.root), name)
+                    self.assertNotIn('stray-sentinel', name)
+                    self.assertNotIn('.env', Path(name).parts)
+
+    def test_allowlists_ignore_stray_files_in_workspace(self):
+        (self.work / 'stray-sentinel.txt').write_bytes(b'stray')
+        (self.work / 'apps' / 'stray-sentinel.txt').write_bytes(b'stray')
+        for part in ('db', 'backup'):
+            with self.subTest(part=part):
+                names, _ = self.read_context(part)
+                self.assertEqual(set(names), EXPECTED_CONTEXTS[part])
+
+    def test_symlinks_are_not_followed_into_contexts(self):
+        link = self.work / 'link-sentinel'
+        link.symlink_to(self.root / 'checkout' / 'stray-sentinel.txt')
+        for part in images.COMPONENTS:
+            with self.subTest(part=part):
+                names, _ = self.read_context(part)
+                self.assertNotIn('link-sentinel', names)
+
+    def test_archive_bytes_are_original_for_app_and_worker(self):
+        for part in ('backup', 'app'):
+            with self.subTest(part=part):
+                names, contents = self.read_context(part)
+                self.assertIn(release.ARCHIVE, names)
+                self.assertEqual(contents[release.ARCHIVE], ARCHIVE)
+        names, contents = self.read_context('db')
+        self.assertNotIn(release.ARCHIVE, names)
+        self.assertNotIn(release.ARCHIVE, contents)
+
+    def test_component_stages_and_local_build_arguments(self):
+        self.assertEqual(
+            {part: stage for part, (_, stage) in images.COMPONENTS.items()},
+            {'db': None, 'backup': None, 'api': 'runtime', 'migrate': 'migrate', 'app': 'runtime'},
+        )
+        for part, (recipe, stage) in images.COMPONENTS.items():
+            with self.subTest(part=part):
+                args = images.build_arguments(part, VERSION)
+                self.assertEqual(argument(args, '--file'), recipe)
+                self.assertEqual(argument(args, '--tag'), f'local/heritage-{part}:{VERSION[:20]}')
+                self.assertEqual(argument(args, '--tag'), images.tag(part, VERSION))
+                parsed = labels(args)
+                self.assertEqual(parsed['org.heritage.source'], VERSION)
+                self.assertEqual(parsed['org.heritage.component'], part)
+                self.assertNotIn('org.heritage.rebuild', parsed)
+                self.assertNotIn('--no-cache', args)
+                self.assertNotIn('--push', args)
+                self.assertNotIn('--cache-from', args)
+                self.assertNotIn('--cache-to', args)
+                self.assertFalse(any(key.startswith('org.opencontainers.image.') for key in parsed))
+                if stage:
+                    self.assertEqual(argument(args, '--target'), stage)
+                else:
+                    self.assertNotIn('--target', args)
+
+    def test_rebuild_arguments_keep_rebuild_token_tag_and_no_cache(self):
+        for part, (_, stage) in images.COMPONENTS.items():
+            with self.subTest(part=part):
+                args = images.build_arguments(part, VERSION, rebuild=REBUILD)
+                self.assertEqual(argument(args, '--tag'),
+                                 f'local/heritage-{part}:{VERSION[:20]}-{REBUILD}')
+                self.assertEqual(argument(args, '--tag'), images.tag(part, VERSION, REBUILD))
+                parsed = labels(args)
+                self.assertEqual(parsed['org.heritage.rebuild'], REBUILD)
+                self.assertEqual(parsed['org.heritage.source'], VERSION)
+                self.assertEqual(parsed['org.heritage.component'], part)
+                self.assertEqual(args.count('--no-cache'), 1)
+                self.assertNotIn('--push', args)
+                self.assertNotIn('--cache-from', args)
+                self.assertNotIn('--cache-to', args)
+                if stage:
+                    self.assertEqual(argument(args, '--target'), stage)
+                else:
+                    self.assertNotIn('--target', args)
+
+    def test_optional_oci_metadata_is_added_only_when_requested(self):
+        supplied = {
+            'source': 'https://example.invalid/heritage.git',
+            'revision': 'c' * 40,
+            'version': '2.3.4',
+        }
+        for part in images.COMPONENTS:
+            with self.subTest(part=part):
+                args = images.build_arguments(part, VERSION, oci=supplied)
+                parsed = labels(args)
+                self.assertEqual(parsed['org.opencontainers.image.source'], supplied['source'])
+                self.assertEqual(parsed['org.opencontainers.image.revision'], supplied['revision'])
+                self.assertEqual(parsed['org.opencontainers.image.version'], supplied['version'])
+                self.assertEqual(parsed['org.heritage.source'], VERSION)
+                self.assertEqual(parsed['org.heritage.component'], part)
+                self.assertNotIn('org.opencontainers.image.licenses', parsed)
+        partial = labels(images.build_arguments('app', VERSION, oci={'revision': supplied['revision']}))
+        self.assertEqual(partial['org.opencontainers.image.revision'], supplied['revision'])
+        self.assertNotIn('org.opencontainers.image.source', partial)
+        self.assertNotIn('org.opencontainers.image.version', partial)
+        for invalid in (
+            {'licenses': 'AGPL-3.0-only'},
+            {'source': ''},
+            {'source': 'https://example.invalid/\nnext'},
+            {'revision': 42},
+            ['https://example.invalid/'],
+        ):
+            with self.subTest(invalid=invalid):
+                with self.assertRaises(ValueError):
+                    images.build_arguments('app', VERSION, oci=invalid)
+
+    def test_unknown_component_is_rejected(self):
+        with self.assertRaises(ValueError):
+            images.build_arguments('unknown', VERSION)
+        with self.assertRaises(ValueError):
+            with images.context_stream(self.work, 'unknown'):
+                pass
+
+    def test_build_path_streams_exact_contexts_for_every_component(self):
+        version = sha256(ARCHIVE).hexdigest()
+        captured = []
+
+        @contextmanager
+        def temporary_builder(command):
+            yield command + ['--builder', 'test-builder']
+
+        def fake_run(args, **kwargs):
+            self.assertTrue(args[-1] == '-')
+            self.assertTrue(kwargs['check'])
+            with tarfile.open(fileobj=kwargs['stdin'], mode='r:gz') as tar:
+                names = tar.getnames()
+                archive = tar.extractfile(release.ARCHIVE).read() if release.ARCHIVE in names else None
+            captured.append((args, names, archive))
+            return sp.CompletedProcess(args, 0)
+
+        def fake_inspect(part, expected_version, rebuild=''):
+            if not rebuild:
+                return None
+            return 'sha256:' + sha256(f'{part}:{expected_version}:{rebuild}'.encode()).hexdigest()
+
+        with redirect_stdout(io.StringIO()), \
+                patch.object(images, 'builder', return_value=['docker', 'buildx', 'build', '--load']), \
+                patch.object(images, 'installation_builder', temporary_builder), \
+                patch.object(images, 'inspect', side_effect=fake_inspect), \
+                patch.object(images, 'run', side_effect=fake_run):
+            receipt = images.build(FILES, ARCHIVE, rebuild=REBUILD)
+
+        self.assertEqual(receipt['version'], version)
+        self.assertEqual(receipt['rebuild'], REBUILD)
+        self.assertEqual(set(receipt['images']), set(images.COMPONENTS))
+        self.assertEqual(len(captured), len(images.COMPONENTS))
+        for (args, names, archive), (part, (recipe, stage)) in zip(captured, images.COMPONENTS.items()):
+            with self.subTest(part=part):
+                self.assertEqual(args[:4], ['docker', 'buildx', 'build', '--load'])
+                self.assertEqual(argument(args, '--builder'), 'test-builder')
+                self.assertEqual(argument(args, '--file'), recipe)
+                self.assertEqual(argument(args, '--tag'), images.tag(part, version, REBUILD))
+                self.assertIn('--no-cache', args)
+                parsed = labels(args)
+                self.assertEqual(parsed['org.heritage.source'], version)
+                self.assertEqual(parsed['org.heritage.component'], part)
+                self.assertEqual(parsed['org.heritage.rebuild'], REBUILD)
+                self.assertNotIn('--push', args)
+                if stage:
+                    self.assertEqual(argument(args, '--target'), stage)
+                else:
+                    self.assertNotIn('--target', args)
+                self.assertEqual(set(names), EXPECTED_CONTEXTS[part])
+                if release.ARCHIVE in EXPECTED_CONTEXTS[part]:
+                    self.assertEqual(archive, ARCHIVE)
+
+
+if __name__ == '__main__':
+    unittest.main()

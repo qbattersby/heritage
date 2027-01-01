@@ -161,7 +161,7 @@ def backup(site, *, handoff=None):
             if handoff:
                 pack(work, name, date)
                 report(name)
-                handoff()
+                handoff(name)
         finally:
             if site.cfg is previous:
                 site.resume(tuple(service for service in services if service in running))
@@ -215,13 +215,19 @@ def unpack(path, work):
         raise SystemExit('The backup is damaged or unsupported.') from None
 
 
-def restore(site, options, path, release):
+def restore(site, options, path, release, *, exact_source=None):
     check(not site.cfg and not site.folder.exists(), 'Restore requires a new installation name.')
     with tempfile.TemporaryDirectory(prefix='heritage-restore-') as folder:
         work = Path(folder)
         files = unpack(path, work)
+        if exact_source is not None:
+            check(digest(work / ARCHIVE) == exact_source,
+                  'The backup source does not match the selected release.')
         # Use the current, reviewed application. Do not run the backed-up sources.
         receipt = release()
+        if exact_source is not None:
+            check(isinstance(receipt, dict) and receipt.get('version') == exact_source,
+                  'The current source does not match the backup.')
         site.create(options, receipt, restoring=True)
         with site.stop_on_failure():
             site.compose('up', '-d', '--wait', '--wait-timeout', '120', 'db')

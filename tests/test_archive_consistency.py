@@ -81,6 +81,40 @@ class ConsistencyTests(unittest.TestCase):
         site.resume.assert_called_once_with(('app', 'api'))
         self.assertTrue(archive.is_file())
 
+    def test_handoff_receives_published_archive_then_switches_without_resuming(self):
+        site = self.running_site([PHOTO], [('./' + PHOTO, tarfile.REGTYPE)])
+        events = []
+
+        def handoff(name):
+            events.append(('handoff', name))
+            self.assertEqual(name.parent, self.root / 'backups')
+            site.compose.assert_any_call('stop', 'app', 'api', 'backup')
+            site.resume.assert_not_called()
+            with tempfile.TemporaryDirectory() as staging:
+                self.assertEqual(archives.unpack(name, Path(staging)), {PHOTO: len(DATA)})
+            site.cfg = {'restoring': True}
+
+        with patch.object(archives, 'report', side_effect=lambda name: events.append(('report', name))):
+            archive = archives.backup(site, handoff=handoff)
+        self.assertEqual(events, [('report', archive), ('handoff', archive)])
+        self.assertTrue(archive.is_file())
+        site.resume.assert_not_called()
+        self.assertEqual(list((self.root / 'backups').iterdir()), [archive])
+
+    def test_handoff_failure_resumes_old_services_and_keeps_published_archive(self):
+        site = self.running_site([PHOTO], [('./' + PHOTO, tarfile.REGTYPE)])
+        handoff = Mock(side_effect=RuntimeError('handoff failed'))
+        with patch.object(archives, 'report'):
+            with self.assertRaisesRegex(RuntimeError, 'handoff failed'):
+                archives.backup(site, handoff=handoff)
+        handoff.assert_called_once()
+        site.compose.assert_any_call('stop', 'app', 'api', 'backup')
+        site.resume.assert_called_once_with(('app', 'api', 'backup'))
+        name = handoff.call_args.args[0]
+        with tempfile.TemporaryDirectory() as staging:
+            self.assertEqual(archives.unpack(name, Path(staging)), {PHOTO: len(DATA)})
+        self.assertEqual(list((self.root / 'backups').iterdir()), [name])
+
     def test_missing_file_never_publishes_or_switches_release(self):
         for switching, worker in ((False, True), (True, False), (True, True)):
             with self.subTest(switching=switching, worker=worker):
