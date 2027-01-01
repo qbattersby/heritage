@@ -136,6 +136,11 @@ def draft():
     p._need(fresh["id"] == release["id"],
             "The draft release identifier changed during upload.")
     p._verify_assets(p._release_assets(fresh), expected)
+    output = os.environ.get("GITHUB_OUTPUT")
+    p._need(type(output) is str and bool(output),
+            "The reviewed draft receipt output is unavailable.")
+    with open(output, "a", encoding="utf-8") as handle:
+        handle.write(f"receipt={fresh['id']}-{ASSETS_SHA256}\n")
     print("Draft release assets uploaded and verified.")
 
 
@@ -143,9 +148,10 @@ def version():
     p._require_token()
     guard()
     lock = load_lock()
-    expected = _expected(lock)
-    release = _reviewed(p._releases(), draft=True)
-    p._verify_assets(p._release_assets(release), expected)
+    _expected(lock)
+    p._need(os.environ.get("REVIEWED_DRAFT_RECEIPT")
+            == f"{RELEASE_ID}-{ASSETS_SHA256}",
+            "The reviewed draft receipt does not match this recovery.")
     bare = lock["tag"][1:]
     for part in image_lock.COMPONENTS:
         image = lock["images"][part]

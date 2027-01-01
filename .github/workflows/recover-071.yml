@@ -46,6 +46,8 @@ jobs:
     environment: recover-071
     permissions:
       contents: write
+    outputs:
+      receipt: ${{ steps.draft-release.outputs.receipt }}
     steps:
       - *checkout
       - &download
@@ -54,6 +56,7 @@ jobs:
           name: verified-071
           path: out
       - name: Draft recovery release
+        id: draft-release
         env:
           GH_TOKEN: ${{ github.token }}
         run: python3 scripts/recover_071.py draft
@@ -82,6 +85,7 @@ jobs:
       - name: Tag recovery version images
         env:
           GH_TOKEN: ${{ github.token }}
+          REVIEWED_DRAFT_RECEIPT: ${{ needs.draft.outputs.receipt }}
         run: python3 scripts/recover_071.py version
 
   publish:

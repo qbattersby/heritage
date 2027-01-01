@@ -13,6 +13,7 @@ from unittest.mock import patch
 import zipfile
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
+import recover_071 as recovery
 import recover_inputs as inputs
 import release_publish as p
 import test_image_lock
@@ -22,7 +23,6 @@ COMMIT = "710d408c2d2ef729f3ddefc6847567e480362957"
 
 class RecoveryGuards(unittest.TestCase):
     def test_wrong_context_stops_every_phase_before_network(self):
-        import recover_071 as recovery
         context = dict(GITHUB_REPOSITORY="qbattersby/heritage", GITHUB_ACTOR="qbattersby",
                        GITHUB_TRIGGERING_ACTOR="qbattersby", GITHUB_EVENT_NAME="workflow_dispatch",
                        GITHUB_REF="refs/heads/main", GITHUB_SHA="a" * 40, GH_TOKEN="offline")
@@ -34,6 +34,55 @@ class RecoveryGuards(unittest.TestCase):
                             os.environ, {**context, key: "invalid"}, clear=True):
                         with self.assertRaises(SystemExit):
                             recovery.main([phase])
+
+
+class DraftReceipt(unittest.TestCase):
+    def setUp(self):
+        self.lock = test_image_lock.make_lock("v0.7.1")
+        self.receipt = "506805223-" + recovery.ASSETS_SHA256
+        for context in (patch.dict(os.environ, {"GH_TOKEN": "offline"}, clear=True),
+                        patch.object(recovery, "guard"),
+                        patch.object(recovery, "load_lock", return_value=self.lock),
+                        patch.object(p, "_run", side_effect=AssertionError("external call"))):
+            context.start()
+            self.addCleanup(context.stop)
+
+    def test_missing_or_wrong_receipt_blocks_registry(self):
+        with patch.object(recovery, "_expected") as expected:
+            for value in (None, "0-" + recovery.ASSETS_SHA256, "506805223-bad"):
+                with self.subTest(value=value), patch.dict(
+                        os.environ, {} if value is None else {"REVIEWED_DRAFT_RECEIPT": value}):
+                    with self.assertRaises(SystemExit):
+                        recovery.version()
+                    expected.assert_called_once_with(self.lock)
+                    expected.reset_mock()
+
+    def test_version_uses_local_assets_and_receipt_without_draft_reads(self):
+        os.environ["REVIEWED_DRAFT_RECEIPT"] = self.receipt
+        indexes = {i["repository"]: i["index"] for i in self.lock["images"].values()}
+        with patch.object(recovery, "_expected") as expected, \
+                patch.object(p, "_remote_index") as check, \
+                patch.object(p, "_remote_version", side_effect=lambda repo, tag: indexes[repo]):
+            recovery.version()
+        expected.assert_called_once_with(self.lock)
+        self.assertEqual(check.call_count, 5)
+
+    def test_only_verified_fresh_draft_emits_receipt(self):
+        release = {"id": 506805223}
+        assets = [{"name": "archive", "digest": "sha256:abc"}]
+        with tempfile.TemporaryDirectory(dir=".") as root, \
+                patch.object(recovery, "_expected", return_value={"archive": ("path", "abc")}), \
+                patch.object(recovery, "_reviewed", return_value=release), \
+                patch.object(p, "_releases", return_value=[release]), \
+                patch.object(p, "_release_assets", side_effect=[assets, [], assets, assets]):
+            output = Path(root) / "output"
+            output.touch()
+            os.environ["GITHUB_OUTPUT"] = str(output)
+            with self.assertRaises(SystemExit):
+                recovery.draft()
+            self.assertEqual(output.read_text(), "")
+            recovery.draft()
+            self.assertEqual(output.read_text(), f"receipt={self.receipt}\n")
 
 
 class RecoveryInputs(unittest.TestCase):
