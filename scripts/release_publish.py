@@ -177,6 +177,10 @@ def stage():
         indexes[part] = folder
     for part in image_lock.COMPONENTS:
         image = lock["images"][part]
+        _need(check_version(image["repository"], bare, image["index"]),
+              f"A conflicting or unreadable remote {bare} tag exists for {part}.")
+    for part in image_lock.COMPONENTS:
+        image = lock["images"][part]
         repository, index = image["repository"], image["index"]
         process = _run(["crane", "push", "--index", str(indexes[part]), repository + "@" + index])
         _need(process.returncode == 0, f"Could not push the {part} index.")

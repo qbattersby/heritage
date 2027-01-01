@@ -281,6 +281,7 @@ def build_release(arch):
     sums = _regular(out_dir / "SHA256SUMS", "SHA256SUMS")
     _verify_archive(archive, files)
     _verify_sums(name, sums, archive)
+    release_scan.scan_source(files)
     source = sha256(archive).hexdigest()
     _native(arch)
     _preflight_indexes(_pinned_images(files))

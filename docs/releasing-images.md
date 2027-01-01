@@ -6,7 +6,14 @@ Dispatch the workflow on the exact protected stable tag ref `vMAJOR.MINOR.PATCH`
 
 ## Current publication block
 
-The recorded rehearsal found existing HIGH/CRITICAL findings in all five components (`db`, `backup`, `api`, `migrate`, `app`). Publication is currently blocked until every finding is fixed and the components are rescanned clean. Never bypass the gate through severity changes, exclusions, ignore files, allowlists or secret suppression. After any fix or workflow change, rerun the actual native rehearsal from a fresh run on both architectures before requesting release approval; earlier, local or simulated results do not count.
+Local rehearsal evidence (Linux ARM64 and emulated AMD64, Trivy 0.77.0 database dated 2026-12-31) recorded the four non-database images clean of High/Critical findings and secrets on both architectures. The database image remains blocked with 79 High and 1 Critical package findings across 27 unique advisories; no fixed versions are listed and the Critical finding is libxml2 CVE-2026-6653. This is point-in-time local evidence, not a release pass; the strict gate remains, with no waivers, exclusions, ignore files, allowlists or severity suppression. Fix findings, rescan clean and rerun the actual native rehearsal on both architectures before relying on it.
+
+## Image hardening in the recipes
+
+- **Database (`db`)**: pinned Debian `postgres:18.7-trixie` replaces gosu with the exact `exec setpriv --reuid=postgres --regid=postgres --init-groups -- "$BASH_SOURCE" "$@"` and removes gosu. It also runs `apt-get purge -y --auto-remove gnupg dirmngr` without `apt-get update`.
+- **Backup (`backup`)**: stateless pinned `postgres:18.7-alpine3.24` keeps matching 18.7 tools, Python, `py3-psycopg` and `USER 1000:1000`. It removes and asserts no gosu and keeps the `0700` `/backups` directory.
+- **API and migration (`api`, `migrate`)**: pinned `node:22-alpine3.24` uses signed apk for `openssl` and `ca-certificates`; only final stages inherit `stripped-node`, which drops npm/npx. Build stages keep npm/pnpm and final stages keep `USER node` without compiler packages.
+- **App (`app`)**: root is used only during build to remove pinned nginx and the geoip, image-filter, njs and xslt modules, upgrade packages, install `nginx>=1.30.9` and preserve `/etc/nginx/nginx.conf`. It returns to `USER 101:101`, runs `nginx -t` and keeps the existing UID 101 runtime protections.
 
 ## Before dispatch
 

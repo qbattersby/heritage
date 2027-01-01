@@ -4,7 +4,7 @@ import hashlib
 import hmac
 import json
 import os
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 import platform
 import re
 import shutil
@@ -39,6 +39,18 @@ DIGEST = re.compile(r"sha256:[0-9a-f]{64}")
 def _require(condition, message):
     if not condition:
         raise SystemExit(message)
+
+
+def _isolated_env():
+    return {key: value for key, value in os.environ.items()
+            if not key.upper().startswith("TRIVY_")}
+
+
+def _trivy_binary():
+    trivy = shutil.which("trivy")
+    _require(isinstance(trivy, str) and trivy,
+             "Install the pinned Trivy binary before scanning.")
+    return os.path.abspath(trivy)
 
 
 class _HTTPSOnly(urllib.request.HTTPRedirectHandler):
@@ -95,8 +107,15 @@ def install(tool):
     return target
 
 
+def _reject_errors(container, message):
+    for key, value in container.items():
+        if isinstance(key, str) and "error" in key.lower() and value:
+            raise SystemExit(message)
+
+
 def _check_findings(report):
     _require(isinstance(report, dict), "Invalid Trivy report.")
+    _reject_errors(report, "Trivy report contains an error indicator.")
     _require(report.get("SchemaVersion") == 2, "Unsupported Trivy report schema version.")
     results = report.get("Results")
     if results is None:
@@ -104,6 +123,7 @@ def _check_findings(report):
     _require(isinstance(results, list), "Invalid Trivy results.")
     for result in results:
         _require(isinstance(result, dict), "Invalid Trivy result.")
+        _reject_errors(result, "Trivy result contains an error indicator.")
         secrets = result.get("Secrets")
         _require(secrets is None or isinstance(secrets, list), "Invalid Trivy secrets.")
         _require(not secrets, "Trivy found secrets.")
@@ -164,9 +184,9 @@ def _fresh_db(cache):
     _require(timedelta(0) <= datetime.now(timezone.utc) - stamp <= timedelta(hours=48), "Trivy database is stale.")
 
 
-def _run(command, label):
+def _run(command, label, cwd=None, env=None):
     try:
-        subprocess.run(command, check=True, capture_output=True)
+        subprocess.run(command, check=True, capture_output=True, cwd=cwd, env=env)
     except (OSError, subprocess.SubprocessError):
         raise SystemExit(f"{label} failed.") from None
 
@@ -176,6 +196,49 @@ def _load_json(path, message):
         return json.loads(path.read_text(encoding="utf-8"))
     except (OSError, ValueError):
         raise SystemExit(message) from None
+
+
+def _write_snapshot(directory, files):
+    for name, data in files.items():
+        _require(isinstance(name, str) and isinstance(data, (bytes, bytearray)),
+                 "Invalid release source snapshot entry.")
+        relative = PurePosixPath(name)
+        _require(str(relative) == name and relative.parts and not relative.is_absolute()
+                 and ".." not in relative.parts,
+                 "Unsafe path in the release source snapshot.")
+        target = directory.joinpath(*relative.parts)
+        parent = directory
+        for part in relative.parts[:-1]:
+            parent = parent / part
+            _require(not parent.is_symlink(), "Refusing a linked release source path.")
+            if not parent.exists():
+                parent.mkdir(mode=0o700)
+            _require(parent.is_dir() and not parent.is_symlink(),
+                     "Invalid release source directory.")
+        _require(not target.is_symlink() and not target.exists(),
+                 "Duplicate or linked release source file.")
+        target.write_bytes(bytes(data))
+        target.chmod(0o644)
+
+
+def scan_source(files):
+    """Fail closed on secrets in the uncompressed release source snapshot."""
+    _require(isinstance(files, dict) and files, "The release source snapshot is empty.")
+    trivy = _trivy_binary()
+    env = _isolated_env()
+    with tempfile.TemporaryDirectory(prefix="heritage-release-source-") as directory:
+        temp = Path(os.path.abspath(directory))
+        work = temp / "work"
+        work.mkdir(mode=0o700)
+        source = temp / "source"
+        source.mkdir(mode=0o700)
+        _write_snapshot(source, files)
+        cache = temp / "cache"
+        cache.mkdir(mode=0o700)
+        _run([trivy, "fs", "--quiet", "--disable-telemetry", "--cache-dir", str(cache),
+              "--scanners", "secret", "--exit-code", "1", str(source)],
+             "Trivy release source secret scan", cwd=str(work), env=env)
+    print("Scanned release source snapshot: no secrets.")
 
 
 def _verify_info(info, part, arch, manifest_digest):
@@ -326,8 +389,8 @@ def scan(part, arch, ref, workspace, manifest_digest, config_digest):
         _require(lock.is_file() and not lock.is_symlink(), "The workspace is missing its pnpm lockfile.")
         lock_bytes = lock.read_bytes()
         _require(lock_bytes, "The pnpm lockfile is empty.")
-    trivy = shutil.which("trivy")
-    _require(trivy is not None, "Install the pinned Trivy binary before scanning.")
+    trivy = _trivy_binary()
+    env = _isolated_env()
     import release_build
     info = pulled_images._inspect(ref)
     _require(info is not None, "The local Heritage image is missing.")
@@ -337,14 +400,17 @@ def scan(part, arch, ref, workspace, manifest_digest, config_digest):
     if observed_manifest:
         allowed_ids.add(manifest_digest)
     with tempfile.TemporaryDirectory(prefix="heritage-release-scan-") as directory:
-        temp = Path(directory)
+        temp = Path(os.path.abspath(directory))
+        work = temp / "work"
+        work.mkdir(mode=0o700)
         cache = temp / "cache"
         cache.mkdir(mode=0o700)
         image = [trivy, "image", "--quiet", "--disable-telemetry", "--image-src", "docker",
                  "--cache-dir", str(cache)]
         report_path = temp / "report.json"
         _run([*image, "--scanners", "vuln,secret", "--list-all-pkgs", "--exit-code", "0",
-              "--format", "json", "--output", str(report_path), ref], f"Trivy scan of {part}")
+              "--format", "json", "--output", str(report_path), ref], f"Trivy scan of {part}",
+             cwd=str(work), env=env)
         _fresh_db(cache)
         report = _load_json(report_path, "Trivy did not produce a valid JSON scan report.")
         metadata = report.get("Metadata") if isinstance(report, dict) else None
@@ -354,18 +420,18 @@ def scan(part, arch, ref, workspace, manifest_digest, config_digest):
         check_report(report, reported_id, arch)
         sbom_path = temp / "image.spdx.json"
         _run([*image, "--scanners", "vuln", "--format", "spdx-json", "--output", str(sbom_path), ref],
-             f"Trivy image SBOM for {part}")
+             f"Trivy image SBOM for {part}", cwd=str(work), env=env)
         document = _load_json(sbom_path, "Trivy did not produce a valid JSON SBOM.")
         _validate_spdx(document)
         if part in BUILD_PARTS:
             lock_dir = temp / "lock"
-            lock_dir.mkdir()
+            lock_dir.mkdir(mode=0o700)
             (lock_dir / "pnpm-lock.yaml").write_bytes(lock_bytes)
             lock_report_path = temp / "lock.json"
             _run([trivy, "fs", "--quiet", "--disable-telemetry", "--cache-dir", str(cache),
                   "--scanners", "vuln,secret", "--list-all-pkgs", "--include-dev-deps",
                   "--exit-code", "0", "--format", "json", "--output", str(lock_report_path),
-                  str(lock_dir)], f"Trivy pnpm lockfile scan for {part}")
+                  str(lock_dir)], f"Trivy pnpm lockfile scan for {part}", cwd=str(work), env=env)
             _merge_build(document, _npm_packages(
                 _load_json(lock_report_path, "Trivy did not produce a valid pnpm lockfile report.")))
         final = pulled_images._inspect(ref)

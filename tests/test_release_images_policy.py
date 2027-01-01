@@ -22,6 +22,14 @@ def record(tag, **changes):
                  'target_commitish': COMMIT, 'assets': []}, **changes)
 
 
+class _IndexFile:
+    def __init__(self, path):
+        self.part = Path(path).parent.name
+
+    def read_bytes(self):
+        return b'index-' + self.part.encode()
+
+
 class NewestTests(unittest.TestCase):
     def test_numeric_stable(self):
         for tag, other, expected in (
@@ -132,6 +140,47 @@ class ReleaseGuardTests(unittest.TestCase):
                     release_publish.os.environ, self.base_env(**change), clear=True):
                 with self.assertRaises(SystemExit):
                     release_publish._context(require_release=False)
+
+
+class StagePreflightTests(unittest.TestCase):
+    def stage_calls(self, fifth_result):
+        lock = test_image_lock.make_lock()
+        bare = lock['tag'][1:]
+        parts = image_lock.COMPONENTS
+        calls = []
+
+        def run(args, **_kwargs):
+            calls.append(list(args))
+            if args[1] != 'digest':
+                raise AssertionError('stage pushed before version preflight completed')
+            part = args[2].rsplit(':', 1)[0].rsplit('-', 1)[1]
+            if part == parts[-1]:
+                return fifth_result(args)
+            return CompletedProcess(
+                args, 1, stdout='', stderr='MANIFEST_UNKNOWN: manifest unknown\n')
+
+        with patch.object(release_publish, '_context', return_value=(TAG, COMMIT)), \
+                patch.object(release_publish, '_load_lock', return_value=lock), \
+                patch.object(release_publish, '_dir',
+                             side_effect=lambda path, label: Path(path)), \
+                patch.object(release_publish, '_file',
+                             side_effect=lambda path, label: _IndexFile(path)), \
+                patch.object(release_publish.subprocess, 'run', side_effect=run) as process:
+            with self.assertRaises(SystemExit):
+                release_publish.stage()
+            self.assertEqual(process.call_count, len(parts))
+        self.assertFalse(any('push' in call for call in calls))
+        self.assertEqual(calls, [
+            ['crane', 'digest', lock['images'][part]['repository'] + ':' + bare]
+            for part in parts])
+
+    def test_conflicting_fifth_version_tag_prevents_all_stage_pushes(self):
+        self.stage_calls(lambda args: CompletedProcess(
+            args, 0, stdout='sha256:' + 'b' * 64 + '\n', stderr=''))
+
+    def test_unknown_auth_error_on_fifth_version_check_prevents_pushes(self):
+        self.stage_calls(lambda args: CompletedProcess(
+            args, 1, stdout='', stderr='denied: requested access to the resource is denied\n'))
 
 
 class AttestTests(unittest.TestCase):

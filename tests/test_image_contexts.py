@@ -13,6 +13,7 @@ from unittest.mock import patch
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'scripts'))
 import images
 import release
+import release_build
 
 VERSION = 'a' * 64
 REBUILD = 'b' * 32
@@ -300,6 +301,73 @@ class ImageContextTests(unittest.TestCase):
                 self.assertEqual(set(names), EXPECTED_CONTEXTS[part])
                 if release.ARCHIVE in EXPECTED_CONTEXTS[part]:
                     self.assertEqual(archive, ARCHIVE)
+
+    def test_real_source_and_pins_fit_filtered_contexts(self):
+        files = release.snapshot()
+        pins = release_build._pinned_images(files)
+        self.assertTrue(pins and all('@sha256:' in ref for ref in pins))
+        with tempfile.TemporaryDirectory() as directory:
+            work = Path(directory) / 'context'
+            release.workspace(work, files, release.source(files))
+            for part, (recipe, _stage) in images.COMPONENTS.items():
+                with images.context_stream(work, part) as stream, tarfile.open(
+                        fileobj=stream, mode='r:gz') as tar:
+                    self.assertIn(recipe, {m.name for m in tar.getmembers() if m.isfile()})
+
+
+class DockerfileHardeningTests(unittest.TestCase):
+    def test_database_and_backup_drop_gosu_with_runtime_tools(self):
+        db = (Path(__file__).resolve().parents[1] / 'deploy/Dockerfile').read_text()
+        self.assertIn('FROM postgres:18.7-trixie@sha256:', db)
+        self.assertIn('exec setpriv --reuid=postgres --regid=postgres --init-groups -- '
+                      '"$BASH_SOURCE" "$@"', db)
+        self.assertIn('/usr/local/bin/gosu', db)
+        self.assertIn('apt-get purge -y --auto-remove gnupg dirmngr', db)
+        for text in ('dpkg --purge', 'apt-get update'):
+            self.assertNotIn(text, db)
+        backup = (Path(__file__).resolve().parents[1] / 'deploy/backup.Dockerfile').read_text()
+        self.assertIn('postgres:18.7-alpine3.24@sha256:', backup)
+        for text in ('apk upgrade --no-cache', 'apk add --no-cache python3 py3-psycopg', 'rm ',
+                     'test ! -e /usr/local/bin/gosu', 'USER 1000:1000', 'import psycopg',
+                     '/backups', '0700'):
+            self.assertIn(text, backup)
+        for text in ('apt-get', 'dpkg'):
+            self.assertNotIn(text, backup)
+
+    def test_api_alpine_npm_removal_and_musl_runtime(self):
+        api = (Path(__file__).resolve().parents[1] /
+               'application/apps/heritage-api/Dockerfile').read_text()
+        for text in ('FROM node:22-alpine3.24@sha256:', 'apk upgrade --no-cache',
+                     'apk add --no-cache openssl ca-certificates'):
+            self.assertIn(text, api)
+        for text in ('bookworm', 'apt-get', 'dpkg'):
+            self.assertNotIn(text, api)
+        before, stripped = api.split('AS stripped-node', 1)
+        stripped, finals = stripped.split('FROM stripped-node AS migrate', 1)
+        for target in ('/usr/local/lib/node_modules/npm', '/usr/local/bin/npm',
+                       '/usr/local/bin/npx'):
+            self.assertNotIn(target, before)
+        self.assertIn('rm -rf /usr/local/lib/node_modules/npm /usr/local/bin/npm '
+                      '/usr/local/bin/npx', stripped)
+        self.assertIn('FROM stripped-node AS runtime', finals)
+        self.assertEqual(finals.count('USER node'), 2)
+        self.assertNotIn('build-base', finals)
+
+    def test_app_final_nginx_and_unprivileged_check(self):
+        app = (Path(__file__).resolve().parents[1] /
+               'application/apps/heritage-app/Dockerfile').read_text()
+        del_line, = [line for line in app.splitlines() if 'apk del' in line]
+        self.assertIn('--no-network', del_line)
+        self.assertTrue({'nginx-module-geoip', 'nginx-module-image-filter', 'nginx-module-njs',
+                         'nginx-module-xslt', 'nginx'} <= set(del_line.split()))
+        for text in ('USER root', 'apk upgrade --no-cache', "apk add --no-cache 'nginx>=1.30.9'",
+                     'cp /etc/nginx/nginx.conf /tmp/', '/etc/nginx/nginx.conf.apk-new',
+                     '/etc/nginx/conf.d/default.conf', '/dev/stdout', '/dev/stderr', '/tmp/'):
+            self.assertIn(text, app)
+        self.assertNotIn('--allow-untrusted', app)
+        self.assertLess(max(app.index('USER 101:101'),
+                            app.index('/etc/nginx/conf.d/default.conf')),
+                        app.index('nginx -t'))
 
 
 if __name__ == '__main__':

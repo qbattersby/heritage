@@ -43,7 +43,10 @@ def subjects(lock):
 
 
 def spdx(path):
-    document = json.loads(Path(path).read_bytes())
+    try:
+        document = json.loads(Path(path).read_bytes())
+    except (OSError, ValueError):
+        raise SystemExit(f"Invalid SPDX SBOM: {path}") from None
     if not (type(document) is dict and type(document.get("spdxVersion")) is str
             and document["spdxVersion"].startswith("SPDX-")
             and type(document.get("packages")) is list and document["packages"]):
@@ -51,10 +54,69 @@ def spdx(path):
     return document
 
 
+def _sbom(lock, part, platform, path):
+    """Return a locked image's SPDX SBOM, rejecting a missing or mismatched image package."""
+    document = spdx(path)
+    label = f"SPDX SBOM {path} for {part} {platform}"
+    packages = document["packages"]
+    if (document.get("SPDXID") != "SPDXRef-DOCUMENT"
+            or any(type(package) is not dict or type(package.get("SPDXID")) is not str
+                   or not package["SPDXID"] for package in packages)):
+        raise SystemExit(f"Invalid image SBOM: {path}")
+    containers = [package for package in packages
+                  if package.get("primaryPackagePurpose") == "CONTAINER"]
+    if len(containers) != 1:
+        raise SystemExit(f"{label} does not have exactly one container package.")
+    container = containers[0]
+    container_id = container["SPDXID"]
+    if sum(1 for package in packages if package["SPDXID"] == container_id) != 1:
+        raise SystemExit(f"{label} has an ambiguous container package ID.")
+    relationships = document.get("relationships")
+    if type(relationships) is not list:
+        raise SystemExit(f"{label} has no relationships.")
+    describes = []
+    for relationship in relationships:
+        if (type(relationship) is not dict
+                or any(type(relationship.get(field)) is not str or not relationship[field]
+                       for field in ("spdxElementId", "relationshipType", "relatedSpdxElement"))):
+            raise SystemExit(f"{label} has an invalid relationship.")
+        if (relationship["spdxElementId"] == "SPDXRef-DOCUMENT"
+                and relationship["relationshipType"] == "DESCRIBES"):
+            describes.append(relationship["relatedSpdxElement"])
+    if describes != [container_id]:
+        raise SystemExit(f"{label} does not describe exactly its container package.")
+    annotations = container.get("annotations")
+    if type(annotations) is not list:
+        raise SystemExit(f"{label} has no container annotations.")
+    comments = []
+    for annotation in annotations:
+        if type(annotation) is not dict or type(annotation.get("comment")) is not str:
+            raise SystemExit(f"{label} has an invalid container annotation.")
+        comments.append(annotation["comment"])
+    digests = lock["images"][part]["platforms"][platform]
+    image_ids = [comment for comment in comments if comment.startswith("ImageID:")]
+    components = [comment for comment in comments
+                  if comment.startswith("Labels:org.heritage.component:")]
+    sources = [comment for comment in comments
+               if comment.startswith("Labels:org.heritage.source:")]
+    if (len(image_ids) != 1
+            or image_ids[0] not in (f"ImageID: {digests['config']}",
+                                    f"ImageID: {digests['manifest']}")):
+        raise SystemExit(f"{label} does not match the locked image ID.")
+    if components != [f"Labels:org.heritage.component: {part}"]:
+        raise SystemExit(f"{label} does not match the locked component.")
+    if sources != [f"Labels:org.heritage.source: {lock['archive']['sha256']}"]:
+        raise SystemExit(f"{label} does not match the locked source.")
+    return document
+
+
 def matrix():
-    entries = subjects(release_oci.load_lock())
-    for path in sorted({item["sbom"] for item in entries if item["sbom"]}):
-        spdx(path)
+    lock = release_oci.load_lock()
+    entries = subjects(lock)
+    for part in image_lock.COMPONENTS:
+        for platform in image_lock.PLATFORMS:
+            arch = platform.split("/", 1)[1]
+            _sbom(lock, part, platform, f"out/{arch}/{part}.spdx.json")
     destination = os.environ.get("GITHUB_OUTPUT")
     if not destination:
         raise SystemExit("GITHUB_OUTPUT is not set.")
@@ -81,6 +143,16 @@ def verify(identifier, bundle_path):
     entry = next((item for item in subjects(lock) if item["id"] == identifier), None)
     if entry is None:
         raise SystemExit(f"Unknown subject: {identifier}")
+    document = None
+    if entry["sbom"]:
+        matches = [(part, platform) for part in image_lock.COMPONENTS
+                   for platform in image_lock.PLATFORMS
+                   if lock["images"][part]["repository"] == entry["name"]
+                   and lock["images"][part]["platforms"][platform]["manifest"] == entry["digest"]
+                   and f"out/{platform.split('/', 1)[1]}/{part}.spdx.json" == entry["sbom"]]
+        if len(matches) != 1:
+            raise SystemExit(f"Ambiguous SBOM subject: {identifier}")
+        document = _sbom(lock, matches[0][0], matches[0][1], entry["sbom"])
     predicate = SBOM_PREDICATE if entry["sbom"] else PROVENANCE_PREDICATE
     target = f"oci://{entry['name']}@{entry['digest']}" if entry["name"] else entry["path"]
     command = ["gh", "attestation", "verify", target,
@@ -109,7 +181,7 @@ def verify(identifier, bundle_path):
         name_ok = name in (entry["path"], Path(entry["path"]).name)
     if (type(digest) is not dict or digest.get("sha256") != expected or not name_ok):
         raise SystemExit(f"Signed subject for {identifier} does not match.")
-    if entry["sbom"] and statement.get("predicate") != spdx(entry["sbom"]):
+    if entry["sbom"] and statement.get("predicate") != document:
         raise SystemExit(f"Signed SBOM predicate for {identifier} does not match.")
     destination = Path("out/bundles") / f"{entry['id']}.jsonl"
     destination.parent.mkdir(parents=True, exist_ok=True)
