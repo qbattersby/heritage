@@ -153,6 +153,7 @@ heirloom/apps/heirloom-app/.gitignore
 heirloom/apps/heirloom-app/Dockerfile
 heirloom/apps/heirloom-app/codegen.ts
 heirloom/apps/heirloom-app/index.html
+heirloom/apps/heirloom-app/local-entry.sh
 heirloom/apps/heirloom-app/nginx.conf
 heirloom/apps/heirloom-app/package.json
 heirloom/apps/heirloom-app/public/apple-touch-icon.png

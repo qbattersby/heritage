@@ -96,8 +96,10 @@ Run each command in order. Wait for it to finish before continuing.
 **Using a home server without a browser?** On your own computer, open a separate terminal and replace `user@server` with your usual SSH destination. This forwards your local port to the server’s private port while the SSH connection stays open. Both ports must match the port chosen for Heritage. If you already use port 4387 locally, [configure HTTPS](#share-over-https) or choose a different free port on both computers during installation.
 
 ```sh
-ssh -N -L 127.0.0.1:4387:127.0.0.1:4387 user@server
+ssh -o ExitOnForwardFailure=yes -N -L 127.0.0.1:4387:127.0.0.1:4387 user@server
 ```
+
+Leave the tunnel open. A quiet terminal is normal. The `127.0.0.1` addresses belong in the SSH command. In your browser, use **`http://localhost:4387/signup`** or the exact address printed by `status` for a different port.
 
 Run the following command in your **original host terminal**. Keep the code out of chats and screenshots.
 
@@ -196,7 +198,7 @@ Both invitations and passkeys are enabled by default. Choose one action on a run
 
 A settings change makes a backup, briefly pauses the service, signs everyone out and invalidates invitation links. Run `./heritage status` afterward to check the active options. Disabling invitations preserves existing access. Disabling passkeys preserves registrations and leaves password sign-in available. A change of hostname requires password sign-in and a new passkey for that hostname. [How passkeys work](https://developer.mozilla.org/en-US/docs/Web/API/Web_Authentication_API).
 
-To return to one-computer use, remove the public proxy route and run `./heritage configure --mode local`. Local sites use `localhost`. Typing the numerical IP address or a different hostname will fail the host check.
+To return to one-computer use, remove the public proxy route and run `./heritage configure --mode local`. Use the `localhost` address printed by `status` for sign-in and passkeys. The API accepts only the configured hostname and port.
 
 ## Recover an account
 
@@ -289,6 +291,7 @@ Run `./heritage status` from the original installation folder on the host. Add `
 | Permission denied or a private folder warning | Use the original account on a filesystem supporting Unix permissions. For a new site, extract the verified archive in your home folder. Avoid opening access to `.local/` or the Docker socket. |
 | A remote engine or changed storage is reported | Check `docker context show` and select the original local engine. Preserve all volumes. Do not bypass the identity check or create replacements. |
 | Port already in use | For a new site, try `./heritage start --port 4388`. On a running site, use `./heritage configure --port 4388`. If stopped, free the original port and start the site first. |
+| “Could not check the setup status” over SSH | Keep the tunnel open and open the exact `localhost` address from `./heritage status` in your browser. On v0.6.0, changing `127.0.0.1` to `localhost` is enough if the port matches and the services are ready. You can finish setup without reinstalling or updating. |
 | Setup code unavailable | Use an interactive terminal on the host. Check the instance and `status`. If already claimed, sign in or [recover the account](#recover-an-account). |
 | Page unavailable or sign-in rejected | Use the exact address and port from `status`. On another device check DNS, VPN, certificate and proxy headers. For a missing service, run `./heritage start` on the original instance. |
 | A collected backup is older than expected | Wait for a new **Last successful backup** time, then run `./heritage collect` again. Check available space and the backup worker in `status`. |

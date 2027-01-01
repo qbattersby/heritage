@@ -96,8 +96,10 @@ La commande `check` vérifie les fichiers de la version et les outils. La comman
 **Votre serveur à domicile n’a pas de navigateur ?** Sur votre ordinateur personnel, ouvrez un autre terminal et remplacez `user@server` par votre destination SSH habituelle. Le tunnel relie le port local au port privé du serveur tant que la connexion SSH reste ouverte. Utilisez le port choisi pour Heritage aux deux extrémités. Si votre ordinateur utilise déjà le port 4387, [configurez HTTPS](#partager-par-https) ou choisissez à l’installation un autre port libre sur les deux ordinateurs.
 
 ```sh
-ssh -N -L 127.0.0.1:4387:127.0.0.1:4387 user@server
+ssh -o ExitOnForwardFailure=yes -N -L 127.0.0.1:4387:127.0.0.1:4387 user@server
 ```
+
+Gardez le tunnel ouvert. Il est normal que le terminal reste silencieux. Les adresses `127.0.0.1` servent à la commande SSH. Dans le navigateur, utilisez **`http://localhost:4387/signup`** ou l’adresse exacte indiquée par `status` si vous avez choisi un autre port.
 
 Revenez au **terminal d’origine sur l’hôte**. Exécutez la commande suivante. Gardez le code confidentiel et évitez de l’inclure dans vos messages ou captures d’écran.
 
@@ -196,7 +198,7 @@ Les invitations et les clés d’accès sont activées par défaut. Sur un site 
 
 La modification crée une sauvegarde, interrompt brièvement le service, déconnecte les utilisateurs et invalide les liens d’invitation. Vérifiez les options actives avec `./heritage status`. La suspension des invitations conserve les accès déjà accordés. Celle des clés d’accès conserve les clés enregistrées et la connexion par mot de passe. Après un changement de nom d’hôte, connectez-vous avec votre mot de passe et enregistrez une nouvelle clé pour ce nom. [Fonctionnement des clés d’accès](https://developer.mozilla.org/fr/docs/Web/API/Web_Authentication_API).
 
-Pour revenir à un usage sur un seul ordinateur, supprimez la route publique du mandataire et exécutez `./heritage configure --mode local`. Utilisez `localhost`. Une adresse IP numérique ou un autre nom d’hôte échouera à la vérification.
+Pour revenir à un usage sur un seul ordinateur, supprimez la route publique du mandataire et exécutez `./heritage configure --mode local`. Pour vous connecter et utiliser vos clés d’accès, ouvrez l’adresse `localhost` indiquée par `status`. L’API accepte uniquement le nom d’hôte et le port configurés.
 
 ## Récupérer un compte
 
@@ -289,6 +291,7 @@ Sur l’hôte, exécutez `./heritage status` depuis le dossier d’installation 
 | Accès refusé ou avertissement concernant un dossier privé | Utilisez le compte d’origine sur un système de fichiers compatible avec les permissions Unix. Pour un nouveau site, extrayez l’archive vérifiée dans votre dossier personnel. Gardez les accès à `.local/` et à la socket Docker restreints. |
 | Moteur distant ou changement de volumes détecté | Vérifiez `docker context show` et sélectionnez le moteur local d’origine. Gardez tous les volumes. Ne contournez pas le contrôle d’identité en créant des volumes de remplacement. |
 | Port déjà occupé | Pour un nouveau site, essayez `./heritage start --port 4388`. Pour un site en marche, utilisez `./heritage configure --port 4388`. Si le site est arrêté, libérez son port d’origine et démarrez-le avant de le modifier. |
+| « Impossible de vérifier l’état de l’installation » par SSH | Gardez le tunnel ouvert et ouvrez dans votre navigateur l’adresse `localhost` indiquée par `./heritage status`. Avec la version 0.6.0, si le port correspond et que les services sont prêts, remplacez simplement `127.0.0.1` par `localhost`. Vous pouvez terminer l’installation sans réinstaller ni mettre à jour Heritage. |
 | Code d’installation indisponible | Utilisez un terminal interactif sur l’hôte. Vérifiez l’installation et le résultat de `status`. Si le premier compte existe déjà, connectez-vous ou [récupérez le compte](#récupérer-un-compte). |
 | Page indisponible ou connexion refusée | Reprenez l’adresse et le port exacts de `status`. Depuis un autre appareil, vérifiez le DNS, le VPN, le certificat et les en-têtes du mandataire. Si un service manque, exécutez `./heritage start` sur l’installation d’origine. |
 | Sauvegarde récupérée trop ancienne | Attendez que l’heure de **Dernière sauvegarde réussie** change, puis relancez `./heritage collect`. Vérifiez l’espace libre et l’état du service de sauvegarde dans `status`. |

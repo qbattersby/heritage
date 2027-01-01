@@ -100,10 +100,12 @@ services:
     <<: *isolated
     image: local/heritage-app:${HERITAGE_BUILD:?}
     pull_policy: never
+    environment:
+      HERITAGE_ORIGIN: ${HERITAGE_ORIGIN:?}
     networks: {inside: {}}
     depends_on: {api: {condition: service_healthy}}
     healthcheck:
-      test: [CMD, wget, -q, -O, /dev/null, http://127.0.0.1:8080/]
+      test: [CMD, wget, -q, -O, /dev/null, http://127.0.0.1:8080/index.html]
       interval: 10s
       start_interval: 2s
       start_period: 20s

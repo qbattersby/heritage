@@ -155,6 +155,41 @@ async function checkRevoked(viewer, fixture) {
   check(trees.length === 0, 'The revoked tree still appears in the member’s tree list.');
 }
 
+async function checkLocalEntry(browser, origin) {
+  phase = 'SSH loopback entry and origin checks';
+  const { port } = new URL(origin);
+  const loopback = `http://127.0.0.1:${port}`;
+  // Let the browser send its own Origin and Fetch Metadata headers.
+  const context = await browser.newContext({ locale: 'en-CA', serviceWorkers: 'block' });
+  try {
+    const api = context.request;
+    const forwarded = { 'X-Forwarded-Host': `localhost:${port}`, 'X-Forwarded-Proto': 'https' };
+    for (const path of ['/', '/login', '/signup?lang=fr']) {
+      const response = await api.get(loopback + path, { maxRedirects: 0 });
+      await expectStatus(response, 302, 'Local entry');
+      check(response.headers().location === origin + path, 'Wrong local address or port.');
+    }
+    const status = '/api/auth/status';
+    await expectStatus(await api.get(loopback + status, { headers: forwarded, maxRedirects: 0 }), 403, 'Numeric API host');
+    await expectStatus(await api.get(origin + status, { headers: { origin: loopback } }), 403, 'Foreign origin');
+    await expectStatus(await api.get(origin + status, { headers: { 'Sec-Fetch-Site': 'cross-site' } }), 403, 'Cross-site status');
+    await expectStatus(await api.post(origin + '/api/auth/logout'), 403, 'Missing write origin');
+    await expectStatus(await api.post(loopback + '/api/auth/logout', {
+      headers: { origin: loopback }, maxRedirects: 0,
+    }), 403, 'Numeric write');
+    const page = await context.newPage();
+    await page.route('**/*', route => {
+      const url = route.request().url();
+      return url === loopback + '/signup' || new URL(url).origin === origin ? route.continue() : route.abort();
+    });
+    await page.goto(loopback + '/signup');
+    check(page.url() === origin + '/signup', 'Signup did not switch to localhost.');
+    await page.getByLabel('Setup code', { exact: true }).waitFor({ timeout: 10000 });
+  } finally {
+    await context.close();
+  }
+}
+
 async function install({ owner, viewer, guest, origin, setupCode, email, viewerEmail, password }) {
   phase = 'first-run setup';
   await expectStatus(await guest.post('/api/auth/setup', { data: { email, password } }), 403, 'Setup without a code');
@@ -338,6 +373,7 @@ async function main() {
     }
     phase = 'local browser launch';
     browser = await chromium.launch(process.env.HERITAGE_CHROMIUM === 'bundled' ? {} : { channel: 'chrome' });
+    if (origin.startsWith('http:')) await checkLocalEntry(browser, origin);
     const options = { ...apiOptions, locale: 'en-CA', serviceWorkers: 'block' };
     const owner = await browser.newContext(options);
     const viewer = await browser.newContext({ ...options, viewport: { width: 390, height: 809 } });
