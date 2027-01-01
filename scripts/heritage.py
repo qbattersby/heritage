@@ -257,7 +257,13 @@ require('http').get({host:'127.0.0.1',port:3000,headers:{host:origin.host},path:
               ' | Invitations', 'on' if result['invitationsEnabled'] else 'off')
         if result['setupRequired']:
             suffix = '' if self.name == 'main' else f' --instance {self.name}'
-            print(f"Owner only: run ./heritage setup-code{suffix} privately on this computer, then open {s['origin']}/signup")
+            print(f"On this host, run ./heritage setup-code{suffix} privately to get the owner setup code.")
+            if s['mode'] == 'local':
+                port = s['port']
+                print("Using SSH? On your computer, replace user@server with your SSH destination and leave this running:")
+                print(f"  ssh -o ExitOnForwardFailure=yes -N -L 127.0.0.1:{port}:127.0.0.1:{port} user@server")
+                print("Use 127.0.0.1 in the tunnel command and localhost in the browser.")
+            print(f"Open {s['origin']}/signup in your browser.")
         else:
             print(f"Sign in at {s['origin']}/login")
         return True

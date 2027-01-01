@@ -267,6 +267,26 @@ class InstallerTests(unittest.TestCase):
         site.stop()
         self.run_docker.assert_any_call('stop', '0123456789ab')
 
+    def test_setup_instructions_follow_the_installed_origin_and_instance(self):
+        site = self.create_site()
+        site.running = Mock(return_value=SERVICES)
+        site.ready = Mock(return_value=dict(setupRequired=True, passkeysEnabled=True, invitationsEnabled=True))
+        for mode, origin in [('local', 'http://localhost:5387'), ('proxy', 'https://tree.example.org'),
+                             ('network', 'https://tree.example.org:8443')]:
+            site.cfg['settings'] = dict(OPTIONS, mode=mode, port=5387, origin=origin)
+            with redirect_stdout(io.StringIO()) as output:
+                self.assertTrue(site.status())
+            instructions = output.getvalue()
+            self.assertIn('./heritage setup-code --instance fixture', instructions)
+            self.assertNotIn(site.cfg['secrets']['SETUP_CODE'], instructions)
+            self.assertIn(f'Open {origin}/signup', instructions)
+            self.assertEqual('127.0.0.1:5387:127.0.0.1:5387 user@server' in instructions, mode == 'local')
+        site.ready.return_value['setupRequired'] = False
+        with redirect_stdout(io.StringIO()) as output:
+            self.assertTrue(site.status())
+        self.assertNotIn('setup-code', output.getvalue())
+        self.assertIn(f'Sign in at {origin}/login', output.getvalue())
+
     def test_normal_compose_receives_full_source_and_backup_token(self):
         site = self.create_site()
         with patch.object(heritage.sp, 'run') as run:

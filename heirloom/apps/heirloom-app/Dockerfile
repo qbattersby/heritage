@@ -29,6 +29,7 @@ RUN node -e 'const fs = require("node:fs"), { gzipSync } = require("node:zlib");
 FROM nginxinc/nginx-unprivileged:1.30.6-alpine3.24@sha256:f5116ed4606f3eb015dd4a8e28cb9b351476dc0ad4bc6e9f93b19cec130cdf03 AS runtime
 LABEL org.opencontainers.image.licenses="AGPL-3.0-only"
 COPY --chmod=644 apps/heirloom-app/nginx.conf /etc/nginx/conf.d/default.conf
+COPY --chmod=755 apps/heirloom-app/local-entry.sh /docker-entrypoint.d/40-local-entry.sh
 COPY --from=build /app/apps/heirloom-app/dist /usr/share/nginx/html
 COPY --chmod=644 LICENSE /usr/share/nginx/html/LICENSE
 COPY --chmod=644 heritage-source.tar.gz /usr/share/nginx/html/heritage-source.tar.gz

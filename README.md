@@ -45,7 +45,7 @@ From the extracted project folder, run these commands.
 ./heritage start
 ```
 
-Open [localhost on port 4387](http://localhost:4387). In a private terminal on that same computer, run `./heritage setup-code`. Enter the code on the setup screen, choose your email and a unique password, then select **Create account**. The first account is an administrator. The code stops working once the account exists.
+Open the setup address printed by `start`, normally [http://localhost:4387/signup](http://localhost:4387/signup). If the host has no browser, [open an SSH tunnel](docs/hosting.md#start-on-one-computer) and use that same `localhost` address on your computer. In a private terminal on the host, run `./heritage setup-code`. Enter the code on the setup screen, choose your email and a unique password, then select **Create account**. The first account is an administrator. The code stops working once the account exists.
 
 1. For one computer, stay on localhost. For access from other devices, [set up HTTPS](docs/hosting.md#share-over-https) and sign in at your chosen address before adding a passkey. Passkeys are tied to the hostname.
 2. Open **Account** and choose **Add a passkey**. Keep your password in a password manager for recovery and sensitive changes.
