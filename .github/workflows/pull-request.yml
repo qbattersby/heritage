@@ -53,3 +53,39 @@ jobs:
           ./node_modules/.bin/playwright install chromium
       - name: Test setup, web backup, restores, passkeys and access roles
         run: python3 -IB tests/run-installation.py --disposable
+
+  release-rehearsal:
+    name: Native release rehearsal ${{ matrix.arch }}
+    if: github.event.pull_request.head.repo.full_name == github.repository
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: amd64
+            runner: ubuntu-24.04
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Build source archive
+        run: |
+          export GITHUB_REF_NAME=v0.0.0
+          python3 scripts/release_build.py source
+      - name: Install Trivy
+        run: python3 scripts/release_scan.py trivy
+      - name: Build and scan images
+        env:
+          ARCH: ${{ matrix.arch }}
+        run: |
+          export GITHUB_REF_NAME=v0.0.0
+          python3 scripts/release_build.py build "$ARCH"
+      - name: Smoke test local images
+        env:
+          ARCH: ${{ matrix.arch }}
+        run: |
+          export GITHUB_REF_NAME=v0.0.0
+          python3 scripts/release_smoke.py local "$ARCH"
