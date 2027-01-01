@@ -17,7 +17,8 @@ def main():
     with TemporaryDirectory(prefix='heritage-api-') as directory:
         project = Path(directory).resolve() / 'heirloom'
         workspace(project, files, source(files))
-        pnpm = ['pnpm', '--filter', 'heirloom-api']
+        # env uses execvp so npm's shebang-free pnpm shim works with --ignore-scripts on Linux.
+        pnpm = ['env', 'pnpm', '--filter', 'heirloom-api']
         subprocess.run([*pnpm, 'install', '--ignore-scripts', '--frozen-lockfile'],
                        cwd=project, env=env, check=True)
         subprocess.run([*pnpm, 'exec', 'prisma', 'generate'], cwd=project, check=True,
