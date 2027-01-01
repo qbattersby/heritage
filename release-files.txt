@@ -5,6 +5,7 @@
 .github/ISSUE_TEMPLATE/feature.yml
 .github/pull_request_template.md
 .github/workflows/pull-request.yml
+.github/workflows/recover-071.yml
 .github/workflows/release-images.yml
 .gitignore
 CONTRIBUTING.md
@@ -364,6 +365,8 @@ scripts/images.py
 scripts/preview.py
 scripts/previous_release.py
 scripts/pulled_images.py
+scripts/recover_071.py
+scripts/recover_inputs.py
 scripts/release.py
 scripts/release_attest.py
 scripts/release_build.py
@@ -438,6 +441,7 @@ tests/test_image_lock.py
 tests/test_installer.py
 tests/test_previous_release.py
 tests/test_pulled_images.py
+tests/test_recover_071.py
 tests/test_recovery_receipt.py
 tests/test_release_images_attest.py
 tests/test_release_images_load.py

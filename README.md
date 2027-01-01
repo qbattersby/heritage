@@ -45,7 +45,9 @@ From the extracted project folder, run these commands.
 ./heritage start
 ```
 
-No prebuilt release is available yet. See the [publication block](docs/releasing-images.md#current-publication-block). Build locally unless a later release provides images and you have verified a lock and digest yourself on a trusted workstation ([releasing images](docs/releasing-images.md#verify-on-a-trusted-workstation), [hosting](docs/hosting.md#optional-verified-prebuilt-images)). Pulling is opt-in: `check --images pull` takes the verified lock pair; only a new `start`, `restore`, `upgrade` or `migrate-database` in pull mode and stopped `repull` may download missing locked images.
+Build locally by default. A release with prebuilt images includes `heritage-vX.Y.Z-images.json` and its signed attestation `image-lock.jsonl`, available on the [releases page](https://github.com/qbattersby/heritage/releases). Use them only after you have [verified the image lock and its digest](docs/releasing-images.md#verify-on-a-trusted-workstation) on a trusted workstation. For `v0.7.1`, verify the SPDX bundles with the exact predicate `https://spdx.dev/Document/v2.3`.
+
+[Pulling is opt-in](docs/hosting.md#optional-verified-prebuilt-images): `check --images pull` takes the verified lock pair. Only a new `start`, `restore`, `upgrade` or `migrate-database` in pull mode and stopped `repull` may download missing locked images.
 
 Open the setup address printed by `start`, normally [http://localhost:4387/signup](http://localhost:4387/signup). If the host has no browser, [open an SSH tunnel](docs/hosting.md#start-on-one-computer) and use that same `localhost` address on your computer. In a private terminal on the host, run `./heritage setup-code`. Enter the code on the setup screen, choose your email and a unique password, then select **Create account**. The first account is an administrator. The code stops working once the account exists.
 

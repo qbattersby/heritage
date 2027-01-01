@@ -93,7 +93,8 @@ def spdx_document(lock, *, part=PART, arch=ARCH, image_id=None, component=None,
     }
 
 
-def statement(lock, *, predicate=None, sha256=None):
+def statement(lock, *, predicate=None, sha256=None,
+              predicate_type='https://spdx.dev/Document/v2.3'):
     image = lock['images'][PART]
     digest = image['platforms'][f'linux/{ARCH}']['manifest'].split(':', 1)[1]
     return {
@@ -102,7 +103,7 @@ def statement(lock, *, predicate=None, sha256=None):
             'name': image['repository'],
             'digest': {'sha256': digest if sha256 is None else sha256},
         }],
-        'predicateType': 'https://spdx.dev/Document',
+        'predicateType': predicate_type,
         'predicate': spdx_document(lock) if predicate is None else predicate,
     }
 
@@ -157,7 +158,7 @@ class ReleaseAttestVerifyTests(unittest.TestCase):
             '--signer-workflow', 'qbattersby/heritage/.github/workflows/release-images.yml',
             '--source-ref', f"refs/tags/{self.lock['tag']}",
             '--source-digest', self.lock['commit'],
-            '--predicate-type', 'https://spdx.dev/Document',
+            '--predicate-type', 'https://spdx.dev/Document/v2.3',
             '--bundle', str(bundle),
         ]
 
@@ -206,6 +207,48 @@ class ReleaseAttestVerifyTests(unittest.TestCase):
             release_attest.verify(ID, str(path))
         self.assertEqual(calls, [self.expected_command(path)])
         self.assertEqual((self.root / 'out/bundles/api-amd64-sbom.jsonl').read_bytes(), data)
+
+    def test_accepts_supplied_lock_in_verify_subject(self):
+        data = bundle_bytes(statement(self.lock))
+        path = self.root / 'bundle.jsonl'
+        path.write_bytes(data)
+        calls = []
+        with patch.object(release_attest.release_oci, 'load_lock',
+                          side_effect=AssertionError('unexpected load_lock')):
+            with self.patch_run(calls):
+                release_attest.verify_subject(self.lock, ID, str(path))
+        self.assertEqual(calls, [self.expected_command(path)])
+
+    def test_rejects_unversioned_sbom_predicate(self):
+        path = self.root / 'bundle.jsonl'
+        path.write_bytes(bundle_bytes(
+            statement(self.lock, predicate_type='https://spdx.dev/Document')))
+        calls = []
+        with self.assertRaises(SystemExit):
+            with self.patch_run(calls):
+                release_attest.verify(ID, str(path))
+        self.assertEqual(calls, [self.expected_command(path)])
+        self.assertFalse((self.root / 'out/bundles/api-amd64-sbom.jsonl').exists())
+
+    def test_rejects_wrong_version_sbom_predicate(self):
+        path = self.root / 'bundle.jsonl'
+        path.write_bytes(bundle_bytes(
+            statement(self.lock, predicate_type='https://spdx.dev/Document/v2.2')))
+        calls = []
+        with self.assertRaises(SystemExit):
+            with self.patch_run(calls):
+                release_attest.verify(ID, str(path))
+        self.assertEqual(calls, [self.expected_command(path)])
+        self.assertFalse((self.root / 'out/bundles/api-amd64-sbom.jsonl').exists())
+
+    def test_rejects_non_spdx_2_3_document_version(self):
+        for version in ('SPDX', 'SPDX-2.2', 'SPDX-3.0'):
+            with self.subTest(version=version):
+                self.root.joinpath('out/bundles/api-amd64-sbom.jsonl').unlink(
+                    missing_ok=True)
+                document = spdx_document(self.lock)
+                document['spdxVersion'] = version
+                self.assert_sbom_rejected(document)
 
     def test_rejects_wrong_predicate_contents(self):
         predicate = spdx_document(self.lock)
