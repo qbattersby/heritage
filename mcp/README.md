@@ -96,20 +96,21 @@ For a hosted Heritage site, see [Back up and test a restore](../docs/hosting.md#
 
 ## Hosted archive upserts
 
+**Start here:** [Give your agent the setup guide](SETUP.md). The client can also open the built-in `archive_research` prompt after connecting.
+
 `hosted.mjs` can change **one live tree**. The existing `server.mjs` modes stay offline. The hosted connector has no tree browser, account management, delete, merge or relationship tools. It handles one person, one source locator and optionally one birth or death per preview. Only submit evidence approved for this host and AI client. Keep living people, sensitive places and private records out. The server cannot infer who is living.
 
 ### Owner setup
 
-Use a migrated HTTPS installation with a tested backup, a dedicated non-admin Editor and an approved client. Keep the agent away from the Docker socket, owner terminal and connector file. On the trusted host, identify the correct API container and run these commands yourself, substituting its name and the IDs returned by `contributors`:
+Use a migrated HTTPS installation with a tested backup, a dedicated non-admin Editor and an approved client. Keep the agent away from the Docker socket, owner terminal and connector file. On the trusted host, run this yourself from the installation folder:
 
 ```sh
-docker exec -it API_CONTAINER node dist/archive-owner.js contributors
-docker exec -it API_CONTAINER node dist/archive-owner.js issue TREE_ID USER_ID
+./heritage archive setup
 ```
 
-Issuing a grant replaces this Editor's previous grant for that tree. The terminal displays a private JSON object containing `origin`, `treeId` and `token` once. Save just that object in a file owned by the connector user (mode `0600`, private `0700` directory, no links), outside Git and any agent workspace. Never paste it into a prompt or pass a token on the command line. The grant expires after seven days. Protect terminal scrollback and disable sensitive header and body logging at proxies.
+Choose the intended tree and Editor. Issuing a grant replaces this Editor's previous grant for that tree. The terminal displays a private JSON object containing `origin`, `treeId` and `token` once. After installing the [MCP dependencies](../docs/reference.md#local-research-with-mcp), run `node mcp/connect.mjs` yourself in a private terminal on the client computer. Paste the object only at the hidden prompt. It saves `~/.heritage-mcp/connector.json` with private permissions. Never paste it into chat or pass it as a command argument. The grant expires after seven days. Protect terminal scrollback and disable sensitive header and body logging at proxies.
 
-After installing the [MCP dependencies](../docs/reference.md#local-research-with-mcp), register a separate stdio server with command `node` and arguments `/absolute/path/to/mcp/hosted.mjs` and `/absolute/private/connector.json`. The client cannot supply a host or tree through tool arguments. The connector uses HTTPS with redirects disabled. Do not give an agent operating-system access to the owner host.
+`node mcp/config.mjs --hosted` prints the client entry without opening the private file. Register that stdio server, restart it after credential changes, and call `get_archive_connection` with `{}` to verify the tree ID and expiry without reading family records. The connector uses HTTPS with redirects disabled. Tool arguments cannot change the destination. The API checks the grant and Editor membership on each request. To locate existing person and source IDs privately, use `./heritage archive find`.
 
 ### Research and review
 
@@ -128,11 +129,11 @@ Call `preview_archive_upsert` with a stable archive namespace, a person key **wi
 
 Omit unknown fields. `names` supports `firstName`, `lastName`, `birthName` and `nickname`; send `{}` for an event-only patch. Dates retain their wording. The citation goes on the event if supplied, otherwise on the person. New people receive a birth event even when the birth date is unknown. Multiple candidate events of the requested type, mismatched source titles and conflicting IDs require manual review. Reusing a bound key targets its existing record, even with `create: true`. Changing a key can create a duplicate.
 
-1. An identical submission returns `unchanged` and the existing IDs. Otherwise `pending` lists the affected fields and a `previewId`. Each successful preview replaces this grant's previous uncommitted preview. The live tree is unchanged.
+1. An identical submission returns `unchanged` and the existing IDs, leaving any other approval intact. Otherwise `pending` lists the affected fields and a `previewId`. A new pending preview replaces this grant's previous uncommitted preview. The live tree is unchanged.
 2. Within 15 minutes the **owner** inspects the actual prior values, proposed edits, evidence and target on the API host:
 
    ```sh
-   docker exec -it API_CONTAINER node dist/archive-owner.js approve PREVIEW_ID
+   ./heritage archive approve PREVIEW_ID
    ```
 
    Only type the requested phrase if the entire change is correct. Decline by exiting. A pending preview can be replaced or allowed to expire. The owner command authorizes the change; the connector still has to apply it.
@@ -142,7 +143,7 @@ Omit unknown fields. `names` supports `firstName`, `lastName`, `birthName` and `
 Revoke promptly when finished or if the file may have leaked:
 
 ```sh
-docker exec -it API_CONTAINER node dist/archive-owner.js revoke TREE_ID USER_ID
+./heritage archive revoke
 ```
 
 Revocation or rotation removes the grant, pending proposal and receipts. Expiry blocks use but does not erase stored rows. Applying removes the proposal text. Hosted backups retain the tree and its archive key mappings; they exclude grants, previews and receipts. Issue a new grant after restoring. Deleted targets keep their archive keys reserved.

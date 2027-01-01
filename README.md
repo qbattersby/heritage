@@ -45,7 +45,7 @@ From the extracted project folder, run these commands.
 ./heritage start
 ```
 
-Build locally by default. A release with prebuilt images includes `heritage-vX.Y.Z-images.json` and its signed attestation `image-lock.jsonl`, available on the [releases page](https://github.com/qbattersby/heritage/releases). Use them only after you have [verified the image lock and its digest](docs/releasing-images.md#verify-on-a-trusted-workstation) on a trusted workstation. For `v0.7.1`, verify the SPDX bundles with the exact predicate `https://spdx.dev/Document/v2.3`.
+Build locally by default. A release with prebuilt images includes `heritage-vX.Y.Z-images.json` and its signed attestation `image-lock.jsonl`, available on the [releases page](https://github.com/qbattersby/heritage/releases). Use them only after you have [verified the image lock and its digest](docs/releasing-images.md#verify-on-a-trusted-workstation) on a trusted workstation. Verify the SPDX bundles with the exact predicate `https://spdx.dev/Document/v2.3`.
 
 [Pulling is opt-in](docs/hosting.md#optional-verified-prebuilt-images): `check --images pull` takes the verified lock pair. Only a new `start`, `restore`, `upgrade` or `migrate-database` in pull mode and stopped `repull` may download missing locked images.
 
@@ -100,6 +100,14 @@ Open **Research** on a profile to [find archives](docs/guide.md#find-a-record) b
 A good first task is to turn a family document into proposed facts with page references, flag conflicts and let you decide what to save. Review the evidence before adding a connection. Sharing private records with a hosted model sends data beyond your server.
 
 The optional [local research workspace](mcp/README.md) supports reviewed changes, citations and undo using fictional examples. It is separate from the hosted database. Installing Heritage does not grant an agent live access to your tree.
+
+### Connect your agent to a hosted tree
+
+Already running [Heritage v0.8.0 over HTTPS](docs/hosting.md)? Copy this into your agent:
+
+> Set up Heritage using https://github.com/qbattersby/heritage/blob/v0.8.0/mcp/SETUP.md. Walk me through the private steps, check the connection and stop. Don't change any records.
+
+Your agent prepares the client. You choose the tree, keep the connection secret out of chat and review each proposed change. Repeating the same cited entry leaves the tree unchanged. [How it works](mcp/README.md#hosted-archive-upserts)
 
 ## Help improve Heritage
 

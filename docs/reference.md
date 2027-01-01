@@ -44,6 +44,18 @@ The optional Model Context Protocol (MCP) server lets a compatible client inspec
 
 The separate [hosted archive connector](../mcp/README.md#hosted-archive-upserts) can publish reviewed person and evidence changes to one existing tree. It requires an HTTPS site, a dedicated Editor grant and independent owner approval for each change.
 
+### Connect your agent to a hosted tree
+
+[Back up and upgrade](hosting.md#upgrade-or-restart) before connecting. On v0.8.0, send your agent this message:
+
+> Set up Heritage using https://github.com/qbattersby/heritage/blob/v0.8.0/mcp/SETUP.md. Walk me through the private steps, check access and stop. Don't change any records.
+
+1. **Your agent** prepares the client with your permission. `node mcp/config.mjs --hosted` prints a client entry containing no credentials.
+2. **You** run `./heritage archive setup` on the host and `node mcp/connect.mjs` on the client computer. Paste the private JSON into that hidden prompt, never into chat.
+3. **Your agent** calls `get_archive_connection`. Check the tree ID and expiry. This check reads no family records.
+
+For a real record, the agent calls `preview_archive_upsert` and shows the evidence. You run `./heritage archive approve PREVIEW_ID` on the host. The agent can then apply that exact preview with `apply_archive_upsert` and check `get_archive_upsert_status`. Keep the same archive, person and source keys on later runs. Never use a name alone to identify someone.
+
 ### Check the example without editing
 
 Use Node.js 22.23.1 or later. From the project root in a development copy, install the MCP dependencies and validate the bundled Meadow Family example.

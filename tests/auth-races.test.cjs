@@ -239,12 +239,18 @@ function recoverMode(values, input = '') {
     const load = Module._load;
     Module._load = function(request) {
       if (request === './prisma/prisma.service') return { PrismaService: class {
-        async $transaction(fn) { return fn({
-          user: { update: async () => ({ id: 'synthetic' }) },
-          session: { deleteMany: async () => ({ count: 0 }) },
-          passkeyChallenge: { deleteMany: async () => ({ count: 0 }) },
-          passkey: { deleteMany: async () => ({ count: 0 }) },
-        }); }
+        async $transaction(fn) {
+          let locked = false, revoked = false;
+          await fn({
+            $executeRaw: async sql => { locked = sql[0].includes('pg_advisory_xact_lock'); },
+            archiveGrant: { deleteMany: async ({ where }) => { revoked = locked && where.userId === 'synthetic'; } },
+            user: { update: async () => ({ id: 'synthetic' }) },
+            session: { deleteMany: async () => ({ count: 0 }) },
+            passkeyChallenge: { deleteMany: async () => ({ count: 0 }) },
+            passkey: { deleteMany: async () => ({ count: 0 }) },
+          });
+          if (!revoked) throw Error('Expected archive revocation under the access lock');
+        }
         async $disconnect() {}
       } };
       return load.apply(this, arguments);

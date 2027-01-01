@@ -119,11 +119,14 @@ export async function planArchive(tx: Tx, treeId: string, input: ReturnType<type
 
   const review = {
     treeId, personId: personId ?? null, sourceId: sourceId ?? null,
+    personAction: person ? 'Use existing person' : 'Create new person',
+    sourceAction: sourceId ? 'Use existing source' : 'Create new source',
     before: person ? {
       firstName: person.firstName, lastName: person.lastName, birthName: person.birthName,
       nickname: person.nickname, updatedAt: person.updatedAt, event: prior ?? null,
     } : null,
-    proposed: input, changes, citationId: citation?.id ?? null,
+    proposed: person && input.create ? { ...input, create: undefined } : input,
+    changes, citationId: citation?.id ?? null,
   };
   const fingerprint = createHash('sha256').update(JSON.stringify(review)).digest('hex');
   const existing = person && sourceId && citation && !changes.length

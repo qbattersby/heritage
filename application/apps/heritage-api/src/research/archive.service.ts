@@ -82,12 +82,16 @@ export class ArchiveService {
       if (!grant) denied();
       const actor = await contributor(tx, treeId, grant.userId);
       if (grant.expiresAt <= new Date()) denied();
+      if (operation === 'connection') {
+        object(body, []);
+        return { status: 'connected', treeId, expiresAt: grant.expiresAt };
+      }
       const grantId = grant.id;
       if (operation === 'preview') {
         const proposal = parseProposal(body);
         const plan = await planArchive(tx, treeId, proposal);
-        await tx.archivePreview.deleteMany({ where: { grantId, appliedAt: null } });
         if (plan.existing) return { status: 'unchanged', ...plan.existing };
+        await tx.archivePreview.deleteMany({ where: { grantId, appliedAt: null } });
         const expiresAt = new Date(Math.min(grant.expiresAt.getTime(), Date.now() + 15 * 60_000));
         const preview = await tx.archivePreview.create({ data: {
           grantId, proposal: JSON.stringify(proposal), fingerprint: plan.fingerprint, expiresAt,

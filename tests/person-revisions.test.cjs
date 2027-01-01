@@ -26,7 +26,19 @@ let engine, folder, server, db, history, persons, events;
 before(async () => {
   engine = await PGlite.create();
   for (const name of fs.readdirSync('prisma/migrations').filter(n => /^\d/.test(n)).sort()) {
+    if (name === '20270101010000_archive_upserts') {
+      await engine.exec(`
+        INSERT INTO "Tree" (id, name, "updatedAt") VALUES ('existing', 'Meadow', now());
+        INSERT INTO "Person" (id, "treeId", "firstName", "gedcomId", "updatedAt")
+        VALUES ('before', 'existing', 'Ada', '@I7@', now());
+      `);
+    }
     await engine.exec(fs.readFileSync(path.join('prisma/migrations', name, 'migration.sql'), 'utf8'));
+  }
+  assert.deepEqual((await engine.query('SELECT "firstName", "gedcomId" FROM "Person" WHERE id = $1', ['before'])).rows,
+    [{ firstName: 'Ada', gedcomId: '@I7@' }]);
+  for (const table of ['ArchiveGrant', 'ArchiveKey', 'ArchivePreview']) {
+    assert.equal((await engine.query(`SELECT 1 FROM "${table}" LIMIT 1`)).rows.length, 0);
   }
   folder = fs.mkdtempSync('/tmp/heritage-history-');
   server = new PGLiteSocketServer({ db: engine, path: path.join(folder, '.s.PGSQL.5432') });
@@ -101,8 +113,16 @@ test('archive: only the dedicated credential reaches the hosted HTTP workflow', 
   });
   const input = { archive: 'demo', personKey: 'person', personId: 'p', names: { nickname: 'Addie' }, source: entry.source };
   assert.equal((await post('preview', input, '')).status, 403);
+  assert.equal((await post('connection', {}, '')).status, 403);
+  assert.equal((await post('connection', { other: 'tree' })).status, 400);
+  const check = await (await post('connection', {})).json();
+  assert.deepEqual(Object.keys(check).sort(), ['expiresAt', 'status', 'treeId']);
+  assert.equal(check.treeId, 't');
+  assert.equal(check.status, 'connected');
+  assert.equal(await db.archivePreview.count(), 0);
   const { previewId } = await (await post('preview', input)).json();
   assert(previewId);
+  assert.deepEqual(await (await post('connection', {})).json(), check);
   assert.equal((await post('approve', { previewId })).status, 400);
   await approve(previewId);
   const receipt = await (await post('apply', { previewId })).json();
@@ -146,7 +166,11 @@ test('archive: exact retries and a fresh connector converge without matching a n
   const update = { ...entry, names: { firstName: 'Adeline' } };
   const next = await fresh.preview(update);
   assert.deepEqual(next.changes, ['firstName']);
-  await fresh.approve(next.previewId);
+  const { review: correction } = await fresh.approve(next.previewId);
+  assert.equal(correction.personAction, 'Use existing person');
+  assert.equal(correction.proposed.create, undefined);
+  assert.equal((await fresh.preview()).status, 'unchanged');
+  assert.equal((await fresh.request('status', { previewId: next.previewId })).status, 'approved');
   assert.equal((await fresh.apply(next.previewId)).personId, saved.personId);
   assert.equal((await fresh.preview(update)).status, 'unchanged');
   const revisions = await db.personRevision.findMany();

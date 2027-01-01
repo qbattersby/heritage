@@ -20,6 +20,16 @@ function temporary(t) {
   return folder;
 }
 
+test('the setup agent can print the hosted entry without a connector file or token', t => {
+  const home = temporary(t);
+  const result = spawnSync(process.execPath, [join(import.meta.dirname, 'config.mjs'), '--hosted'],
+    { encoding: 'utf8', env: { HOME: home } });
+  assert.equal(result.status, 0);
+  assert.deepEqual(JSON.parse(result.stdout), { mcpServers: {
+    'heritage-hosted-archive': { command: process.execPath, args: [server, join(home, '.heritage-mcp', 'connector.json')] },
+  } });
+});
+
 test('hosted connector pins the endpoint, limits disclosure and handles an uncertain save over stdio', async t => {
   const file = join(temporary(t), 'connector.json');
   writeFileSync(file, JSON.stringify(config), { mode: 0o600 });
@@ -33,6 +43,9 @@ test('hosted connector pins the endpoint, limits disclosure and handles an uncer
           request.credentials !== 'omit' || request.method !== 'POST' || request.headers.origin !== origin ||
           request.headers['x-heritage-archive'] !== token) throw Error('wrong transport');
       const body = JSON.parse(request.body);
+      if (op === 'connection' && !Object.keys(body).length) return Response.json({
+        status: 'connected', treeId: 'meadow', expiresAt: '2030-01-01T00:00:00.000Z',
+      });
       if (op === 'preview') {
         if (body.personKey === 'private') return Response.json({status:'pending', token});
         if (body.archive !== 'demo' || body.source.page !== '7') throw Error();
@@ -54,9 +67,16 @@ test('hosted connector pins the endpoint, limits disclosure and handles an uncer
   t.after(async () => { await client.close(); assert.equal(log, ''); });
   await client.connect(transport);
   const { tools } = await client.listTools();
-  assert.deepEqual(tools.map(t => t.name).sort(), ['apply_archive_upsert', 'get_archive_upsert_status', 'preview_archive_upsert']);
+  assert.deepEqual(tools.map(t => t.name).sort(), ['apply_archive_upsert', 'get_archive_connection', 'get_archive_upsert_status', 'preview_archive_upsert']);
   assert(tools.every(t => t.annotations.openWorldHint && t.inputSchema.additionalProperties === false));
   const call = (name, args) => client.callTool({ name, arguments: args });
+  assert.equal(tools.find(t => t.name === 'get_archive_connection').annotations.readOnlyHint, true);
+  assert.equal((await call('get_archive_connection', {})).structuredContent.status, 'connected');
+  assert((await call('get_archive_connection', { treeId: 'other' })).isError);
+  const guide = await client.getPrompt({ name: 'archive_research' });
+  assert.match(guide.messages[0].content.text, /get_archive_connection/);
+  assert.match(guide.messages[0].content.text, /Never open credentials/);
+  assert(!JSON.stringify(guide).includes(config.token));
   const preview = args => call('preview_archive_upsert', args);
   for (const extra of [{ treeId: 'other' }, { url: 'https://other.test' }, { names: { phone: '555' } }]) {
     assert((await preview({ ...input, ...extra })).isError);

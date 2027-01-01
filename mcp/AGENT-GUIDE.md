@@ -4,7 +4,7 @@ Work on the tree and task the owner named. **A request to investigate or preview
 
 ## Hosted archive connector only
 
-`heritage-hosted-archive` operates on one live tree. The local working-copy instructions below apply to the separate offline server. Verify the named tree ID, permission to share the evidence and the intended identity before submitting anything. Never read credentials or run owner commands. Keep living people and private details out.
+`heritage-hosted-archive` operates on one live tree. Follow [the setup guide](SETUP.md), call `get_archive_connection` with `{}` and stop there for a setup request. The local working-copy instructions below apply to the separate offline server. Verify the named tree ID, permission to share the evidence and the intended identity before submitting anything. Never read credentials or run owner commands. Keep living people and private details out.
 
 Use [stable archive keys](README.md#hosted-archive-upserts) and an independently verified hosted ID for an existing person. Only allow creation when explicitly intended. `preview_archive_upsert` replaces the outstanding preview. Report the target, proposed fields, cited evidence and preview ID. Stop for the owner to review on the host. `unchanged` requires no save. Apply only an approved, requested change using its exact ID. Check `get_archive_upsert_status` after interruption. Stop on conflict or lost access; never change keys to bypass a refusal.
 

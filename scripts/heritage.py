@@ -734,6 +734,17 @@ def parser():
             p.add_argument('--receipt-sha256', metavar='HEX', help='Retained SHA-256 of the exact previous image receipt file')
         if name == 'recover':
             p.add_argument('--remove-passkeys', action='store_true', help='Also revoke all passkeys for that account')
+    archive = commands.add_parser('archive', help='Owner-only archive connector setup, approval, revocation and record lookup')
+    actions = archive.add_subparsers(dest='archive_action', required=True)
+    for name, helptext in (
+        ('setup', 'Choose an Editor and display a private connector JSON once'),
+        ('approve', 'Review and authorize one pending archive preview'),
+        ('revoke', 'Choose an archive grant and revoke it'),
+        ('find', 'Find an existing personId or sourceId privately on this host')):
+        p = actions.add_parser(name, help=helptext)
+        p.add_argument('--instance', default='main', help='Name for this isolated installation')
+        if name == 'approve':
+            p.add_argument('preview_id', metavar='PREVIEW_ID', help='Preview ID shown by the connector')
     return result
 
 
@@ -844,6 +855,8 @@ def main():
             recover(site, args.remove_passkeys)
         elif command == 'migrate-database':
             migrate_database(site, args)
+        elif command == 'archive':
+            archive_owner(site, args)
         else:
             from archives import backup
             if command == 'backup':
@@ -878,6 +891,22 @@ def recover(site, remove_passkeys):
     require(12 <= len(password) <= 200 and password == getpass('Confirm password: '), 'Password length or confirmation did not match.')
     data = json.dumps({'email': email, 'password': password, 'removePasskeys': remove_passkeys}).encode()
     site.compose('exec', '-T', 'api', 'node', 'dist/recover.js', input=data)
+
+
+def archive_owner(site, args):
+    action = args.archive_action
+    require(sys.stdin.isatty() and sys.stdout.isatty(),
+            'Use a private interactive terminal for archive commands.')
+    command = ['exec', 'api', 'node', 'dist/archive-owner.js', action]
+    if action == 'approve':
+        require(re.fullmatch(r'[A-Za-z0-9_-][A-Za-z0-9_.:-]{0,127}', args.preview_id) is not None,
+                'Enter the full preview ID shown by the connector.')
+        command.append(args.preview_id)
+    try:
+        site.compose(*command)
+    except sp.CalledProcessError:
+        raise SystemExit('Archive command did not complete. '
+                         'Check that this installation is running and read the message above before retrying.') from None
 
 
 if __name__ == '__main__':

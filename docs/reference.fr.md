@@ -44,6 +44,18 @@ Le serveur facultatif MCP (Model Context Protocol) permet à un logiciel compati
 
 Le [connecteur d’archives pour les sites hébergés](../mcp/README.md#hosted-archive-upserts) (guide en anglais) permet de publier des modifications vérifiées sur les personnes et leurs sources dans un arbre existant. Il nécessite un site HTTPS, une autorisation distincte pour un compte éditeur et la confirmation de chaque modification par le propriétaire sur le serveur.
 
+### Connecter votre agent à un arbre en ligne
+
+[Sauvegardez et mettez à jour votre site](hosting.fr.md). Avec la version v0.8.0, envoyez ce message à votre agent :
+
+> Configure Heritage à l’aide de https://github.com/qbattersby/heritage/blob/v0.8.0/mcp/SETUP.md. Guide-moi en français pour les étapes privées, vérifie l’accès et arrête-toi là. Ne modifie aucune fiche.
+
+1. **Votre agent** prépare le client avec votre accord. `node mcp/config.mjs --hosted` affiche la configuration sans secret.
+2. **Vous** exécutez `./heritage archive setup` sur le serveur puis `node mcp/connect.mjs` sur l’ordinateur du client. Collez le JSON privé uniquement à l’invite masquée, jamais dans la conversation.
+3. **Votre agent** appelle `get_archive_connection`. Vérifiez l’identifiant de l’arbre et la date d’expiration. Aucune fiche familiale n’est consultée.
+
+Pour modifier une fiche, l’agent prépare un aperçu avec la source (`preview_archive_upsert`). Vous exécutez `./heritage archive approve PREVIEW_ID` sur le serveur. L’agent peut ensuite appliquer cette modification précise (`apply_archive_upsert`) et vérifier son état (`get_archive_upsert_status`). Réutilisez les mêmes identifiants d’archive, de personne et de source. Un nom seul ne suffit pas à identifier une personne.
+
 ### Vérifier l’exemple sans le modifier
 
 Utilisez Node.js 22.23.1 ou une version ultérieure. À la racine d’une copie de développement du projet, installez les dépendances de MCP et validez l’exemple fourni, Meadow Family.

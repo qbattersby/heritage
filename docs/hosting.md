@@ -122,7 +122,7 @@ Pull mode uses `--images pull --image-lock PATH --lock-sha256 HEX` for `check`, 
 
 A lock file and its digest are untrusted until you verify them yourself. Follow [Verify on a trusted workstation](releasing-images.md#verify-on-a-trusted-workstation), passing the SHA-256 you verified, not one copied from the lock or an example.
 
-For `v0.7.1`, verify SPDX bundles with the exact versioned predicate `https://spdx.dev/Document/v2.3`. The CLI never fetches a lock or verifies attestations. It checks only the SHA-256 you supply.
+Verify SPDX bundles with the exact versioned predicate `https://spdx.dev/Document/v2.3`. The CLI never fetches a lock or verifies attestations. It checks only the SHA-256 you supply.
 
 For a new site, give both commands the same verified lock and digest:
 

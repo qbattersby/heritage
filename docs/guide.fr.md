@@ -116,6 +116,12 @@ Les administrateurs et les éditeurs peuvent ouvrir **Indices** pour tout l’ar
 
 Les éditeurs et les administrateurs peuvent ouvrir **Recherche** depuis un profil ou le **Menu de l’arbre**. Choisissez un événement dans **Pistes**. Vérifiez si le fonds couvre le lieu et la période. **Répertoire** permet de parcourir les collections. Les liens ouvrent le site du fournisseur dans un nouvel onglet sans ajouter les renseignements du profil. Certains services exigent un compte ou un paiement. Consultez la page originale avant de la citer.
 
+### Ajouter des renseignements d’archives à un arbre existant
+
+Transmettez à votre agent le [guide de configuration de Heritage](../mcp/SETUP.md) (en anglais). L’agent peut préparer la connexion et vérifier l’accès sans envoyer de fiche. Vous choisissez l’arbre, gardez le code de connexion confidentiel et approuvez chaque modification sur le serveur.
+
+Si un registre mentionne deux sœurs sur la même page, par exemple, demandez d’abord un aperçu pour une seule sœur. Attribuez un identifiant distinct à chacune et réutilisez le même identifiant de source pour le registre. Vérifiez le nom, la date, le lieu et la page avant de confirmer. Si les données sont identiques, Heritage répond `unchanged`. Toute correction exige une nouvelle vérification. [Voir un exemple](../mcp/README.md#research-and-review).
+
 ### Tenir un journal privé
 
 Sur la fiche d’une collection, ouvrez le menu **Journal privé** et choisissez un état, par exemple **Consulté**. Sous **Note privée**, consignez la page, les dates, les variantes du nom et les lacunes relevées. Dans l’onglet **Journal privé**, limitez la recherche à **Cette personne** ou choisissez **Tout l’arbre**. Ces notes restent dans cet onglet. Les éditeurs et administrateurs de l’arbre peuvent lire les entrées de l’onglet **Recherches**.
