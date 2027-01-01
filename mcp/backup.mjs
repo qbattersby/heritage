@@ -2,20 +2,28 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { closeSync, constants, fstatSync, fsyncSync, linkSync, lstatSync, mkdirSync, openSync,
   readSync, realpathSync, unlinkSync, writeFileSync } from 'node:fs';
-import { dirname, isAbsolute, join, normalize, sep } from 'node:path';
+import { dirname, extname, isAbsolute, join, normalize, sep } from 'node:path';
 import { z } from 'zod';
 import { QueryError } from './research.mjs';
 import { id } from './schema.mjs';
 
 const invalid = 'Expected a private Heritage workspace owned by the current user.';
 const invalidBackup = 'Expected a complete and verified Heritage backup in a private directory.';
+const heritageFormat = 'heritage-backup/v1';
+const legacyFormat = 'heirloom-backup/v1';
+const heritageExtension = '.heritage';
+const legacyExtension = '.heirloom';
+// A filename and its embedded format must agree. Legacy files keep their exact
+// original names and headers so existing revisions restore and verify as-is.
+const formats = new Map([[heritageExtension, heritageFormat], [legacyExtension, legacyFormat]]);
 const header = z.strictObject({
-  format: z.literal('heirloom-backup/v1'), origin: z.enum(['fictional-demo', 'offline-snapshot']),
+  format: z.enum([heritageFormat, legacyFormat]), origin: z.enum(['fictional-demo', 'offline-snapshot']),
   treeId: id, seed: z.string().regex(/^[a-f0-9]{64}$/), revision: z.int().nonnegative(),
 });
 const digest = bytes => createHash('sha256').update(bytes).digest();
 export const fingerprint = data => digest(JSON.stringify(data)).toString('hex');
-const name = revision => 'revision-' + String(revision).padStart(8, '0') + '.heirloom';
+const name = (revision, extension = heritageExtension) =>
+  'revision-' + String(revision).padStart(8, '0') + extension;
 
 // No tool argument can select a file. macOS places its standard temporary
 // directories under /private. Reject other redirects, including in parents.
@@ -74,20 +82,24 @@ function readFile(path) {
 
 // The digest covers both provenance and the compressed tree. It detects file
 // damage and does not authenticate the author of an externally supplied file.
-function archive({ origin, treeId, seed }, revision, bytes) {
-  const meta = { format: 'heirloom-backup/v1', origin, treeId, seed, revision };
+function archive({ origin, treeId, seed }, revision, bytes, format = heritageFormat) {
+  const meta = { format, origin, treeId, seed, revision };
   const body = Buffer.concat([Buffer.from(JSON.stringify(meta) + '\n'), bytes]);
   return Buffer.concat([digest(body), body]);
 }
 
 export function readBackup(path) {
   try {
-    const bytes = readFile(privatePath(path));
+    const file = privatePath(path);
+    const format = formats.get(extname(file));
+    if (!format) throw Error();
+    const bytes = readFile(file);
     const body = bytes.subarray(32);
     if (!digest(body).equals(bytes.subarray(0, 32))) throw Error();
     const end = body.indexOf(10);
     if (end < 1 || end > 512) throw Error();
     const meta = header.parse(JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(body.subarray(0, end))));
+    if (meta.format !== format) throw Error();
     return { ...meta, bytes: body.subarray(end + 1) };
   } catch {
     throw new QueryError(invalidBackup);
@@ -97,7 +109,16 @@ export function readBackup(path) {
 export function backupMatches(meta, revision, bytes) {
   try {
     const dir = privatePath(meta.backupDirectory);
-    return readFile(join(dir, name(revision))).equals(archive(meta, revision, bytes));
+    const found = [];
+    for (const [extension, format] of formats) {
+      const path = join(dir, name(revision, extension));
+      if (lstatSync(path, { throwIfNoEntry: false })) found.push({ path, format });
+    }
+    // Two names for one revision are ambiguous and never treated as a match,
+    // even if one of them happens to contain valid bytes.
+    if (found.length !== 1) return false;
+    const [{ path, format }] = found;
+    return readFile(path).equals(archive(meta, revision, bytes, format));
   } catch {
     return false;
   }
@@ -110,9 +131,14 @@ export function saveBackup(meta, revision, bytes, previous) {
     // A missing disk, swapped folder, or damaged current backup must never
     // silently turn into a new series on a different volume.
     if (revision && !backupMatches(meta, revision - 1, previous)) throw Error();
-    const file = join(dir, name(revision));
+    // One revision owns one filename. An existing legacy or new-format copy
+    // blocks publication instead of creating a second file for the same revision.
+    for (const extension of formats.keys()) {
+      if (lstatSync(join(dir, name(revision, extension)), { throwIfNoEntry: false })) throw Error();
+    }
+    const file = join(dir, name(revision, heritageExtension));
     const temp = join(dir, '.' + randomUUID() + '.tmp');
-    const contents = archive(meta, revision, bytes);
+    const contents = archive(meta, revision, bytes, heritageFormat);
     const fd = openSync(temp, 'wx', 0o600);
     try {
       try {

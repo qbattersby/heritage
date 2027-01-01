@@ -1,0 +1,118 @@
+/* Heritage research. AGPL-3.0-only. */
+.research-desk {
+  --gutter: clamp(18px, 4vw, 36px);
+  margin: auto;
+  width: min(760px, 100% - 32px);
+  max-width: none;
+  max-height: none;
+  background: var(--panel);
+  color: var(--ink);
+  border: 1px solid var(--edge);
+  border-radius: 18px;
+  box-shadow: 0 22px 80px #080f1f50;
+  padding: 0;
+  overflow: hidden;
+  font-size: 15px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.research-desk::backdrop { background: #0d182b73; backdrop-filter: blur(4px); }
+.desk-shell { display: grid; grid-template-rows: auto minmax(0,1fr); height: min(90dvh, 890px); }
+.desk-heading, .desk-heading h2, .desk-person, .desk-filter, .desk-count, .desk-actions,
+.desk-tools > div, .desk-filter label, .research-desk button, .desk-actions a {
+  display: flex; align-items: center; gap: 12px;
+}
+.desk-heading { padding: 12px var(--gutter); border-bottom: 1px solid var(--line); gap: 4px; }
+.desk-heading h2 { margin-right: auto; font: 500 32px/1.12 var(--display-face); letter-spacing: -.035em; }
+.desk-heading h2 svg { width: 26px; height: 26px; color: var(--brass); }
+.desk-heading button:last-child { margin-right: -10px; }
+.research-desk :where(button, select, .desk-actions a) {
+  justify-content: center; min-height: 44px; min-width: 44px; color: var(--teal);
+  font-size: 14px; font-weight: 600; border-radius: 9px; padding-block: 6px; padding-inline: 12px var(--select-end, 12px); gap: 8px;
+}
+.research-desk :is(a, button, summary, select) { cursor: pointer; }
+.research-desk :is(a, button, summary, select, textarea, input):focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.research-desk button[aria-expanded="true"], .research-desk button:where(:not(.section-tabs > button)):hover { background: var(--soft); }
+.desk-content { scroll-padding-top: 100px; overflow-y: auto; overscroll-behavior: contain; padding: 0 var(--gutter) 24px; }
+.desk-person { padding: 22px 0 14px; gap: 16px; }
+.desk-person .family-avatar { width: 54px; height: 54px; flex: 0 0 54px; font-size: 19px; }
+.desk-person h3 { font: 500 29px/1.15 var(--display-face); letter-spacing: -.02em; }
+.desk-person p, .desk-note small { color: var(--muted); margin-top: 4px; font-size: 14px; }
+.desk-nav { position: sticky; top: 0; z-index: 1; background: var(--panel); }
+.desk-log-short { display: none; }
+@media (min-width: 551px) and (max-width: 620px) {
+  .desk-nav[data-sections="5"] { column-gap: 10px; }
+}
+@media (max-width: 480px) {
+  .desk-nav .desk-log-full { display: none; }
+  .desk-nav .desk-log-short { display: inline; }
+}
+@media (max-width: 420px) {
+  .desk-nav[data-sections="5"] { --tab-size: 13px; margin-inline: -8px; letter-spacing: -.01em; }
+}
+.desk-filter { margin: 20px 0 12px; flex-wrap: wrap; }
+.desk-filter label, .research-desk select, .desk-note textarea {
+  border: 1px solid var(--field); border-radius: 9px; color: var(--ink); background-color: var(--panel);
+}
+.desk-filter label { flex: 1.4 1 200px; gap: 10px; padding: 0 12px; min-width: 0; color: var(--muted); }
+.desk-filter label:focus-within { outline: 2px solid var(--focus); outline-offset: 2px; }
+.desk-filter label input { width: 100%; min-width: 0; height: 42px; font-size: 16px; color: var(--ink); background: transparent; }
+.heritage .research-desk .desk-filter label input:focus-visible { outline: none; }
+.desk-filter input::placeholder, .desk-note textarea::placeholder { color: var(--muted); opacity: 1; }
+.desk-filter select { flex: 1 1 160px; min-width: 0; max-width: 100%; }
+.research-desk select { height: 44px; }
+.desk-count { align-items: baseline; justify-content: space-between; gap: 6px 12px; flex-wrap: wrap; color: var(--muted); font-size: 14px; padding-bottom: 16px; }
+.desk-count strong { font-weight: 600; color: var(--ink); }
+.research-desk article { padding: 22px 0; border-top: 1px solid var(--line); }
+.research-desk article h4 { font: 500 24px/1.19 var(--display-face); letter-spacing: -.018em; margin: 4px 0 10px; color: var(--ink); }
+.research-desk article p + p { margin-top: 5px; }
+.desk-kicker { font-size: 13px; font-weight: 650; color: var(--brass); }
+.desk-evidence { border-left: 3px solid var(--brass); padding-left: 10px; color: var(--teal); font-weight: 550; }
+.desk-reason { font-size: 14px; color: var(--muted); }
+.research-desk details { font-size: 14px; color: var(--muted); }
+.research-desk summary { padding: 11px 0; line-height: 22px; }
+.desk-actions { margin-top: 14px; gap: 10px; flex-wrap: wrap; }
+.desk-actions a { background: var(--teal); color: var(--on-action); gap: 9px; padding-inline: 16px; text-decoration: none; max-width: 100%; }
+.desk-actions .desk-share-task { color: var(--on-action); background: var(--teal); padding-inline: 16px; }
+.desk-actions:has(.desk-share-task) a { color: var(--teal); background: transparent; }
+.desk-actions a:hover, .desk-actions .desk-share-task:hover { background: var(--hover-action); }
+.desk-actions:has(.desk-share-task) a:hover { background: var(--soft); }
+.desk-actions .desk-share-task ~ select { margin-left: auto; }
+.desk-actions select { background-color: var(--panel); color: var(--teal); }
+.desk-content article:has(details:not([open])) .desk-actions { margin-top: 4px; }
+.desk-note { display: block; padding-top: 15px; color: var(--teal); font-size: 14px; font-weight: 600; }
+.desk-note textarea { display: block; width: 100%; margin: 6px 0; padding: 10px 12px; font-family: inherit; font-size: 16px; font-weight: 400; resize: vertical; }
+.desk-note small { font-weight: 400; }
+.desk-tools, .desk-notice, .desk-empty { background: var(--paper); border-radius: 12px; padding: 16px; margin-top: 18px; }
+.desk-notice { background: var(--soft); color: var(--teal); }
+.desk-tools a { text-decoration: underline; text-underline-offset: 3px; }
+.desk-tools > div { flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+.desk-tools button, .desk-more, .desk-empty button { background: var(--panel); border: 1px solid var(--edge); }
+.desk-empty button { margin-top: 12px; }
+.research-desk .desk-more { width: 100%; }
+@media (max-width: 550px) {
+  .research-desk { width: 100%; border: 0; border-radius: 0; }
+  .desk-shell { height: 100dvh; }
+  .desk-heading { padding-block: max(8px, env(safe-area-inset-top)) 8px; }
+  .desk-heading h2 { font-size: 26px; gap: 8px; }
+  .desk-heading h2 svg { width: 21px; height: 21px; }
+  .desk-heading button { padding-inline: 8px; }
+  .desk-heading button[aria-controls="desk-files"] svg { display: none; }
+  .desk-content { padding-bottom: max(24px, env(safe-area-inset-bottom)); }
+  .desk-person { padding-block: 16px 12px; gap: 12px; }
+  .desk-person h3 { font-size: 25px; }
+  .desk-person .family-avatar { width: 44px; height: 44px; flex-basis: 44px; }
+  .desk-filter { gap: 8px; margin: 16px 0 12px; }
+  .desk-filter :is(select,label) { flex-basis: 100%; }
+  .research-desk select { font-size: 16px; }
+  .desk-actions > * { flex: 1 1 auto; max-width: 100%; }
+  .desk-actions .desk-share-task { flex-basis: 100%; }
+  .desk-actions:has(.desk-share-task) a { padding-inline: 4px; }
+  .desk-tools > div button { width: 100%; }
+}
+@media (max-width: 365px) {
+  .desk-heading h2 svg { display: none; }
+}
+
+.research-desk .desk-related { color: var(--teal); background: var(--soft); margin-top: 16px; }
+.research-desk .desk-related:hover { text-decoration: underline; text-underline-offset: 3px; }

@@ -4,7 +4,7 @@ from pathlib import Path
 import shutil
 
 ROOT = Path(__file__).resolve().parents[1]
-SOURCE = ROOT / "heirloom/apps/heirloom-app/src/components/tree2d/places"
+SOURCE = ROOT / "application/apps/heritage-app/src/components/tree2d/places"
 TARGET = ROOT / "mcp/places"
 FILES = ("geography.ts", "gazetteer.bin", "README.md")
 

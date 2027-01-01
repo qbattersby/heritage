@@ -41,7 +41,7 @@ Print the editor configuration without changing your client settings.
 node mcp/config.mjs --workspace "$HOME/Heritage Practice"
 ```
 
-Merge **heirloom-editor** into your client’s `mcpServers` list or use the printed command and arguments for a local stdio server. Select the editor, give the agent the [research guide](AGENT-GUIDE.md) and try this request.
+Merge **heritage-editor** into your client’s `mcpServers` list or use the printed command and arguments for a local stdio server. Select the editor, give the agent the [research guide](AGENT-GUIDE.md) and try this request.
 
 > Check the tree name, origin and revision. Find Clara Reed and verify her parents and birth citation. Preview a research note asking whether the register gives a more precise birth date. Show me the changes and stop before saving.
 
@@ -68,19 +68,21 @@ Previews expire after 15 minutes. If the connection closes, another preview repl
 
 ## Recover a backup
 
-Heritage creates a full compressed `.heirloom` file at initialization and verifies a new one before each save. Saving stops if the latest backup is missing or damaged or the destination is unwritable. Heritage keeps every revision. The `status` command and `tree_summary` both return `backupVerified: true` when the backup matches the current revision byte for byte. This check covers that file only.
+Heritage creates a full compressed `.heritage` file using the `heritage-backup/v1` format at initialization and verifies a new one before each save. Saving stops if the latest backup is missing or damaged or the destination is unwritable. Heritage keeps every revision. The `status` command and `tree_summary` both return `backupVerified: true` when the backup matches the current revision byte for byte. This check covers that file only.
+
+Backups created before this format used `.heirloom` files with the `heirloom-backup/v1` format. Existing working copies keep their history and continue to verify those files; new saves use `.heritage` files alongside them. `restore` accepts either format into a new directory, including a legacy file such as `revision-00000001.heirloom`. Do not rename or replace files in an existing backup series.
 
 **After an interruption**, compare `status` with the backup filenames. A newer file can exist even if its save never finished. Restore it to a separate directory for review. Never overwrite the working copy or remove a conflicting file.
 
 **Try a restore without touching the original.** After the Clara exercise, choose a new recovery directory.
 
 ```sh
-node mcp/workspace.mjs restore "$HOME/Heritage Practice.backups/revision-00000001.heirloom" "$HOME/Heritage Recovered"
+node mcp/workspace.mjs restore "$HOME/Heritage Practice.backups/revision-00000001.heritage" "$HOME/Heritage Recovered"
 node mcp/workspace.mjs status "$HOME/Heritage Recovered"
 node tests/preview/server.cjs --workspace "$HOME/Heritage Recovered" --port 4182
 ```
 
-Check for 29 people and two notes. Open [the recovered tree](http://127.0.0.1:4182/trees/sample) and verify Clara’s citation and August’s notes. Recovery starts a new history from the saved data. For a recognized practice tree it preserves the original example as revision 0 and the saved changes as revision 1. A working copy created before the Hints exercise retains its original sources. The original copy and backups stay intact.
+Check for 29 people and two notes. Open [the recovered tree](http://127.0.0.1:4182/trees/sample) and verify Clara’s citation and August’s notes. Recovery starts a new history from the saved data. For a recognized practice tree it preserves the original example as revision 0 and the saved changes as revision 1. A working copy created before the Hints exercise retains its original sources, including when restoring a legacy `.heirloom` backup. The original copy and backups stay intact.
 
 **Plan for disk loss.** The default backup folder sits beside the workspace on the same disk. These files have owner-only permissions and a checksum. Heritage adds no encryption or off-site transfer. To use a separate encrypted disk, choose its location when creating a new copy. Both directories must be new, with existing parents. The disk must support private permissions and hard links.
 
@@ -92,7 +94,7 @@ For a hosted Heritage site, see [Back up and test a restore](../docs/hosting.md#
 
 ## Which August Reed?
 
-Run `npm --prefix mcp run demo` for a read-only [MCP client and server](https://github.com/modelcontextprotocol/typescript-sdk/blob/main/docs/serving/stdio.md) walkthrough. The original example stays at **28 people**. To use it in a client, run `node mcp/config.mjs` without arguments. Select **heirloom-demo** and check for `fictional-demo` mode.
+Run `npm --prefix mcp run demo` for a read-only [MCP client and server](https://github.com/modelcontextprotocol/typescript-sdk/blob/main/docs/serving/stdio.md) walkthrough. The original example stays at **28 people**. To use it in a client, run `node mcp/config.mjs` without arguments. Select **heritage-demo** and check for `fictional-demo` mode.
 
 | Try asking | What to check |
 | --- | --- |
@@ -108,7 +110,7 @@ The [agent guide](AGENT-GUIDE.md) covers all nine research tools and the additio
 
 ## Compare place names
 
-Try this with **heirloom-demo**. No step changes a record.
+Try this with **heritage-demo**. No step changes a record.
 
 1. Ask for `tree_summary` and check **Meadow Family**. Call `list_places` with `{"query":"Montreal"}`. The recorded wording **Montréal, Québec, Canada** appears on eight events. Search checks the original wording and the display label, ignoring accents and case.
 2. Copy that row’s `placeId` into `list_places` without the query. This shows all the spellings grouped under that place. A county name might appear in just one spelling. Check the province and country before choosing between namesakes.
@@ -129,7 +131,7 @@ Using any other tree requires separate approval for both the data and the host. 
 
 Start from [the fictional example](meadow-family.json). Assign fresh IDs and review names, dates, places and citations. Include only approved people and evidence.
 
-Run `npm --prefix mcp run --silent schema` for the machine-readable JSON Schema. The file must be regular UTF-8 JSON, no larger than 32 MiB. Use the exact format `heirloom-research/v1` and one `tree` object with `id`, `name` and ISO date `asOf`. Include all four arrays, even when some are empty.
+Run `npm --prefix mcp run --silent schema` for the machine-readable JSON Schema. The file must be regular UTF-8 JSON, no larger than 32 MiB. Use the exact format `heritage-research/v1` and one `tree` object with `id`, `name` and ISO date `asOf`. Existing files using the legacy `heirloom-research/v1` format are still accepted. Include all four arrays, even when some are empty.
 
 | Array | Fields |
 | --- | --- |

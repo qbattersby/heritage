@@ -51,7 +51,7 @@ async function checkReader(page, url, imagePath, fr = false, detailed = false) {
     if (/^\/trees\/[a-zA-Z0-9_-]+$/.test(tree.pathname) && req.method() === 'POST'
         && req.url() === tree.origin + '/api' + tree.pathname + '/canvas') {
       const body = req.postDataJSON();
-      const expected = require('../../heirloom/apps/heirloom-api/src/auth/viewer-queries.json').TreeCanvas;
+      const expected = require('../../application/apps/heritage-api/src/auth/viewer-queries.json').TreeCanvas;
       const version = body.extensions?.clientLibrary?.version;
       const compact = query => query.replace(/\s+/g, '');
       if (/^\d+\.\d+\.\d+$/.test(version) && require('node:util').isDeepStrictEqual(
@@ -188,7 +188,7 @@ async function preview(engine, width, height, fr) {
   try {
     const page = await browser.newPage({ locale: fr ? 'fr-CA' : 'en-CA', viewport: {width,height},
       reducedMotion: 'reduce', hasTouch: width < 600, serviceWorkers: 'block' });
-    if (fr) await page.addInitScript(() => localStorage.setItem('heirloom-theme', 'dark'));
+    if (fr) await page.addInitScript(() => localStorage.setItem('heritage-theme', 'dark'));
     page.setDefaultTimeout(7000);
     await page.context().route('**/*', route => new URL(route.request().url()).origin === base ? route.continue() : route.abort());
     await checkReader(page, base + '/trees/sample', '/api/media/harbour/file', fr, true);

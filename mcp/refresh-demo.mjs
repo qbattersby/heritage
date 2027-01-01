@@ -19,7 +19,7 @@ export async function projectedDemo() {
     })),
   }));
   return validate({
-    format: 'heirloom-research/v1',
+    format: 'heritage-research/v1',
     tree: { id, name, asOf: '2026-12-01' },
     persons: persons.map(({ id, firstName, lastName, birthName, nickname }) => ({
       id, firstName: firstName ?? undefined, lastName: lastName ?? undefined,

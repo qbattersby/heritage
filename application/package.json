@@ -1,0 +1,16 @@
+{
+  "name": "heritage",
+  "private": true,
+  "license": "AGPL-3.0-only",
+  "author": "Joachim Jasmin",
+  "scripts": {
+    "dev": "pnpm --parallel -r dev",
+    "dev:api": "pnpm --filter heritage-api dev",
+    "dev:app": "pnpm --filter heritage-app dev",
+    "build": "pnpm -r build",
+    "lint": "pnpm -r lint",
+    "db:generate": "pnpm --filter heritage-api db:generate",
+    "db:migrate": "pnpm --filter heritage-api db:migrate",
+    "db:studio": "pnpm --filter heritage-api db:studio"
+  }
+}

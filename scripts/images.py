@@ -17,9 +17,9 @@ from release import ARCHIVE, ROOT, workspace
 COMPONENTS = {
     "db": ("Dockerfile", None),
     "backup": ("backup.Dockerfile", None),
-    "api": ("apps/heirloom-api/Dockerfile", "runtime"),
-    "migrate": ("apps/heirloom-api/Dockerfile", "migrate"),
-    "app": ("apps/heirloom-app/Dockerfile", "runtime"),
+    "api": ("apps/heritage-api/Dockerfile", "runtime"),
+    "migrate": ("apps/heritage-api/Dockerfile", "migrate"),
+    "app": ("apps/heritage-app/Dockerfile", "runtime"),
 }
 
 CONTEXT_FILES = {

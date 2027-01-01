@@ -7,7 +7,7 @@ delete process.env.PWDEBUG;
 
 const { randomBytes } = require('node:crypto');
 const { chromium } = require('playwright');
-const queries = require('../../heirloom/apps/heirloom-api/src/auth/viewer-queries.json');
+const queries = require('../../application/apps/heritage-api/src/auth/viewer-queries.json');
 
 let phase = 'configuration';
 class CheckFailure extends Error {}

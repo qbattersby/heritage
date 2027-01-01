@@ -148,7 +148,7 @@ def _pinned_images(files):
              "The pinned BuildKit builder image changed.")
     refs = {BUILDER}
     for recipe in sorted({recipe for recipe, _stage in images.COMPONENTS.values()}):
-        key = next((candidate for candidate in ("heirloom/" + recipe, "deploy/" + recipe)
+        key = next((candidate for candidate in ("application/" + recipe, "deploy/" + recipe)
                     if candidate in files), None)
         need(key is not None, f"Missing Dockerfile {recipe} for preflight.")
         local, froms = set(), []

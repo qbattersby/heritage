@@ -1,0 +1,36 @@
+<!doctype html>
+<!-- Heritage standalone. AGPL-3.0-only. -->
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, viewport-fit=cover"
+    />
+
+    <title>Heritage</title>
+    <meta name="description" content="Explore family connections, photographs and the records behind each life." />
+    <meta name="robots" content="noindex,nofollow,noarchive" />
+    <meta name="referrer" content="no-referrer" />
+    <meta name="theme-color" content="#f8f5ef" />
+    <style>
+      html { color-scheme: light; background: #f8f5ef }
+      html.dark { color-scheme: dark; background: #111a26 }
+    </style>
+    <script src="/assets/heritage-theme-v1.js"></script>
+
+    <!-- Icons & PWA manifest -->
+    <link rel="icon" type="image/svg+xml" sizes="any" href="/favicon.svg" />
+    <link rel="mask-icon" href="/favicon.svg" color="#243b5a" />
+    <link rel="apple-touch-icon" type="image/png" sizes="180x180" href="/apple-touch-icon.png" />
+    <link rel="manifest" crossorigin="use-credentials" href="/manifest.webmanifest" />
+
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Heritage" />
+    <meta property="og:title" content="Heritage" />
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

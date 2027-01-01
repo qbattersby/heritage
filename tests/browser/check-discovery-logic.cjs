@@ -3,7 +3,7 @@ const assert = require('node:assert/strict');
 const { test } = require('node:test');
 const { resolve } = require('node:path');
 const { starter, parseDirectory, recommend } = require(resolve(process.argv[2] ||
-  __dirname + '/../../heirloom/apps/heirloom-app/src/components/tree2d/discovery.ts'));
+  __dirname + '/../../application/apps/heritage-app/src/components/tree2d/discovery.ts'));
 
 const fact = (place, dateValue = '1891', type = 'BIRTH', cited = false) => ({ type, place, dateValue, cited });
 const row = (source, url = 'https://archive.example.org/') => ({ source, url, language: ['English'] });

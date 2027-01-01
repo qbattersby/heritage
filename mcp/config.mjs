@@ -5,12 +5,12 @@ import { openWorkspace } from './storage.mjs';
 const args = process.argv.slice(2);
 const server = fileURLToPath(new URL('./server.mjs', import.meta.url));
 try {
-  let name = 'heirloom-demo';
+  let name = 'heritage-demo';
   if (args.length === 2 && args[0] === '--workspace') {
     const workspace = openWorkspace(args[1], { readOnly: true });
     try {
       workspace.read();
-      name = 'heirloom-editor';
+      name = 'heritage-editor';
     } finally {
       workspace.close();
     }

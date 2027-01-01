@@ -94,15 +94,24 @@ function initialize(directory, record, origin, backupDirectory, restored) {
   }
 }
 
-// The first practice tree predates the source added for the Hints lesson.
-// Keep its exact initial revision reproducible without touching saved edits.
+// The first practice tree predates the source added for the Hints lesson,
+// and earlier working copies stored the original format name. Keep each exact
+// historical initial revision reproducible without touching saved edits.
 export function practiceSeeds() {
   const { mode, ...fixture } = load(['--demo']);
   if (mode !== 'fictional-demo') throw new QueryError('Expected the fictional practice tree.');
   const current = validateWorking(fixture);
-  const earlier = { ...current, sources: current.sources.filter(source => source.id !== 'index') };
-  return fingerprint(earlier) === 'f686b2efa12a8afc83664fbf94313328ccaffd9ac45b838ceb899f1e70eb0d4e'
-    ? [current, earlier] : [current];
+  const legacy = validateWorking({ ...current, format: 'heirloom-research/v1' });
+  const legacyEarlier = { ...legacy, sources: legacy.sources.filter(source => source.id !== 'index') };
+  const seeds = [current];
+  const add = candidate => {
+    const value = fingerprint(candidate);
+    if (!seeds.some(seed => fingerprint(seed) === value)) seeds.push(candidate);
+  };
+  add(legacy);
+  if (fingerprint(legacyEarlier) === 'f686b2efa12a8afc83664fbf94313328ccaffd9ac45b838ceb899f1e70eb0d4e')
+    add(legacyEarlier);
+  return seeds;
 }
 
 export function restoreBackup(absoluteBackupFile, newDirectory) {

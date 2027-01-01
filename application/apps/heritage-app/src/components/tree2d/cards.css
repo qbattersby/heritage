@@ -1,0 +1,256 @@
+/* Person cards share one reading order across Family, Tree and the picker. */
+.portrait-monogram {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  background: var(--sage-bg);
+  color: var(--sage);
+  font-weight: 620;
+  line-height: 1;
+  letter-spacing: -.026em;
+}
+.portrait-monogram[data-ink="1"] { color: var(--clay); background: var(--clay-bg); }
+.portrait-monogram[data-ink="2"] { color: var(--purple); background: var(--indigo-bg); }
+.portrait-monogram[data-ink="3"] { color: var(--teal); background: var(--soft); }
+.person-card .portrait-monogram {
+  font-family: var(--display-face);
+  font-size: calc(var(--photo) * .36);
+  letter-spacing: -.045em;
+  background: color-mix(in srgb, currentColor 9%, var(--panel));
+}
+.person-card .family-avatar:has(.portrait-monogram)::after {
+  inset: 5px;
+  border-radius: 6px;
+  border: 1px solid color-mix(in srgb, var(--ink) 9%, transparent);
+  box-shadow: none;
+}
+.family-cards {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 18px 36px;
+}
+.family-cards > button {
+  position: relative;
+  max-width: 100%;
+  flex: 0 0 132px;
+  min-width: 0;
+}
+.person-card {
+  --photo: 98px;
+  --name-size: 15px;
+  --sub-size: 13px;
+  display: flex;
+  flex-flow: column;
+  align-items: center;
+  text-align: center;
+  background: var(--panel);
+  color: var(--ink);
+  border: 1px solid color-mix(in srgb, var(--edge) 76%, var(--panel));
+  padding: 7px;
+  border-radius: 15px;
+  box-shadow: 0 1px 2px #10231e0b, 0 3px 7px #10231e08;
+  transition: border-color .14s ease, box-shadow .14s ease, background-color .14s ease;
+  cursor: pointer;
+}
+.person-card .family-avatar {
+  height: var(--photo);
+  width: var(--photo);
+  max-width: 100%;
+  border-radius: 9px;
+  position: relative;
+}
+.person-card .family-avatar::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  box-shadow: inset 0 0 0 1px #122c380a;
+}
+.person-card .card-caption {
+  width: 100%;
+  min-width: 0;
+  margin-block: auto;
+  padding-top: 7px;
+  line-height: 1.2;
+}
+.card-caption strong {
+  display: block;
+  overflow-wrap: anywhere;
+  font-size: var(--name-size);
+  font-weight: 665;
+}
+.card-caption strong > span { display: block; }
+.person-card .card-date, .person-card small {
+  display: block;
+  margin-top: 2px;
+  font-size: var(--sub-size);
+  line-height: 1.23;
+}
+.card-date { color: var(--muted); font-variant-numeric: tabular-nums; }
+.card-past { font-weight: 630; }
+.person-card small { color: var(--teal); font-weight: 580; }
+.person-card[aria-current] {
+  background: #064f50;
+  color: #fff;
+  border-color: #064847;
+  box-shadow: 0 2px 3px #183f3e22, 0 7px 16px #133e3c19;
+}
+.dark .person-card[aria-current] { background: #09595b; border-color: #60b4b2; }
+.person-card[aria-current] .card-date { color: #d4ede9; }
+.person-card[aria-current] small { color: #ffdd9a; }
+.person-card[aria-pressed="true"] {
+  border-color: var(--teal);
+  box-shadow: 0 0 0 2px var(--teal), 0 0 0 7px color-mix(in srgb, var(--teal) 12%, transparent);
+}
+.person-card[data-multi] { box-shadow: 0 0 0 3px var(--focus); }
+.person-card[data-multi]::after {
+  content: "✓";
+  position: absolute;
+  right: -6px;
+  top: -6px;
+  border-radius: 50%;
+  font-size: 15px;
+  line-height: 22px;
+  width: 26px;
+  height: 26px;
+  background: var(--teal);
+  border: 2px solid var(--panel);
+  font-weight: 700;
+  color: var(--on-action);
+}
+.heritage .person-card:focus-visible { outline-offset: 6px; }
+@media (hover: hover) {
+  .person-card:not([aria-current],[aria-pressed="true"]):hover {
+    border-color: var(--teal);
+    box-shadow: 0 2px 5px #0a272b0b, 0 6px 15px #10231e12;
+  }
+}
+.family-relatives h2 {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  justify-content: center;
+}
+.family-relatives h2::before, .family-relatives h2::after {
+  content: '';
+  width: min(110px, 20%);
+  height: 1px;
+  background: var(--edge);
+}
+.family-relatives .person-card { --photo: 58px; --name-size: 14px; }
+.family-relatives .family-cards { gap: 14px; }
+.family-relatives .person-card .family-avatar { width: var(--photo); border-radius: 50%; }
+.family-relatives .person-card .family-avatar::after { border-radius: 50%; }
+.family-parents .person-card, .family-children .person-card { --photo: 84px; }
+.family-children .family-cards { gap: 18px 22px; }
+.family-wires .couple { stroke: var(--marriage); }
+.family-wires .joint { fill: var(--panel); stroke: var(--marriage); stroke-width: 2; }
+.family-children .person-card, .family-parents .person-card { padding-bottom: 10px; }
+.family-unit .person-card .family-avatar { width: var(--photo); border-radius: 12px; }
+
+.tree-world .person-card .card-caption :is(strong, .card-date, small) {
+  text-overflow: ellipsis;
+  overflow: hidden;
+  white-space: nowrap;
+}
+.tree-world .person-card .card-caption strong > span { text-overflow: ellipsis; overflow: hidden; }
+/* Long kinship names need both lines. Borrow the space from the portrait,
+   retaining the chart geometry and the full relationship on hover. */
+.tree-world .person-card:has([data-long-relation]) .family-avatar { height: calc(var(--photo) - 14px); width: calc(var(--photo) - 14px); }
+.tree-world .person-card .card-caption small[data-long-relation] {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  white-space: normal;
+  font-size: min(13px, var(--sub-size));
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+  line-height: 1.13;
+}
+/* Increase the physical text size when neighbours are small. */
+.tree-world[data-compact] .person-card { --photo: 85px; --name-size: 17px; --sub-size: 15px; }
+/* Reserve up to three lines for double surnames. Extremely long records
+   retain the unabridged accessible name and the full name on the profile. */
+.tree-world .person-card:has([data-long]) { --photo: 78px; --name-size: 15px; }
+.tree-world[data-compact] .person-card:has([data-long]) { --photo: 70px; --name-size: 16px; }
+.tree-world .person-card .card-caption[data-long] strong {
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+}
+.tree-world .card-caption[data-long] strong > span { display: inline; }
+.tree-family-trace { pointer-events: none; position: absolute; inset: 0; width: 100%; height: 100%; }
+.tree-junction .union-point {
+  display: block;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: var(--panel);
+  border: 2.5px solid var(--marriage);
+}
+.tree-junction .union-point[data-former] { border-color: var(--muted); }
+.tree-junction .union-point[data-selected], .tree-junction button:is(:hover,:focus-visible) .union-point {
+  background: var(--marriage);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--marriage) 24%, transparent);
+}
+.tree-junction .union-date { width: max-content; white-space: nowrap; background: var(--canvas); padding-inline: 2px; border-radius: 3px; }
+.tree-junction .tree-collapse span { border: 1px solid var(--edge); box-shadow: 0 1px 4px #143c4412; }
+.tree-junction .tree-collapse:is(:hover,:focus-visible) span { border-color: var(--teal); }
+.tree-toolbar .tree-scale {
+  order: -1;
+  color: var(--muted);
+  width: 44px;
+  font-size: 13px;
+  font-weight: 590;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+.tree-toolbar button:first-child { order: -2; }
+.family-stage [data-rail] .tree-toolbar {
+  flex-direction: column;
+  gap: 3px;
+  left: max(16px, env(safe-area-inset-left));
+  top: 50%;
+  bottom: auto;
+  transform: translateY(-50%);
+  padding: 5px;
+  box-shadow: 0 2px 6px #162f3810, 0 12px 25px #1637560c;
+}
+[data-rail] .tree-toolbar .tree-scale { line-height: 26px; }
+[data-rail] .tree-toolbar button[aria-pressed] { position: relative; }
+[data-rail] .tree-toolbar button[data-tool="pan"] { margin-top: 7px; }
+[data-rail] .tree-toolbar button[data-tool="pan"]::before {
+  content: ''; height: 1px; position: absolute; top: -6px; left: 4px; right: 4px; background: var(--line);
+}
+@media (max-width: 800px), (max-height: 500px) {
+  .tree-toolbar .tree-scale { display: none; }
+}
+@media (max-height: 875px) {
+  .family-unit { gap: 30px; }
+  .family-parents .person-card, .family-children .person-card { --photo: 70px; }
+  .family-partners .person-card { --photo: 88px; }
+}
+@media (max-width: 700px) {
+  .family-cards { gap: 22px; }
+  .family-cards > button { flex-basis: min(128px, (100% - 22px)/2); }
+  .family-cards .person-card { --name-size: 14px; }
+  .family-children .family-cards { gap: 12px; }
+  .family-children .person-card { flex-basis: min(120px, (100% - 24px)/3); --photo: 68px; }
+  .family-relatives .person-card { flex-basis: min(126px, (100% - 14px)/2); }
+}
+@media (max-width: 450px) {
+  .family-children .person-card { --photo: 56px; --sub-size: 12px; padding-inline: 4px; }
+}
+@media (max-width: 370px), (max-height: 700px) {
+  .family-unit { gap: 26px; }
+  .family-cards .person-card { --photo: 60px; --name-size: 14px; --sub-size: 12px; padding: 5px 4px 7px; }
+  .family-partners .person-card { --photo: 76px; }
+  .family-children .family-cards { gap: 8px; }
+  .family-children .person-card { --photo: 48px; }
+}

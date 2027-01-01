@@ -4,11 +4,11 @@ const {test} = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
-const apps = path.resolve(__dirname, '../heirloom/apps');
+const apps = path.resolve(__dirname, '../application/apps');
 const gql = require('../.build/graphql');
-const schemaText = fs.readFileSync(path.join(apps, 'heirloom-api/schema.gql'), 'utf8');
-const {TreeCanvas, Trees} = require('../heirloom/apps/heirloom-api/src/auth/viewer-queries.json');
-const {install, RESEARCH, canvas} = require('../heirloom/apps/heirloom-api/tree-read.cjs');
+const schemaText = fs.readFileSync(path.join(apps, 'heritage-api/schema.gql'), 'utf8');
+const {TreeCanvas, Trees} = require('../application/apps/heritage-api/src/auth/viewer-queries.json');
+const {install, RESEARCH, canvas, standaloneOrigin} = require('../application/apps/heritage-api/tree-read.cjs');
 
 // Supply rows in storage order, deliberately different from ID order.
 function rows(tree) {
@@ -114,6 +114,49 @@ function setup({missingResolver = false} = {}) {
   return {run, reads, original, db};
 }
 
+test('standalone startup prefers HERITAGE_* and falls back to HEIRLOOM_* only when absent', () => {
+  const code = 's'.repeat(24);
+  const url = 'https://family.example.test';
+  const legacy = { FRONTEND_URL: url, HEIRLOOM_MODE: 'standalone', HEIRLOOM_SETUP_CODE: code };
+  const current = { FRONTEND_URL: url, HERITAGE_MODE: 'standalone', HERITAGE_SETUP_CODE: code };
+  assert.equal(standaloneOrigin(current).origin, url);
+  assert.equal(standaloneOrigin(legacy).origin, url);
+  assert.equal(standaloneOrigin({ ...legacy, ...current }).origin, url);
+  assert.equal(standaloneOrigin({
+    ...legacy, HERITAGE_MODE: 'standalone', HERITAGE_SETUP_CODE: 'n'.repeat(24),
+  }).origin, url);
+  for (const patch of [
+    { HERITAGE_MODE: 'production' },
+    { HERITAGE_MODE: '' },
+    { HERITAGE_SETUP_CODE: 'short' },
+    { HERITAGE_SETUP_CODE: '' },
+    { HERITAGE_SETUP_CODE: 's'.repeat(23) },
+  ]) {
+    assert.throws(() => standaloneOrigin({ ...legacy, ...patch }),
+      /Configure a private origin and setup code/);
+  }
+  for (const env of [
+    { FRONTEND_URL: url, HERITAGE_SETUP_CODE: code },
+    { FRONTEND_URL: url, HERITAGE_MODE: 'standalone' },
+    { ...current, HERITAGE_MODE: undefined },
+    { ...current, HERITAGE_SETUP_CODE: undefined },
+    { ...current, HERITAGE_SETUP_CODE: code.slice(1) },
+  ]) {
+    assert.throws(() => standaloneOrigin(env), /Configure a private origin and setup code/);
+  }
+  for (const bad of [
+    url + '/', url + '/path', 'http://family.example.test', 'http://127.0.0.1',
+    'http://localhost.evil.test',
+  ]) {
+    assert.throws(() => standaloneOrigin({ ...current, FRONTEND_URL: bad }),
+      /Configure a private origin and setup code/);
+  }
+  assert.throws(() => standaloneOrigin({ ...current, FRONTEND_URL: 'not a url' }), /Invalid URL/);
+  assert.equal(standaloneOrigin({ ...current, FRONTEND_URL: 'https://localhost:8443' }).origin, 'https://localhost:8443');
+  assert.equal(standaloneOrigin({ ...current, FRONTEND_URL: 'http://localhost' }).origin, 'http://localhost');
+  assert.equal(standaloneOrigin({ ...current, FRONTEND_URL: 'http://localhost:5173' }).origin, 'http://localhost:5173');
+});
+
 test('the pinned canvas preserves first dates, relationship ordering and nested field types', async () => {
   const {run, original} = setup();
   const {errors, data} = await run(TreeCanvas);
@@ -193,7 +236,7 @@ test('an unexpected upstream field implementation stops installation', () => {
 });
 
 test('the exact client research projection preserves event owners, citations, missing and fuzzy dates', async () => {
-  const client = fs.readFileSync(path.join(apps, 'heirloom-app/src/components/tree2d/research.ts'), 'utf8');
+  const client = fs.readFileSync(path.join(apps, 'heritage-app/src/components/tree2d/research.ts'), 'utf8');
   assert.equal(gql.stripIgnoredCharacters(client.match(/TREE_RESEARCH = `([^`]+)`/)[1]), RESEARCH);
   const {run, reads, original} = setup();
   const document = gql.parse(RESEARCH);

@@ -3,7 +3,7 @@ import { fileURLToPath } from 'node:url';
 import { Client } from '@modelcontextprotocol/client';
 import { StdioClientTransport } from '@modelcontextprotocol/client/stdio';
 
-const client = new Client({ name: 'heirloom-walkthrough', version: '1.0.0' });
+const client = new Client({ name: 'heritage-walkthrough', version: '1.0.0' });
 const transport = new StdioClientTransport({
   command: process.execPath,
   args: [fileURLToPath(new URL('./server.mjs', import.meta.url)), '--demo'],

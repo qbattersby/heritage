@@ -13,7 +13,7 @@ const paint = page => page.evaluate(async () => {
 });
 
 async function cover(container) {
-  const image = container.locator('.heirloom-landscape');
+  const image = container.locator('.heritage-landscape');
   await image.waitFor();
   return image.evaluate(async el => {
     await el.decode();
@@ -138,7 +138,7 @@ async function phone(page, base) {
   assert.match(await page.locator('.person-heading small').innerText(), /c\. 1899/);
   await button(page.locator('.family-current'), 'Profile').tap();
   const profile = page.locator('.profile-page');
-  assert.equal(await profile.locator('.heirloom-landscape').count(), 0);
+  assert.equal(await profile.locator('.heritage-landscape').count(), 0);
   assert.equal(await profile.locator('.record-portrait .portrait-monogram').innerText(), 'SQ',
     'a profile with no photo should use initials');
   await button(page, 'Full screen').tap();
@@ -198,7 +198,7 @@ async function reader(page, base) {
   }
   await button(page.locator('.family-current'), 'Profil').tap();
   await page.locator('.profile-page .profile-name').waitFor();
-  assert.equal(await page.locator('.profile-page .heirloom-landscape').count(), 0);
+  assert.equal(await page.locator('.profile-page .heritage-landscape').count(), 0);
 }
 
 async function mixedRoles(page, base) {
@@ -283,7 +283,7 @@ async function profileSpread(page, base) {
       if (el.getBoundingClientRect().left !== 0 || el.getBoundingClientRect().right !== innerWidth)
         return 'profile does not span the viewport';
       const actions = [...el.querySelectorAll('.record-actions button')].map(n => n.getBoundingClientRect());
-      if (el.querySelector('.profile-hero .heirloom-landscape')) return 'tree cover shown on a person';
+      if (el.querySelector('.profile-hero .heritage-landscape')) return 'tree cover shown on a person';
       const regions = ['.record-portrait', '.record-summary', '.profile-vitals', '.record-actions'].map(box);
       for (const [index, rect] of regions.entries()) {
         if (rect.left < 0 || rect.right > innerWidth + 1) return 'identity area clipped';
@@ -602,7 +602,7 @@ async function selectionBar(page, base) {
 async function relationship(page, base, fr) {
   const width = page.viewportSize().width;
   await page.setViewportSize({ width, height: width > 1000 ? 1000 : 844 });
-  if (fr) await page.addInitScript(() => localStorage.setItem('heirloom-theme', 'dark'));
+  if (fr) await page.addInitScript(() => localStorage.setItem('heritage-theme', 'dark'));
   const operations = [], workers = [];
   page.on('worker', worker => workers.push(worker.url()));
   page.on('request', request => {

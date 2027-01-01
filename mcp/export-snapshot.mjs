@@ -1,6 +1,6 @@
 // Heritage Family. AGPL-3.0-only.
 // Zero-dependency converter from a Heritage DB JSON export or Postgres JSON dump
-// into a privacy-filtered `heirloom-research/v1` MCP snapshot (mode 0600).
+// into a privacy-filtered `heritage-research/v1` MCP snapshot (mode 0600).
 import { chmodSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 
@@ -213,7 +213,7 @@ function normalizeEventType(rawType, ownerKind, warnings, eventId) {
 }
 
 /**
- * Convert raw Heritage DB/tree JSON into a validated-shape `heirloom-research/v1` snapshot.
+ * Convert raw Heritage DB/tree JSON into a validated-shape `heritage-research/v1` snapshot.
  */
 export function exportSnapshot(raw, options = {}) {
   const livingPolicy = options.livingPolicy || 'omit';
@@ -409,7 +409,7 @@ export function exportSnapshot(raw, options = {}) {
 
   const treeName = sanitizeText(normalized.tree.name, CAPS.treeName, warnings, 'tree.name') || 'Family Tree';
   const snapshot = {
-    format: 'heirloom-research/v1',
+    format: 'heritage-research/v1',
     tree: { id: normalized.tree.id, name: treeName, asOf },
     persons,
     unions,

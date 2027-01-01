@@ -3,7 +3,7 @@ const assert = require('node:assert/strict');
 const { test } = require('node:test');
 const { resolve } = require('node:path');
 const { findHints } = require(resolve(process.argv[2] ||
-  __dirname + '/../../heirloom/apps/heirloom-app/src/components/tree2d/hints.ts'));
+  __dirname + '/../../application/apps/heritage-app/src/components/tree2d/hints.ts'));
 const { makeTree } = require('../preview/meadow.cjs');
 
 const august = 'August Reed · Death notice, 2006 · Kingston · Page 8';

@@ -32,7 +32,7 @@ async function check(browser, width, fr, guest) {
     assert(response.ok());
   };
   try {
-    if (fr) await page.addInitScript(() => localStorage.setItem('heirloom-theme', 'dark'));
+    if (fr) await page.addInitScript(() => localStorage.setItem('heritage-theme', 'dark'));
     if (!guest) {
       await update('UpdateEvent', 'birth-a', { place: 'Ottawa, Ontario, Canada' });
       await update('UpdatePerson', 'a', { firstName: 'Alex' });

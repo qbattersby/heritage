@@ -29,7 +29,7 @@ async function run(engine, width, fr) {
   };
   try {
     await page.addInitScript(dark => {
-      if (dark) localStorage.setItem('heirloom-theme', 'dark');
+      if (dark) localStorage.setItem('heritage-theme', 'dark');
       Object.defineProperty(navigator, 'clipboard', { value: { async writeText(text) {
         if (window.deny) throw new Error('Clipboard blocked');
         window.copied = text;

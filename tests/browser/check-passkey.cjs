@@ -127,7 +127,7 @@ async function check() {
     assert.equal((await context.request.get(endpoint('/me'))).status(), 401);
 
     assert((await post('/login', { email, password })).ok());
-    await page.evaluate(() => localStorage.setItem('heirloom-lang', 'fr'));
+    await page.evaluate(() => localStorage.setItem('heritage-lang', 'fr'));
     await page.goto(base + '/account');
     await page.getByRole('region', { name: 'Clés d’accès' }).getByText('Aucune clé d’accès enregistrée.').waitFor();
     console.log('Passkey enrollment, account-bound sign-in, replay rejection, removal, password recovery, and French account UI passed.');

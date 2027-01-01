@@ -1,0 +1,65 @@
+/* Small cues for following a person or opening a record. AGPL-3.0-only.
+   Keep the tree's pan layer and every pointer target structurally stable. */
+@media (prefers-reduced-motion: no-preference) {
+  .heritage {
+    --settle: cubic-bezier(.21,.81,.29,1);
+    --press: 130ms;
+  }
+  .heritage :is(.family-primary, .guide-open, .family-current button, .family-switch button,
+      .tree-toolbar button, .tree-actions button, .tree-actions-bar button, .profile-relative,
+      .record-actions button, .profile-index button, .record-citation, .record-union, .record-details summary,
+      .record-note-toggle, .profile-sources button) {
+    transition: background-color var(--press), border-color var(--press), color var(--press),
+      box-shadow var(--press), scale var(--press) var(--settle);
+  }
+  .heritage :is(.family-primary, .guide-open, .family-current button, .family-switch button,
+      .tree-toolbar button, .tree-actions button, .tree-actions-bar button, .profile-relative,
+      .record-actions button, .profile-index button):enabled:active {
+    scale: .965;
+    transition-duration: 65ms;
+  }
+  .heritage :is(.tree-enter, .profile-relative, .profile-sources button, .guide-open) > svg:last-child,
+  .tree-collapse span, .tree-junction .union-point, .person-card .family-avatar > * {
+    transition: transform 220ms var(--settle), box-shadow var(--press), background-color var(--press);
+  }
+  .heritage .tree-tile { animation: heritage-arrive .34s var(--settle) backwards; }
+  .heritage .tree-tile:nth-child(2) { animation-delay: 45ms; }
+  .library-practice { animation: heritage-arrive .35s 75ms var(--settle) backwards; }
+  .family-switch [aria-pressed="true"] .family-icon,
+  .person-heading > .family-avatar { animation: heritage-select 235ms var(--settle); }
+  .tree-family-trace { animation: heritage-ink 145ms ease-out; }
+  .family-unit .family-wires { transition: color .16s ease; }
+  .family-unit:has(.person-card:focus-visible) .family-wires { color: var(--teal); }
+  .family-current[data-preview] { animation: heritage-arrive 220ms var(--settle); }
+  .family-search[open], .family-drawer:not(.profile-page) { animation: heritage-arrive 180ms var(--settle); }
+  .family-search[open]::backdrop { animation: heritage-ink 170ms ease-out; }
+  .guide-steps span { transition: background-color .2s; }
+  .guide-demo, .guide-lesson, .record-evidence, .record-details[open] .record-facts {
+    animation: heritage-arrive 215ms var(--settle);
+  }
+  .profile-page .profile-vitals { animation: heritage-arrive 245ms 50ms var(--settle) backwards; }
+  .profile-page .record-summary, .profile-page .record-actions { animation: heritage-arrive 255ms var(--settle); }
+  .profile-page .record-actions { animation-delay: 30ms; animation-fill-mode: backwards; }
+  .profile-columns > section, .profile-archive > section {
+    transition: box-shadow .17s ease, border-color .17s ease;
+  }
+  @media (min-width: 976px) {
+    .family-browser[data-inspecting]:not([data-fullscreen]) .family-current {
+      animation-name: heritage-inspect;
+    }
+  }
+  @media (hover: hover) and (pointer: fine) {
+    .tree-tile:has(h2 a:hover) .tree-enter svg,
+    .heritage :is(.profile-relative, .profile-sources button, .guide-open):hover > svg:last-child:not(:first-child) {
+      transform: translateX(3px);
+    }
+    .person-card:is(:hover, :focus-visible) .family-avatar > * { transform: scale(1.045); }
+    .person-card:active .family-avatar > * { transform: scale(.975); transition-duration: 75ms; }
+    .tree-collapse:is(:hover,:focus-visible) span { transform: scale(1.1); }
+    .family-unit:has(.person-card:hover) .family-wires { color: var(--teal); }
+  }
+  @keyframes heritage-arrive { from { opacity: .45; translate: 0 8px; } }
+  @keyframes heritage-inspect { from { opacity: .5; translate: 16px 0; } }
+  @keyframes heritage-ink { from { opacity: .08; } }
+  @keyframes heritage-select { from { opacity: .65; scale: .88; } }
+}

@@ -7,7 +7,7 @@ const { resolve } = require('node:path');
 const { test } = require('node:test');
 const { Worker, isMainThread, workerData, parentPort } = require('node:worker_threads');
 
-const src = workerData ?? resolve(process.argv[2] || __dirname + '/../../heirloom/apps/heirloom-app/src/components/tree2d');
+const src = workerData ?? resolve(process.argv[2] || __dirname + '/../../application/apps/heritage-app/src/components/tree2d');
 // The app bundler supplies the extension for these two TypeScript imports.
 const hooks = registerHooks({ resolve(name, context, next) {
   return next(['./scene', './layout'].includes(name) ? name + '.ts' : name, context);

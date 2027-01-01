@@ -1,4 +1,4 @@
-// Run from a built heirloom-api workspace with node --test /path/to/tests/auth-races.test.cjs.
+// Run from a built heritage-api workspace with node --test /path/to/tests/auth-races.test.cjs.
 // Prisma's development dependencies provide an ephemeral in-memory database.
 // No running installation or DATABASE_URL is used.
 const { test, before, after } = require('node:test');
@@ -7,6 +7,7 @@ const { createRequire } = require('node:module');
 const { randomUUID } = require('node:crypto');
 const fs = require('node:fs');
 const path = require('node:path');
+const { spawnSync } = require('node:child_process');
 
 const api = createRequire(path.resolve('package.json'));
 const cli = createRequire(api.resolve('prisma/package.json'));
@@ -39,6 +40,7 @@ moduleEntry.exports = {
 };
 const { PasskeysService } = api('./dist/auth/passkeys.service.js');
 const { PasskeysController } = api('./dist/auth/passkeys.controller.js');
+const { passkeySettings } = api('./dist/auth/passkeys.settings.js');
 moduleEntry.exports = webauthn;
 
 const origin = 'https://family.example.test';
@@ -48,8 +50,9 @@ const settings = { origin, secure: true, rpID: new URL(origin).hostname };
 let engine, server, folder, db, auth, keys;
 before(async () => {
   Object.assign(process.env, {
-    FRONTEND_URL: origin, HEIRLOOM_MODE: 'standalone', HERITAGE_PASSKEYS: 'on', HERITAGE_INVITES: 'on',
+    FRONTEND_URL: origin, HERITAGE_MODE: 'standalone', HERITAGE_PASSKEYS: 'on', HERITAGE_INVITES: 'on',
   });
+  delete process.env.HEIRLOOM_MODE;
   engine = await PGlite.create();
   for (const name of fs.readdirSync('prisma/migrations').filter(n => /^\d/.test(n)).sort()) {
     await engine.exec(fs.readFileSync(path.join('prisma/migrations', name, 'migration.sql'), 'utf8'));
@@ -85,6 +88,27 @@ function browser() {
     },
   };
 }
+
+async function withEnv(values, run) {
+  const saved = {};
+  for (const key of Object.keys(values)) {
+    saved[key] = process.env[key];
+    if (values[key] === undefined) delete process.env[key];
+    else process.env[key] = values[key];
+  }
+  try {
+    return await run();
+  } finally {
+    for (const key of Object.keys(saved)) {
+      if (saved[key] === undefined) delete process.env[key];
+      else process.env[key] = saved[key];
+    }
+  }
+}
+
+const configFor = values => ({
+  get: key => key === 'FRONTEND_URL' ? origin : values[key],
+});
 
 async function account() {
   const email = randomUUID() + '@example.test';
@@ -138,7 +162,7 @@ async function signIn(person) {
 
 test('setup and invitation acceptance expose the session only in the cookie', async () => {
   const setupCode = randomUUID();
-  const service = new AuthService(db, { get: key => key === 'HEIRLOOM_SETUP_CODE' ? setupCode : origin });
+  const service = new AuthService(db, configFor({ HERITAGE_SETUP_CODE: setupCode }));
   const controller = new AuthController(service, db);
   const admin = browser();
   const owner = await controller.setup({ email: 'owner@example.test', password, setupCode }, admin.response);
@@ -151,6 +175,105 @@ test('setup and invitation acceptance expose the session only in the cookie', as
     { email: 'guest@example.test', password }, guest.response);
   assert.deepEqual(Object.keys(member).sort(), ['role', 'treeId', 'user']);
   assert.equal((await currentUser(db, guest.cookies)).id, member.user.id);
+});
+
+test('setup code prefers HERITAGE_SETUP_CODE and does not fall through an invalid new value', async () => {
+  const current = 'n'.repeat(24);
+  const legacy = 'l'.repeat(24);
+  const passed = { message: 'setup passed the code check' };
+  const unreachable = { $transaction() { throw Error(passed.message); } };
+  const attempt = (values, code) => new AuthService(unreachable, configFor(values))
+    .setupFirstAdmin('owner@example.test', password, undefined, code);
+  await assert.rejects(attempt({ HERITAGE_SETUP_CODE: current }, current), passed);
+  await assert.rejects(attempt({ HEIRLOOM_SETUP_CODE: legacy }, legacy), passed);
+  await assert.rejects(attempt({ HERITAGE_SETUP_CODE: current, HEIRLOOM_SETUP_CODE: legacy }, current), passed);
+  await assert.rejects(attempt({ HERITAGE_SETUP_CODE: current, HEIRLOOM_SETUP_CODE: legacy }, legacy),
+    { message: 'Invalid setup code' });
+  for (const bad of ['', 'short', 'n'.repeat(23)]) {
+    await assert.rejects(attempt({ HERITAGE_SETUP_CODE: bad, HEIRLOOM_SETUP_CODE: legacy }, legacy),
+      { message: 'Invalid setup code' });
+  }
+  for (const values of [{}, { HERITAGE_SETUP_CODE: '', HEIRLOOM_SETUP_CODE: '' }]) {
+    await assert.rejects(attempt(values, current), { message: 'Invalid setup code' });
+  }
+});
+
+test('passkey settings prefer HERITAGE_MODE and preserve origin checks', async () => {
+  await withEnv({ FRONTEND_URL: origin, HERITAGE_MODE: 'standalone', HEIRLOOM_MODE: undefined }, () => {
+    assert.deepEqual(passkeySettings(), settings);
+  });
+  await withEnv({ FRONTEND_URL: origin, HERITAGE_MODE: undefined, HEIRLOOM_MODE: 'standalone' }, () => {
+    assert.deepEqual(passkeySettings(), settings);
+  });
+  await withEnv({ FRONTEND_URL: origin, HERITAGE_MODE: 'standalone', HEIRLOOM_MODE: 'production' }, () => {
+    assert.deepEqual(passkeySettings(), settings);
+  });
+  for (const mode of ['production', '', 'STANDALONE']) {
+    await withEnv({ FRONTEND_URL: origin, HERITAGE_MODE: mode, HEIRLOOM_MODE: 'standalone' }, () => {
+      assert.equal(passkeySettings(), undefined);
+    });
+  }
+  for (const bad of [
+    origin + '/', origin + '/path', origin + '?query', 'http://family.example.test',
+    'http://localhost', 'ftp://family.example.test',
+  ]) {
+    await withEnv({ FRONTEND_URL: bad, HERITAGE_MODE: 'standalone', HEIRLOOM_MODE: undefined }, () => {
+      assert.equal(passkeySettings(), undefined);
+    });
+  }
+  await withEnv({ FRONTEND_URL: 'http://localhost:5173', HERITAGE_MODE: 'standalone', HEIRLOOM_MODE: undefined }, () => {
+    assert.deepEqual(passkeySettings(), { origin: 'http://localhost:5173', rpID: 'localhost', secure: false });
+  });
+  await withEnv({ FRONTEND_URL: origin, HERITAGE_MODE: 'standalone', HERITAGE_PASSKEYS: 'off' }, () => {
+    assert.equal(passkeySettings(), undefined);
+  });
+});
+
+function recoverMode(values, input = '') {
+  const env = { ...process.env };
+  delete env.HERITAGE_MODE;
+  delete env.HEIRLOOM_MODE;
+  Object.assign(env, values);
+  return spawnSync(process.execPath, ['-e', `
+    const Module = require('node:module');
+    const load = Module._load;
+    Module._load = function(request) {
+      if (request === './prisma/prisma.service') return { PrismaService: class {
+        async $transaction(fn) { return fn({
+          user: { update: async () => ({ id: 'synthetic' }) },
+          session: { deleteMany: async () => ({ count: 0 }) },
+          passkeyChallenge: { deleteMany: async () => ({ count: 0 }) },
+          passkey: { deleteMany: async () => ({ count: 0 }) },
+        }); }
+        async $disconnect() {}
+      } };
+      return load.apply(this, arguments);
+    };
+    require('./dist/recover.js');
+  `], { cwd: process.cwd(), env, input, encoding: 'utf8' });
+}
+
+test('recover prefers HERITAGE_MODE and does not fall through an invalid new value', () => {
+  const input = JSON.stringify({ email: 'owner@example.test', password, removePasskeys: true });
+  for (const values of [
+    { HERITAGE_MODE: 'standalone' },
+    { HEIRLOOM_MODE: 'standalone' },
+    { HERITAGE_MODE: 'standalone', HEIRLOOM_MODE: 'production' },
+  ]) {
+    const result = recoverMode(values, input);
+    assert.equal(result.status, 0, result.stderr);
+    assert.match(result.stdout, /Password changed/);
+  }
+  for (const values of [
+    {},
+    { HERITAGE_MODE: 'production', HEIRLOOM_MODE: 'standalone' },
+    { HERITAGE_MODE: '', HEIRLOOM_MODE: 'standalone' },
+  ]) {
+    const result = recoverMode(values, input);
+    assert.equal(result.status, 1);
+    assert.match(result.stderr, /Password recovery failed/);
+    assert.equal(result.stdout, '');
+  }
 });
 
 test('recovery wins before a password login can create its session', async () => {

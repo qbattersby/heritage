@@ -19,7 +19,7 @@ La base de données, les fichiers originaux et la sauvegarde rapide occupent des
 
 ### Pourquoi la première visite prend plus de temps
 
-À l’ouverture d’un arbre, Heritage charge les personnes et les liens nécessaires à son affichage. **Rechercher** peut ensuite trouver un nom dans le navigateur. Il faut charger des données supplémentaires pour ouvrir un profil détaillé, afficher une photo ou lire du texte imprimé. Le serveur vérifie les droits d’accès à l’arbre avant d’envoyer les premières fiches. La [configuration web](https://github.com/qbattersby/heritage/blob/main/heirloom/apps/heirloom-app/nginx.conf) indique que cette réponse est privée et demande aux caches de ne pas la conserver.
+À l’ouverture d’un arbre, Heritage charge les personnes et les liens nécessaires à son affichage. **Rechercher** peut ensuite trouver un nom dans le navigateur. Il faut charger des données supplémentaires pour ouvrir un profil détaillé, afficher une photo ou lire du texte imprimé. Le serveur vérifie les droits d’accès à l’arbre avant d’envoyer les premières fiches. La [configuration web](https://github.com/qbattersby/heritage/blob/main/application/apps/heritage-app/nginx.conf) indique que cette réponse est privée et demande aux caches de ne pas la conserver.
 
 Lors d’un essai avec un arbre fictif, la compression gzip et une requête dédiée à l’arbre ont réduit le volume de données transférées entre l’ouverture de l’arbre et l’affichage du premier nom recherché.
 
@@ -30,6 +30,13 @@ Lors d’un essai avec un arbre fictif, la compression gzip et une requête déd
 | Durée médiane avec un débit simulé de 10 Mbit/s et une latence de 40 ms | 5,16 s | 1,51 s |
 
 L’essai portait sur 13 419 personnes fictives réparties en de nombreuses petites familles, sans photos. Le serveur fonctionnait déjà et le compte était connecté. Chaque essai utilisait un nouveau contexte de navigation. Les mesures portent sur huit essais en local et quatre avec un débit limité. Les temps excluent une pause fixe de 600 ms avant la saisie. Pour repérer un ralentissement, chronométrez séparément l’ouverture de l’arbre, la recherche d’un deuxième nom et le chargement d’une image originale.
+
+### Compatibilité avec les anciens noms
+
+- `HERITAGE_MODE` et `HERITAGE_SETUP_CODE` ont la priorité lorsqu’ils sont définis ; `HEIRLOOM_MODE` et `HEIRLOOM_SETUP_CODE` restent acceptés si les nouveaux noms sont absents.
+- Les préférences du navigateur utilisent les nouvelles clés `heritage-theme`, `heritage-lang` et `heritage-collapsed-<arbre>`.
+- Les sauvegardes utilisent `.heritage` ; les anciennes sauvegardes `.heirloom` restent prises en charge. Le contrôle des fichiers sources refuse ces deux extensions.
+- Les instantanés de recherche acceptent `heritage-research/v1` et l’ancien `heirloom-research/v1` ; les livres de recherche utilisent toujours `heritage-research-book/v1`.
 
 ## Recherche locale avec MCP
 
@@ -56,7 +63,7 @@ node mcp/demo-write.mjs "$HOME/Heritage Practice"
 node mcp/workspace.mjs status "$HOME/Heritage Practice"
 ```
 
-Vérifiez que le résultat indique la révision 1, 29 personnes et `backupVerified: true`. Pour vérifier de nouveau une copie existante, exécutez uniquement la dernière commande. Les sauvegardes compressées au format `.heirloom` se trouvent par défaut à côté du dossier de travail. Elles contiennent des données de recherche. Elles ne sont pas chiffrées et ne permettent pas de restaurer le site.
+Vérifiez que le résultat indique la révision 1, 29 personnes et `backupVerified: true`. Pour vérifier de nouveau une copie existante, exécutez uniquement la dernière commande. Les sauvegardes compressées au format `.heritage` se trouvent par défaut à côté du dossier de travail. Elles contiennent des données de recherche. Elles ne sont pas chiffrées et ne permettent pas de restaurer le site.
 
 ### Choisir ce que le logiciel client peut voir
 

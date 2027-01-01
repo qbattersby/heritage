@@ -8,7 +8,7 @@ delete process.env.DEBUG;
 delete process.env.PWDEBUG;
 
 const { chromium, request } = require('playwright');
-const viewerQueries = require('../../heirloom/apps/heirloom-api/src/auth/viewer-queries.json');
+const viewerQueries = require('../../application/apps/heritage-api/src/auth/viewer-queries.json');
 
 const sharedName = 'Synthetic Garden Tree';
 const privateName = 'Synthetic GEDCOM Tree';

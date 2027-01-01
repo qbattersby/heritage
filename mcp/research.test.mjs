@@ -1,20 +1,22 @@
 // Heritage Family. AGPL-3.0-only. All records in this suite are fictional.
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { copyFileSync, existsSync, mkdtempSync, readFileSync, rmSync, symlinkSync, truncateSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import test from 'node:test';
 import { pathToFileURL } from 'node:url';
 import { Client } from '@modelcontextprotocol/client';
 import { StdioClientTransport } from '@modelcontextprotocol/client/stdio';
-import { load, validate } from './schema.mjs';
+import { load, validate, validateWorking } from './schema.mjs';
 import { research } from './research.mjs';
 import { projectedDemo } from './refresh-demo.mjs';
+import { practiceSeeds } from './storage.mjs';
 
 const server = join(import.meta.dirname, 'server.mjs');
 const example = () => JSON.parse(readFileSync(new URL('./meadow-family.json', import.meta.url)));
 const checkout = existsSync(new URL('../tests/preview/meadow.cjs', import.meta.url)) ||
-  existsSync(new URL('../heirloom/apps/heirloom-app/package.json', import.meta.url));
+  existsSync(new URL('../application/apps/heritage-app/package.json', import.meta.url));
 if (checkout) {
   test('Fictional records match the working browser tree and include only approved fields', async () => {
     const projected = await projectedDemo();
@@ -24,7 +26,7 @@ if (checkout) {
 
   test('The standalone resolver and public gazetteer match the browser byte for byte', () => {
     for (const file of ['geography.ts', 'gazetteer.bin', 'README.md']) {
-      const original = new URL('../heirloom/apps/heirloom-app/src/components/tree2d/places/' + file, import.meta.url);
+      const original = new URL('../application/apps/heritage-app/src/components/tree2d/places/' + file, import.meta.url);
       assert(readFileSync(new URL('./places/' + file, import.meta.url)).equals(readFileSync(original)), file);
     }
   });
@@ -37,7 +39,7 @@ function scratch(t) {
 }
 
 async function connect(t, args = ['--demo'], mode = 'legacy') {
-  const client = new Client({ name: 'heirloom-test', version: '1' }, { versionNegotiation: { mode } });
+  const client = new Client({ name: 'heritage-test', version: '1' }, { versionNegotiation: { mode } });
   const transport = new StdioClientTransport({ command: process.execPath, args: [server, ...args], stderr: 'pipe' });
   let log = '';
   transport.stderr.on('data', chunk => { log += chunk; });
@@ -288,7 +290,7 @@ test('A missing public index refuses place IDs without disabling original-text s
 test('Only the explicitly supplied snapshot is available and the server never rereads or edits it', async t => {
   const file = scratch(t);
   const data = {
-    format: 'heirloom-research/v1', tree: { id: 'second', name: 'Fictional copy', asOf: '2026-08-01' },
+    format: 'heritage-research/v1', tree: { id: 'second', name: 'Fictional copy', asOf: '2026-08-01' },
     persons: [{ id: 'a', firstName: 'Another' }], unions: [], events: [], sources: [],
   };
   const bytes = JSON.stringify(data);
@@ -323,6 +325,35 @@ test('Invalid inputs fail closed, without names or paths in startup diagnostics'
   assert.throws(() => load(['--snapshot', file + '.json']), { code: 'ELOOP' });
   truncateSync(file, 32 * 1024 * 1024 + 1);
   assert.throws(() => load(['--snapshot', file]), /Invalid file/);
+});
+
+test('Both snapshot formats validate and keep their stored format', t => {
+  const file = scratch(t);
+  for (const format of ['heritage-research/v1', 'heirloom-research/v1']) {
+    const data = { ...example(), format };
+    writeFileSync(file, JSON.stringify(data));
+    const loaded = load(['--snapshot', file]);
+    assert.equal(loaded.format, format);
+    assert.equal(validate(data).format, format);
+    assert.equal(validateWorking(data).format, format);
+  }
+  const data = { ...example(), format: 'heritage-research/v2' };
+  assert.throws(() => validate(data), /format/);
+});
+
+test('Legacy practice seeds stay reproducible beside the new format', () => {
+  const { mode, ...fixture } = load(['--demo']);
+  assert.equal(mode, 'fictional-demo');
+  const current = validateWorking(fixture);
+  assert.equal(current.format, 'heritage-research/v1');
+  const newEarlier = { ...current, sources: current.sources.filter(source => source.id !== 'index') };
+  const legacy = validateWorking({ ...current, format: 'heirloom-research/v1' });
+  const beforeHints = { ...legacy, sources: legacy.sources.filter(source => source.id !== 'index') };
+  const digest = value => createHash('sha256').update(JSON.stringify(value)).digest('hex');
+  assert.equal(digest(beforeHints), 'f686b2efa12a8afc83664fbf94313328ccaffd9ac45b838ceb899f1e70eb0d4e');
+  const seeds = practiceSeeds().map(digest).sort();
+  assert.deepEqual(seeds, [digest(current), digest(legacy), digest(beforeHints)].sort());
+  assert(!seeds.includes(digest(newEarlier)), 'New-format pre-Hints tree is not an issued practice seed.');
 });
 
 test('Schema rejects extra metadata, inconsistent ownership and broken references', () => {

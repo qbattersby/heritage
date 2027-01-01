@@ -3,10 +3,192 @@ const assert = require('node:assert/strict');
 const { createHash } = require('node:crypto');
 const fs = require('node:fs');
 const http = require('node:http');
+const vm = require('node:vm');
 const path = require('node:path');
+const { stripTypeScriptTypes } = require('node:module');
 const { once } = require('node:events');
-const queries = require('../../heirloom/apps/heirloom-api/src/auth/viewer-queries.json');
+const queries = require('../../application/apps/heritage-api/src/auth/viewer-queries.json');
 const { createPreview, previewDist } = require('./server.cjs');
+
+function fakeStorage(entries = {}, options = {}) {
+  const values = new Map(Object.entries(entries));
+  const writes = [], removals = [];
+  return {
+    getItem(key) {
+      if (options.getThrows) throw Error('Storage blocked');
+      return values.has(key) ? values.get(key) : null;
+    },
+    setItem(key, value) {
+      if (options.setThrows) throw Error('Storage blocked');
+      writes.push([key, String(value)]);
+      values.set(key, String(value));
+    },
+    removeItem(key) { removals.push(key); values.delete(key); },
+    clear() { removals.push('*'); values.clear(); },
+    writes, removals,
+    snapshot: () => Object.fromEntries(values),
+  };
+}
+
+function loadHelpers(file, from, to, names, globals) {
+  const source = fs.readFileSync(path.join(__dirname, '../..', file), 'utf8');
+  const start = source.indexOf(from);
+  assert.notEqual(start, -1, 'Missing source start: ' + from);
+  const end = source.indexOf(to, start + from.length);
+  assert.notEqual(end, -1, 'Missing source end: ' + to);
+  const code = stripTypeScriptTypes(source.slice(start, end));
+  const results = Array.from(vm.runInNewContext(code + '\n;[' + names.join(',') + ']', { ...globals }));
+  return Object.fromEntries(names.map((name, i) => [name, results[i]]));
+}
+
+function checkPreferenceStorage() {
+  const bootSource = fs.readFileSync(path.join(__dirname,
+    '../../application/apps/heritage-app/public/assets/heritage-theme-v1.js'), 'utf8');
+  function boot(entries, systemDark = false, blocked = false) {
+    const values = new Map(Object.entries(entries));
+    const writes = [];
+    const root = { dataset: {}, classes: new Set() };
+    root.classList = { toggle(name, on) {
+      if (on) root.classes.add(name); else root.classes.delete(name);
+    } };
+    const meta = { content: '' };
+    vm.runInNewContext(bootSource, {
+      localStorage: {
+        getItem(key) { if (blocked) throw Error('Storage blocked'); return values.has(key) ? values.get(key) : null; },
+        setItem(key, value) { writes.push([key, value]); },
+        removeItem(key) { writes.push([key, null]); },
+      },
+      matchMedia: () => ({ matches: systemDark }),
+      document: {
+        documentElement: root,
+        querySelector: selector => selector === 'meta[name=theme-color]' ? meta : null,
+      },
+    }, { filename: 'heritage-theme-v1.js' });
+    return { preference: root.dataset.preference, dark: root.classes.has('dark'), meta: meta.content,
+      snapshot: Object.fromEntries(values), writes };
+  }
+  assert.deepEqual(boot({ 'heirloom-theme': 'dark' }), {
+    preference: 'dark', dark: true, meta: '#111a26', snapshot: { 'heirloom-theme': 'dark' }, writes: [],
+  }, 'Boot theme script must apply the legacy key before first paint and leave it intact');
+  assert.deepEqual(boot({ 'heritage-theme': 'system' }, true), {
+    preference: 'system', dark: true, meta: '#111a26', snapshot: { 'heritage-theme': 'system' }, writes: [],
+  });
+  assert.deepEqual(boot({ 'heritage-theme': 'light', 'heirloom-theme': 'dark' }), {
+    preference: 'light', dark: false, meta: '#f8f5ef',
+    snapshot: { 'heritage-theme': 'light', 'heirloom-theme': 'dark' }, writes: [],
+  }, 'Boot theme script must prefer the new key');
+  assert.equal(boot({ 'heritage-theme': 'dark', 'heirloom-theme': 'light' }).dark, true);
+  assert.deepEqual(boot({ 'heritage-theme': 'sepia', 'heirloom-theme': 'dark' }), {
+    preference: 'light', dark: false, meta: '#f8f5ef',
+    snapshot: { 'heritage-theme': 'sepia', 'heirloom-theme': 'dark' }, writes: [],
+  }, 'Boot theme script must only fall back when the new key is absent');
+  assert.equal(boot({}).preference, 'light');
+  assert.equal(boot({ 'heirloom-theme': 'dark' }, false, true).preference, 'light');
+
+  const themeFile = 'application/apps/heritage-app/src/lib/theme.tsx';
+  const theme = storage => loadHelpers(themeFile,
+    "const key = 'heritage-theme';", 'const media = window.matchMedia',
+    ['key', 'legacyKey', 'readPreference', 'savePreference', 'affectsPreference', 'eventPreference'],
+    { localStorage: storage });
+  assert.equal(theme(fakeStorage({ 'heirloom-theme': 'dark' })).readPreference(), 'dark');
+  assert.equal(theme(fakeStorage({ 'heritage-theme': 'light', 'heirloom-theme': 'dark' })).readPreference(), 'light');
+  assert.equal(theme(fakeStorage({ 'heritage-theme': 'dark', 'heirloom-theme': 'light' })).readPreference(), 'dark');
+  assert.equal(theme(fakeStorage({ 'heirloom-theme': 'system' })).readPreference(), 'system');
+  assert.equal(theme(fakeStorage({ 'heritage-theme': 'sepia', 'heirloom-theme': 'dark' })).readPreference(), 'light');
+  assert.equal(theme(fakeStorage({})).readPreference(), 'light');
+  assert.equal(theme(fakeStorage({ 'heirloom-theme': 'dark' }, { getThrows: true })).readPreference(), 'light');
+  {
+    const storage = fakeStorage({ 'heirloom-theme': 'light' });
+    const helpers = theme(storage);
+    helpers.savePreference('dark');
+    assert.deepEqual(storage.writes, [['heritage-theme', 'dark']]);
+    assert.deepEqual(storage.removals, []);
+    assert.deepEqual(storage.snapshot(), { 'heirloom-theme': 'light', 'heritage-theme': 'dark' });
+    assert.equal(helpers.affectsPreference('heritage-theme'), true);
+    assert.equal(helpers.affectsPreference('heirloom-theme'), true);
+    assert.equal(helpers.affectsPreference(null), true);
+    assert.equal(helpers.affectsPreference('heritage-lang'), false);
+  }
+  assert.equal(theme(fakeStorage({ 'heirloom-theme': 'light' }))
+    .eventPreference({ key: 'heritage-theme', newValue: 'dark' }), 'dark');
+  assert.equal(theme(fakeStorage({ 'heirloom-theme': 'dark' }))
+    .eventPreference({ key: 'heritage-theme', newValue: null }), 'dark',
+  'Removing the new theme key must fall back to the preserved legacy key');
+  assert.equal(theme(fakeStorage({ 'heritage-theme': 'light', 'heirloom-theme': 'light' }))
+    .eventPreference({ key: 'heirloom-theme', newValue: 'dark' }), 'light',
+  'A legacy theme event must not override a present new key');
+  assert.equal(theme(fakeStorage({}))
+    .eventPreference({ key: 'heirloom-theme', newValue: 'dark' }), 'dark');
+  assert.equal(theme(fakeStorage({ 'heirloom-theme': 'dark' }))
+    .eventPreference({ key: null, newValue: null }), 'light');
+  assert.doesNotThrow(() => theme(fakeStorage({}, { setThrows: true })).savePreference('dark'));
+
+  const i18nFile = 'application/apps/heritage-app/src/lib/i18n.tsx';
+  const language = (storage, navigatorLanguage = 'en-CA') => loadHelpers(i18nFile,
+    "const langKey = 'heritage-lang';", 'const translations = {',
+    ['readLang', 'saveLang', 'detectLang'], {
+      localStorage: storage, navigator: { language: navigatorLanguage },
+    });
+  assert.equal(language(fakeStorage({ 'heirloom-lang': 'fr' })).detectLang(), 'fr');
+  assert.equal(language(fakeStorage({ 'heirloom-lang': 'fr' }), 'en-CA').readLang(), 'fr');
+  assert.equal(language(fakeStorage({ 'heritage-lang': 'en', 'heirloom-lang': 'fr' })).detectLang(), 'en');
+  assert.equal(language(fakeStorage({ 'heritage-lang': 'fr' })).detectLang(), 'fr');
+  assert.equal(language(fakeStorage({}), 'fr-CA').detectLang(), 'fr');
+  assert.equal(language(fakeStorage({}), 'en-CA').detectLang(), 'en');
+  {
+    const storage = fakeStorage({ 'heritage-lang': 'de', 'heirloom-lang': 'fr' });
+    const helpers = language(storage);
+    assert.equal(helpers.readLang(), null);
+    assert.equal(helpers.detectLang(), 'en', 'Only an absent new language key falls back to the old one');
+  }
+  assert.equal(language(fakeStorage({ 'heirloom-lang': 'fr' }, { getThrows: true }), 'en-CA').detectLang(), 'en');
+  {
+    const storage = fakeStorage({ 'heirloom-lang': 'en' });
+    language(storage).saveLang('fr');
+    assert.deepEqual(storage.writes, [['heritage-lang', 'fr']]);
+    assert.deepEqual(storage.removals, []);
+    assert.deepEqual(storage.snapshot(), { 'heirloom-lang': 'en', 'heritage-lang': 'fr' });
+  }
+  assert.doesNotThrow(() => language(fakeStorage({}, { setThrows: true })).saveLang('fr'));
+
+  const canvasFile = 'application/apps/heritage-app/src/components/tree2d/TreeCanvas.tsx';
+  const collapsed = storage => loadHelpers(canvasFile,
+    "const collapsedPrefix = 'heritage-collapsed-';", 'type Interaction =',
+    ['collapsedKey', 'legacyCollapsedKey', 'readCollapsed', 'saveCollapsed'],
+    { localStorage: storage });
+  assert.equal(collapsed(fakeStorage({})).collapsedKey('sample'), 'heritage-collapsed-sample');
+  assert.equal(collapsed(fakeStorage({})).legacyCollapsedKey('sample'), 'heirloom-collapsed-sample');
+  assert.deepEqual([...collapsed(fakeStorage({ 'heirloom-collapsed-sample': '["children"]' }))
+    .readCollapsed('sample')], ['children']);
+  assert.deepEqual([...collapsed(fakeStorage({
+    'heritage-collapsed-sample': '["a","b"]', 'heirloom-collapsed-sample': '["children"]',
+  })).readCollapsed('sample')], ['a', 'b']);
+  assert.deepEqual([...collapsed(fakeStorage({
+    'heritage-collapsed-sample': '', 'heirloom-collapsed-sample': '["children"]',
+  })).readCollapsed('sample')], [], 'An empty new key is still preferred over the old key');
+  assert.deepEqual([...collapsed(fakeStorage({
+    'heritage-collapsed-sample': '{broken', 'heirloom-collapsed-sample': '["children"]',
+  })).readCollapsed('sample')], [], 'A corrupt new key must not read the old key');
+  assert.deepEqual([...collapsed(fakeStorage({
+    'heirloom-collapsed-sample': '{broken',
+  })).readCollapsed('sample')], []);
+  assert.deepEqual([...collapsed(fakeStorage({
+    'heirloom-collapsed-sample': '["children"]',
+  }, { getThrows: true })).readCollapsed('sample')], []);
+  {
+    const storage = fakeStorage({ 'heirloom-collapsed-sample': '["children"]' });
+    const helpers = collapsed(storage);
+    helpers.saveCollapsed('sample', new Set(['a', 'b']));
+    assert.deepEqual(storage.writes, [['heritage-collapsed-sample', '["a","b"]']]);
+    assert.deepEqual(storage.removals, []);
+    assert.deepEqual(storage.snapshot(), {
+      'heirloom-collapsed-sample': '["children"]', 'heritage-collapsed-sample': '["a","b"]',
+    });
+  }
+  assert.doesNotThrow(() => collapsed(fakeStorage({}, { setThrows: true }))
+    .saveCollapsed('sample', new Set(['a'])));
+  console.log('Legacy preference keys verified for boot theme, language and collapsed branches.');
+}
 
 async function checkEventOwnership(graphql, guest) {
   const rejected = guest ? 403 : 400;
@@ -245,6 +427,7 @@ async function check(dist, guest) {
 }
 
 (async () => {
+  checkPreferenceStorage();
   const dist = previewDist(process.argv[2]);
   const tmp = fs.mkdtempSync(path.join(require('node:os').tmpdir(), 'heritage-preview-test-'));
   try {

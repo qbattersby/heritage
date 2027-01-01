@@ -105,7 +105,7 @@ class InstallerTests(unittest.TestCase):
         site.update(release={**RECEIPT, 'images': {part: 'sha256:' + 'a' * 64 for part in heritage.images.COMPONENTS}})
         files = {name: b'fixture' for name in ('deploy/Dockerfile', 'deploy/init-db.sh', 'deploy/backup.Dockerfile',
                  'scripts/backup_service.py', 'scripts/archives.py', 'scripts/release.py',
-                 'heirloom/apps/heirloom-api/Dockerfile', 'heirloom/apps/heirloom-app/Dockerfile')}
+                 'application/apps/heritage-api/Dockerfile', 'application/apps/heritage-app/Dockerfile')}
         self.enterContext(patch.object(heritage, 'snapshot', return_value=files))
         self.source = self.enterContext(patch.object(heritage, 'source', return_value=SOURCE))
         self.enterContext(patch.object(heritage.images, 'builder', return_value=['docker', 'buildx', 'build', '--load']))

@@ -15,7 +15,7 @@ async function check(engine, width, fr, guest = false) {
     const page = await browser.newPage({ viewport: { width, height: 850 }, locale: fr ? 'fr-CA' : 'en-CA',
       reducedMotion: 'reduce', serviceWorkers: 'block', hasTouch: width < 600 });
     page.setDefaultTimeout(5000);
-    if (fr) await page.addInitScript(() => localStorage.setItem('heirloom-theme', 'dark'));
+    if (fr) await page.addInitScript(() => localStorage.setItem('heritage-theme', 'dark'));
     const errors = [], calls = [];
     page.on('pageerror', error => errors.push(error.message));
     page.on('request', req => {

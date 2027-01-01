@@ -33,7 +33,7 @@ async function test(browser, url, reducedMotion) {
     function sample() {
       for (const animation of document.getAnimations()) {
         const name = animation.id || animation.animationName;
-        if (name?.startsWith('heirloom-')) window.observed.add(name);
+        if (name?.startsWith('heritage-')) window.observed.add(name);
       }
       requestAnimationFrame(sample);
     }
@@ -143,7 +143,7 @@ async function test(browser, url, reducedMotion) {
   assert(await unobscured(), 'phone toolbar covers a person');
   const played = await page.evaluate(() => [...window.observed]);
   if (reducedMotion === 'reduce') assert.deepEqual(played, [], 'unexpected motion with Reduce Motion enabled');
-  else for (const name of ['heirloom-ink', 'heirloom-portrait', 'heirloom-return', 'heirloom-recenter'])
+  else for (const name of ['heritage-ink', 'heritage-portrait', 'heritage-return', 'heritage-recenter'])
     assert(played.includes(name), name + ' missing from ' + JSON.stringify(played));
   assert.deepEqual(errors, []);
   console.log(browser.browserType().name(), reducedMotion, 'family trace, portrait, return, inspector framing and manual camera controls passed');

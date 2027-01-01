@@ -2,7 +2,7 @@
 // GraphQL execution, account access, external requests or filesystem writes.
 const { makeTree, blankPerson, blankEvent } = require('./meadow.cjs');
 
-const viewerReads = new Set(Object.keys(require('../../heirloom/apps/heirloom-api/src/auth/viewer-queries.json')));
+const viewerReads = new Set(Object.keys(require('../../application/apps/heritage-api/src/auth/viewer-queries.json')));
 const byId = (rows, id) => rows.find(item => item.id === id);
 const ref = ({ id, __typename }) => ({ id, __typename });
 const relative = ({ id, firstName, lastName }) => ({ __typename: 'Person', id, firstName, lastName });

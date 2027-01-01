@@ -405,7 +405,7 @@ def main(argv=None):
 
         compose("up", "--no-build", "--pull", "never", "--wait", "--wait-timeout", "180")
         expected = sorted(p.name for p in
-                          (ROOT / "heirloom/apps/heirloom-api/prisma/migrations").iterdir() if p.is_dir())
+                          (ROOT / "application/apps/heritage-api/prisma/migrations").iterdir() if p.is_dir())
         applied = sorted(line for line in psql(
             'SELECT "migration_name" FROM "_prisma_migrations" WHERE "finished_at" IS NOT NULL '
             'AND "rolled_back_at" IS NULL ORDER BY "migration_name"').splitlines() if line)

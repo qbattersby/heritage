@@ -27,31 +27,31 @@ FILES = {
     'scripts/backup_service.py': b'print("backup")\n',
     'scripts/archives.py': b'print("archives")\n',
     'scripts/release.py': b'print("release")\n',
-    'heirloom/.dockerignore': b'node_modules\n',
-    'heirloom/LICENSE': b'Fixture license\n',
-    'heirloom/package.json': b'{}\n',
-    'heirloom/pnpm-workspace.yaml': b'packages: []\n',
-    'heirloom/pnpm-lock.yaml': b'lockfileVersion: 9\n',
-    'heirloom/apps/heirloom-api/Dockerfile': b'FROM scratch AS runtime\nFROM scratch AS migrate\n',
-    'heirloom/apps/heirloom-api/prisma/schema.prisma': b'datasource db {}\n',
-    'heirloom/apps/heirloom-api/src/main.ts': b'export {};\n',
-    'heirloom/apps/heirloom-app/Dockerfile': b'FROM scratch AS runtime\n',
-    'heirloom/apps/heirloom-app/nginx.conf': b'server {}\n',
-    'heirloom/apps/heirloom-app/local-entry.sh': b'#!/bin/sh\n',
+    'application/.dockerignore': b'node_modules\n',
+    'application/LICENSE': b'Fixture license\n',
+    'application/package.json': b'{}\n',
+    'application/pnpm-workspace.yaml': b'packages: []\n',
+    'application/pnpm-lock.yaml': b'lockfileVersion: 9\n',
+    'application/apps/heritage-api/Dockerfile': b'FROM scratch AS runtime\nFROM scratch AS migrate\n',
+    'application/apps/heritage-api/prisma/schema.prisma': b'datasource db {}\n',
+    'application/apps/heritage-api/src/main.ts': b'export {};\n',
+    'application/apps/heritage-app/Dockerfile': b'FROM scratch AS runtime\n',
+    'application/apps/heritage-app/nginx.conf': b'server {}\n',
+    'application/apps/heritage-app/local-entry.sh': b'#!/bin/sh\n',
 }
 
-HEIRLOOM_NAMES = {
+HERITAGE_NAMES = {
     '.dockerignore',
     'LICENSE',
     'package.json',
     'pnpm-workspace.yaml',
     'pnpm-lock.yaml',
-    'apps/heirloom-api/Dockerfile',
-    'apps/heirloom-api/prisma/schema.prisma',
-    'apps/heirloom-api/src/main.ts',
-    'apps/heirloom-app/Dockerfile',
-    'apps/heirloom-app/nginx.conf',
-    'apps/heirloom-app/local-entry.sh',
+    'apps/heritage-api/Dockerfile',
+    'apps/heritage-api/prisma/schema.prisma',
+    'apps/heritage-api/src/main.ts',
+    'apps/heritage-app/Dockerfile',
+    'apps/heritage-app/nginx.conf',
+    'apps/heritage-app/local-entry.sh',
 }
 FIXED_NAMES = {
     'Dockerfile',
@@ -62,7 +62,7 @@ FIXED_NAMES = {
     'release.py',
     release.ARCHIVE,
 }
-FULL_NAMES = HEIRLOOM_NAMES | FIXED_NAMES
+FULL_NAMES = HERITAGE_NAMES | FIXED_NAMES
 DB_NAMES = {'Dockerfile', 'init-db.sh'}
 BACKUP_NAMES = {'backup.Dockerfile', 'backup_service.py', 'archives.py', 'release.py', release.ARCHIVE}
 EXPECTED_CONTEXTS = {
@@ -127,6 +127,17 @@ class ImageContextTests(unittest.TestCase):
                     self.assertNotIn(str(self.root), name)
                     self.assertNotIn('stray-sentinel', name)
                     self.assertNotIn('.env', Path(name).parts)
+
+    def test_release_blocks_legacy_and_new_backup_suffixes(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            names = ('backup.heirloom', 'backup.heritage', 'backup.HEIRLOOM', 'backup.HERITAGE')
+            for name in names:
+                (root / name).write_bytes(b'synthetic private backup')
+            with patch.object(release, 'ROOT', root):
+                for name in names:
+                    with self.subTest(name=name), self.assertRaisesRegex(SystemExit, 'Unsafe path'):
+                        release.checked(name)
 
     def test_allowlists_ignore_stray_files_in_workspace(self):
         (self.work / 'stray-sentinel.txt').write_bytes(b'stray')
