@@ -10,7 +10,7 @@ allowBuilds:
 # Patched transitive versions for dependencies held back by upstream constraints.
 overrides:
   '@graphql-tools/utils@<12.0.2': '^12.0.2'
-  '@nestjs/cli>glob': '^14.0.6'
+  '@nestjs/cli>glob': '^15.0.14'
   '@prisma/config>effect': '^3.22.1'
   'graphql-config>minimatch': '^11.0.8'
   'prisma>mysql2': '^3.25.0'
