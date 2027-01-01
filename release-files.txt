@@ -17,13 +17,17 @@ deploy/backup.Dockerfile
 deploy/init-db.sh
 deploy/loopback.yaml
 deploy/network.yaml
+docs/gedcom.fr.md
 docs/gedcom.md
 docs/guide.fr.md
 docs/guide.md
+docs/hosting.fr.md
 docs/hosting.md
 docs/lesson.css
 docs/lesson.html
 docs/lesson.js
+docs/reference.fr.md
+docs/reference.md
 docs/screenshots/library-fr.jpg
 docs/screenshots/library.jpg
 docs/screenshots/person-fr.jpg

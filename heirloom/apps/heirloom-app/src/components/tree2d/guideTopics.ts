@@ -61,11 +61,11 @@ export function guideTopics(fr: boolean, access: TreeAccess): Chapter[] {
       terms: fr ? 'cousin cousine lien chemin famille parents conjoint mariage filiation' : 'how related relationship path cousin partner parents marriage relatives',
       steps: fr ? [
         'Sélectionnez un proche. Ouvrez le **Menu de l’arbre** en touchant le nom de l’arbre ou les trois points en plein écran. Choisissez **Lien de parenté**.',
-        'Choisissez la personne de départ. Suivez le chemin d’une fiche à l’autre et ouvrez les liens familiaux pour vérifier chaque étape.',
+        'Choisissez l’autre personne. Suivez les liens familiaux pour vérifier chaque étape. Pour remplacer une personne, choisissez **Changer** sous son portrait.',
         'Consultez les dates et les sources dans chaque **Profil**. Si un lien manque dans l’arbre, le chemin peut être interrompu.',
       ] : [
         'Select a relative. Open the **Tree menu** by choosing the tree name or the three dots in full screen. Choose **Show connection**.',
-        'Choose a starting person. Follow the path between the two people and open each family link to check that step.',
+        'Choose the other person. Open each family link to check the path. Choose **Change** under either portrait to replace one person.',
         'Check dates and sources in each **Profile**. A missing link in the tree can leave a gap in the path.',
       ],
     },
@@ -84,6 +84,54 @@ export function guideTopics(fr: boolean, access: TreeAccess): Chapter[] {
       ],
       tip: fr ? 'Certaines sources n’indiquent qu’un titre et une page. Cette référence permet de retrouver le document original.' :
         'Some citations give only a title and page. Use that reference to look up the original record.',
+    },
+    {
+      icon: 'sources',
+      title: fr ? 'Retrouver les événements qui citent une source' : 'See which events cite a source',
+      terms: fr ? 'citation référence page registre dépôt' : 'citations source usage page archive register',
+      steps: fr ? [
+        'Ouvrez le **Menu de l’arbre**, puis **Sources**. Recherchez le titre du registre.',
+        'Sélectionnez le nombre de citations. Choisissez une ligne pour vérifier la personne ou la famille, l’événement et la page indiquée.',
+      ] : [
+        'Open **Tree menu**, then **Sources**. Search for the title of the register.',
+        'Select the citation count. Choose a row to check the person or family, the event and the recorded page.',
+      ],
+      tip: fr ? 'Le nombre de citations mesure l’utilisation de la source. Vérifiez le document original pour juger de sa fiabilité.' :
+        'The count shows how often the source is cited. Check the original record to judge its reliability.',
+    },
+    {
+      icon: 'guide',
+      title: fr ? 'Transcrire une image imprimée' : 'Read printed text in a photo',
+      terms: fr ? 'OCR reconnaissance transcription numérisation document télécharger' : 'OCR transcription scan document download',
+      steps: fr ? [
+        'Dans **Profil**, ouvrez une image sous **Médias**. Choisissez **Lire le texte (OCR)**.',
+        'Choisissez la langue du document, anglais ou français, puis **Lire l’image**. Vérifiez les noms et les dates sur l’original.',
+        'Corrigez la transcription. Choisissez **Copier** ou **Télécharger .txt** avant de fermer.',
+        ...(access === 'VIEWER' ? [] : ['Pour communiquer la correction aux éditeurs de cet arbre, choisissez **Enregistrer et partager**.']),
+      ] : [
+        'Open a photo under **Media** on a **Profile**. Choose **Read text (OCR)**.',
+        'Choose English or French to match the document, then **Read image**. Check names and dates against the original.',
+        'Correct the transcription. Choose **Copy** or **Download .txt** before closing.',
+        ...(access === 'VIEWER' ? [] : ['Choose **Save and share** to share the corrected text with this tree’s editors.']),
+      ],
+      tip: fr ? 'La lecture se fait sur cet appareil. Elle ne crée ni événement ni citation.' :
+        'Reading happens on this device. It creates no events or citations.',
+    },
+    {
+      icon: 'more',
+      title: fr ? 'Copier ou imprimer une fiche' : 'Copy or print a record',
+      terms: fr ? 'rapport PDF citations famille groupe' : 'reports PDF sheet citations family group',
+      steps: fr ? [
+        'Dans **Profil**, choisissez **Options** pour ouvrir **Copier et imprimer**.',
+        'Choisissez **Copier les détails de la personne** ou **Imprimer la fiche individuelle**. Si la personne est liée à une famille, vous pouvez aussi choisir **Imprimer la fiche familiale**.',
+        'Pour imprimer, vérifiez les personnes et les citations dans l’aperçu, puis choisissez **Imprimer**.',
+      ] : [
+        'On a **Profile**, choose **More** to open **Copy and print**.',
+        'Choose **Copy person details** or **Print individual profile**. If the person has a family link, you can also choose **Print family group sheet**.',
+        'To print, check the names and citations in the preview, then choose **Print**.',
+      ],
+      caution: fr ? 'La fiche peut nommer des personnes en vie. Vérifiez le contenu avant de la transmettre.' :
+        'A report can name living people. Check the contents before sharing it.',
     },
     {
       icon: 'expand',
@@ -152,6 +200,104 @@ export function guideTopics(fr: boolean, access: TreeAccess): Chapter[] {
           'Set the person filter to **Uncited life event**. Add a name or place to narrow the results.',
           'Choose a person, open **Profile** and read their **Life events**. Check the original record before attaching a citation.',
         ],
+      },
+    ],
+  }, {
+    heading: fr ? 'Organiser ses recherches' : 'Organize research',
+    topics: [
+      {
+        icon: 'bookmark',
+        title: fr ? 'Retrouver une fiche ou un anniversaire' : 'Find a bookmark, recent change or anniversary',
+        terms: fr ? 'signets calendrier mariage modifications récentes' : 'bookmarks calendar birthday wedding recent changes',
+        steps: fr ? [
+          'Choisissez une personne, puis ouvrez **Menu de l’arbre** et **Signets et dates**.',
+          'Sous **Signets**, choisissez un profil, une famille ou un événement, puis **Ajouter**. Vous seul voyez vos signets.',
+          '**Modifications** montre les 50 dernières fiches modifiées au maximum. **Calendrier** regroupe les naissances et les mariages dont la date est complète.',
+        ] : [
+          'Choose a person, then open **Tree menu** and **Bookmarks & dates**.',
+          'Under **Bookmarks**, select a profile, family or event, then **Add bookmark**. Only you can see your bookmarks.',
+          '**Recent changes** lists up to 50 recently edited profiles. **Calendar** shows births and weddings with a complete date.',
+        ],
+      },
+      {
+        icon: 'timeline',
+        title: fr ? 'Suivre une branche dans le temps' : 'Follow a branch through time',
+        terms: fr ? 'chronologie période années ancêtres descendants exporter CSV' : 'timeline dates period years ancestors descendants export CSV',
+        steps: fr ? [
+          'Sélectionnez une personne. Ouvrez **Menu de l’arbre**, puis **Chronologie**.',
+          'Choisissez une branche et une période. Filtrez les événements sans citation ou cherchez un lieu.',
+          'Ouvrez un événement pour le vérifier. Revenez à la liste et choisissez **CSV** pour télécharger tous les résultats filtrés.',
+        ] : [
+          'Select a person. Open **Tree menu**, then **Timeline**.',
+          'Choose a branch and a period. Filter for uncited events or search for a place.',
+          'Open an event to check it. Return to the list and choose **CSV** to download all matching results.',
+        ],
+      },
+      {
+        icon: 'guide',
+        title: fr ? 'Tenir un journal privé' : 'Keep a private research log',
+        terms: fr ? 'archives répertoire pistes fichier JSON notes privées importer' : 'archives directory suggestions file JSON private notes import',
+        caution: fr ? 'Seul le **Journal privé** reste dans cet onglet. Les éditeurs et administrateurs peuvent lire les entrées de **Recherches**. Téléchargez-le avant de recharger la page ou de quitter l’arbre.' :
+          'Only **Private log** stays in this tab. Editors and administrators can read **Search log** entries. Download it before reloading or leaving the tree.',
+        steps: fr ? [
+          'Dans **Profil**, ouvrez **Recherche**. Sous **Pistes** ou **Répertoire**, choisissez un état pour une collection, par exemple **Consulté**.',
+          'Notez les pages et les variantes vérifiées. Sous **Journal privé**, choisissez **Tout l’arbre** pour chercher dans toutes vos notes.',
+          'Dans **Fichiers**, choisissez **Télécharger**. Conservez le fichier en lieu sûr. Utilisez **Ouvrir un fichier** dans le même arbre pour reprendre la recherche.',
+        ] : [
+          'On a **Profile**, open **Research**. Under **Suggestions** or **Directory**, choose a status such as **Checked** on a collection.',
+          'Note the pages and spellings you checked. In **Private log**, choose **Whole tree** to search across your notes.',
+          'Under **Files**, choose **Download research**. Store the file privately. Use **Open file** in the same tree to resume.',
+        ],
+      },
+      {
+        icon: 'check',
+        title: fr ? 'Partager une tâche de recherche' : 'Share a research task',
+        terms: fr ? 'tâches échéance résultat sans succès contradiction responsable CSV' : 'tasks due date overdue assignment negative search conflict outcome CSV',
+        caution: fr ? 'Les éditeurs et administrateurs de cet arbre peuvent lire et modifier les tâches, y compris les notes partagées.' :
+          'This tree’s editors and administrators can read and edit tasks, including shared notes.',
+        steps: fr ? [
+          'Dans **Recherche**, choisissez **Tâches**, puis **Nouvelle tâche**. Posez une question et choisissez l’événement si vous le connaissez.',
+          'Indiquez la collection et la page. Pour vous en charger, choisissez **Moi** sous **Responsable**. L’échéance est facultative.',
+          'Si la recherche est terminée sans succès, choisissez **Terminée** et **Aucun acte trouvé**. Notez les années vérifiées, puis choisissez **Enregistrer la tâche**.',
+          'Dans la liste, choisissez **En retard** sous **État** pour retrouver les tâches dont l’échéance est dépassée.',
+        ] : [
+          'In **Research**, choose **Tasks**, then **New task**. Ask a question and link the event if known.',
+          'Enter the collection and page. To take the task, choose **Me** under **Assigned to**. A due date is optional.',
+          'If you finished a search without a match, choose **Done** and **No record found**. Note the years checked, then choose **Save task**.',
+          'In the list, choose **Overdue** under **Status** to find unfinished tasks past their due date.',
+        ],
+      },
+      {
+        icon: 'check',
+        title: fr ? 'Vérifier l’arbre et comparer deux fiches' : 'Check the tree and compare records',
+        terms: fr ? 'doublons homonymes fusion anomalies dates citations' : 'review tree checks duplicate namesakes merge conflicts missing citations',
+        steps: fr ? [
+          'Dans le **Menu de l’arbre**, ouvrez **Vérifier l’arbre**. Sélectionnez **Même nom et année de naissance**.',
+          'Choisissez **Comparer**. Vérifiez les dates, les lieux, les proches et les citations avant de conclure.',
+          'Choisissez **Retour aux résultats**. Si des événements n’ont aucune citation, choisissez **Voir les événements sans citation**.',
+          '**Télécharger la sélection** enregistre les résultats filtrés avec les noms et les identifiants. Gardez ce fichier privé.',
+        ] : [
+          'Open **Tree menu**, then **Review tree**. Select **Same name and birth year**.',
+          'Choose **Compare**. Check dates, places, relatives and citations before deciding whether the records describe one person.',
+          'Choose **Back to findings**. If any events lack a citation, choose **Show missing citations**.',
+          '**Download results** saves the filtered findings with names and record IDs. Keep the file private.',
+        ],
+        tip: fr ? 'Les 17 vérifications signalent des pistes. Elles ne corrigent et ne fusionnent aucune fiche.' :
+          'The 17 checks flag possible problems. They never change or merge records.',
+      },
+      {
+        icon: 'revisions',
+        title: fr ? 'Annuler une correction' : 'Undo a correction',
+        terms: fr ? 'historique révisions restaurer avant après' : 'revisions history changes restore before after',
+        steps: fr ? [
+          'Dans **Profil**, choisissez **Historique**. Comparez les valeurs **Avant** et **Après** de la fiche ou de l’événement personnel.',
+          'Pour la dernière correction admissible, choisissez **Annuler cette modification**, puis **Rétablir**. Le rétablissement crée une révision.',
+        ] : [
+          'Open **Profile**, then **Revisions**. Compare **Before** and **After** for the profile or personal event.',
+          'For the latest eligible change, choose **Undo correction**, then **Restore previous values**. Restoring creates a new revision.',
+        ],
+        caution: fr ? 'L’historique ne rétablit ni les liens familiaux, ni les citations, ni les fiches supprimées.' :
+          'Revisions cannot restore family links, citation changes or deleted records.',
       },
     ],
   }, {
@@ -225,10 +371,12 @@ export function guideTopics(fr: boolean, access: TreeAccess): Chapter[] {
           'Pour une nouvelle source, ouvrez le **Menu de l’arbre** sous le nom de l’arbre, puis **Sources**. Choisissez **Ajouter une source**, indiquez le titre et choisissez **Enregistrer**.',
           'Dans **Profil**, choisissez **Modifier**, puis **Ajouter un événement** sous **Événements de vie**. Indiquez le type, la date et le lieu connus, puis choisissez **Enregistrer**.',
           'Sous l’événement enregistré, choisissez **Citer une source** et sélectionnez la source.',
+          'Si vous connaissez la référence et la fiabilité, remplissez **Page ou référence** et **Fiabilité de la source**. Choisissez **Ajouter la citation** pour enregistrer le lien.',
         ] : [
           'For a new source, open the **Tree menu** under the tree name and choose **Sources**. Choose **Add a source**, enter the title and choose **Save**.',
           'Open **Profile**, choose **Edit** and select **Add an event** under **Life events**. Enter the type, date and place you know, then choose **Save**.',
           'Under the saved event, choose **Cite a source** and select the source.',
+          'Enter **Page or locator** and choose **Source reliability** if known. Choose **Add citation** to save the link.',
         ],
       },
       ...(admin ? [{
@@ -244,6 +392,36 @@ export function guideTopics(fr: boolean, access: TreeAccess): Chapter[] {
           'Open the tree menu and choose **Members** to invite a Viewer or Editor or remove access to this tree.',
           'Open **People & access** to manage accounts and roles across trees.',
         ],
+        caution: fr ? 'Les lecteurs peuvent voir les coordonnées et les personnes en vie, copier des renseignements et imprimer des fiches.' :
+          'Viewers can see contact details and living people, copy information and print records.',
+      } satisfies Topic, {
+        icon: 'download',
+        title: fr ? 'Importer ou exporter un arbre' : 'Import or export a tree',
+        terms: fr ? 'GEDCOM fichier transfert' : 'GEDCOM file transfer',
+        steps: fr ? [
+          'Créez un arbre vide. Dans le **Menu de l’arbre**, choisissez **Importer un fichier GEDCOM**. Utilisez un fichier GEDCOM 5.5.1 en UTF-8 de 25 Mio maximum.',
+          'Comparez les dates, les liens familiaux et les citations au fichier original. **Exporter en GEDCOM (.ged)** télécharge les données prises en charge, y compris les notes des fiches.',
+        ] : [
+          'Create an empty tree. In **Tree menu**, choose **Import a GEDCOM file**. Use a UTF-8 GEDCOM 5.5.1 file up to 25 MiB.',
+          'Check dates, family links and citations against the original. **Export GEDCOM (.ged)** downloads supported records, including notes from the records.',
+        ],
+        tip: fr ? 'Conservez l’original. Les photos et les comptes ne sont pas transférés.' :
+          'Keep the original. Photos and accounts do not transfer.',
+      } satisfies Topic, {
+        icon: 'restore',
+        title: fr ? 'Sauvegarder toute l’installation' : 'Back up the whole installation',
+        terms: fr ? 'sauvegarde serveur restaurer copie' : 'backup recovery restore server copy',
+        steps: fr ? [
+          'Dans **Compte**, ouvrez **Sauvegardes**. Choisissez **Créer une sauvegarde** et confirmez votre mot de passe.',
+          'Vérifiez la date de la **Dernière sauvegarde réussie**. Sur le serveur, utilisez **./heritage collect** pour en conserver une copie distincte.',
+          'Chiffrez cette copie avant de la conserver ailleurs. Testez la restauration dans une installation distincte.',
+        ] : [
+          'Open **Account** and find **Backups**. Choose **Create backup** and confirm your password.',
+          'Check the time under **Last successful backup**. On the host, use **./heritage collect** to keep a separate copy.',
+          'Encrypt that copy before storing it elsewhere. Test recovery in a separate installation.',
+        ],
+        caution: fr ? 'Chaque sauvegarde rapide réussie remplace la précédente sur le serveur.' :
+          'Each successful quick backup replaces the previous one on the server.',
       } satisfies Topic] : []),
     ],
   });
