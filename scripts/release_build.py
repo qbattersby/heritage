@@ -235,7 +235,14 @@ def _load_child(layout, descriptor, part, arch, source, commit, tag):
                         "mediaType": "application/vnd.oci.image.index.v1+json",
                         "manifests": [single]},
                        separators=(",", ":"), sort_keys=True).encode("utf-8")
-    entries = [("oci-layout", b'{"imageLayoutVersion":"1.0.0"}'), ("index.json", index)]
+    docker_manifest = json.dumps([{
+        "Config": f"blobs/sha256/{config_digest[7:]}",
+        "RepoTags": [ref],
+        "Layers": [f"blobs/sha256/{layer['digest'][7:]}"
+                   for layer in manifest["layers"]],
+    }], separators=(",", ":"), sort_keys=True).encode("utf-8")
+    entries = [("oci-layout", b'{"imageLayoutVersion":"1.0.0"}'), ("index.json", index),
+               ("manifest.json", docker_manifest)]
     entries.extend((f"blobs/sha256/{digest[7:]}", data) for digest, data in sorted(blobs.items()))
     with tempfile.TemporaryDirectory(prefix="heritage-oci-") as directory:
         tar_path = Path(directory) / "image.tar"
