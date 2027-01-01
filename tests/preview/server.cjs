@@ -7,7 +7,7 @@ const path = require('node:path');
 const { parseArgs } = require('node:util');
 const { previewData } = require('./records.cjs');
 const { portraitIds } = require('./meadow.cjs');
-const viewerQueries = require('../../heirloom/apps/heirloom-api/src/auth/viewer-queries.json');
+const viewerQueries = require('../../application/apps/heritage-api/src/auth/viewer-queries.json');
 
 const host = '127.0.0.1';
 const sourceArchive = 'heritage-source.tar.gz';
@@ -72,7 +72,7 @@ function loadAssets(dist, includeReference) {
       files.set('/' + path.posix.join(folder, name), { type: types[path.extname(name)], data: fs.readFileSync(file) });
     }
   }
-  if (!files.has('/index.html') || !files.has('/assets/heirloom-theme-v1.js'))
+  if (!files.has('/index.html') || !files.has('/assets/heritage-theme-v1.js'))
     throw Error('Point --dist to a compiled Heritage client.');
   for (const name of ['harbour', 'meadow', 'letter']) {
     const ext = name === 'letter' ? '.svg' : '.webp';

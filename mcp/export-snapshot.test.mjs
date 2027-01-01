@@ -122,7 +122,7 @@ test('preserves pre-1926 BAPTISM/MARRIAGE/CENSUS ancestors and omits living peop
 
   // Validated by official MCP schema
   const validated = validate(snapshot);
-  assert.equal(validated.format, 'heirloom-research/v1');
+  assert.equal(validated.format, 'heritage-research/v1');
 
   const ids = new Set(validated.persons.map(p => p.id));
   // Preserved historical/deceased

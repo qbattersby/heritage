@@ -4,7 +4,7 @@ node_modules/
 __pycache__/
 *.pyc
 dist/
-heirloom/apps/heirloom-api/src/generated/
+application/apps/heritage-api/src/generated/
 coverage/
 test-results/
 playwright-report/
@@ -30,10 +30,11 @@ playwright-report/
 *.zip
 *.sqlite*
 *.heirloom
+*.heritage
 .approval-*.json
 .approval-*.ok
 *.sql
-!heirloom/apps/heirloom-api/prisma/migrations/*/migration.sql
+!application/apps/heritage-api/prisma/migrations/*/migration.sql
 !deploy/native/viewer.sql
 !deploy/native/new.sql
 *.ged
@@ -45,6 +46,7 @@ history-access/
 history-out/
 history-shared/
 heirloom-out/
+heritage-out/
 /media/
 vault/
 backups/

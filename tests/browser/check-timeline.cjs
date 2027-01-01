@@ -3,9 +3,9 @@ const assert = require('node:assert/strict');
 const { once } = require('node:events');
 const { chromium, webkit } = require('playwright');
 const { createPreview, previewDist } = require('../preview/server.cjs');
-const { period, overlaps, intervals } = require('../../heirloom/apps/heirloom-app/src/components/tree2d/timeline/years.ts');
+const { period, overlaps, intervals } = require('../../application/apps/heritage-app/src/components/tree2d/timeline/years.ts');
 
-const { csvText } = require('../../heirloom/apps/heirloom-app/src/lib/csv.ts');
+const { csvText } = require('../../application/apps/heritage-app/src/lib/csv.ts');
 assert.equal(csvText([[' ~', '=2+2', '\t@cmd', 'A, "B"\nC', 'Émilie', 0]]),
   '\uFEFF" ~","\'=2+2","\'\t@cmd","A, ""B""\nC","Émilie","0"\r\n');
 const dist = previewDist(process.argv[2]);
@@ -42,7 +42,7 @@ async function check(browser, width, fr = false, mode = 'owner') {
   const errors = [], calls = [], assets = [];
   page.on('pageerror', error => errors.push(error.message));
   page.setDefaultTimeout(5500);
-  if (fr) await page.addInitScript(() => localStorage.setItem('heirloom-theme', 'dark'));
+  if (fr) await page.addInitScript(() => localStorage.setItem('heritage-theme', 'dark'));
   await page.route('**/*', async route => {
     const req = route.request();
     const url = new URL(req.url());

@@ -34,7 +34,7 @@ async function run(engine, width, fr, guest) {
     if (process.env.PROFILE_SHOTS) await page.screenshot({ path: process.env.PROFILE_SHOTS + '/' + width + '-sources-' + name + '.png' });
   };
   try {
-    if (fr) await page.addInitScript(() => localStorage.setItem('heirloom-theme', 'dark'));
+    if (fr) await page.addInitScript(() => localStorage.setItem('heritage-theme', 'dark'));
     await page.goto(origin + '/trees/sample');
     await page.locator('.family-close').waitFor();
     assert.deepEqual(calls, []);
@@ -145,7 +145,7 @@ async function cite(engine, width, count, fr = false) {
       }
       return route.continue();
     });
-    if (fr) await page.addInitScript(() => localStorage.setItem('heirloom-theme', 'dark'));
+    if (fr) await page.addInitScript(() => localStorage.setItem('heritage-theme', 'dark'));
     await page.goto(origin + '/trees/sample');
     await page.locator('.family-close').waitFor();
     await button(page, fr ? 'Profil' : 'Profile').click();

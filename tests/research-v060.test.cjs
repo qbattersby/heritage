@@ -4,7 +4,7 @@ const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const path = require('node:path');
 
-const apiDist = path.resolve(__dirname, '../heirloom/apps/heirloom-api/dist');
+const apiDist = path.resolve(__dirname, '../application/apps/heritage-api/dist');
 const { TreeSearchService } = require(path.join(apiDist, 'research/search.service'));
 const { EvidenceClaimsController } = require(path.join(apiDist, 'research/claims.controller'));
 const { SearchLogsController } = require(path.join(apiDist, 'research/search-logs.controller'));

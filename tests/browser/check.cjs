@@ -138,8 +138,22 @@ async function portraits(page) {
 
 async function checkFooter(page) {
   const footer = page.locator('footer');
+  const site = 'https://tools.battersby.ca/heritage/';
+  const links = footer.locator('a');
+  assert.deepEqual(await links.allTextContents(),['Heritage','Documentation','Source code']);
+  assert.deepEqual(await links.evaluateAll(items => items.map(a => a.getAttribute('href'))),
+    [site, site + 'docs/', '/heritage-source.tar.gz']);
+  const heritage = footer.getByRole('link',{name:'Heritage',exact:true});
+  const documentation = footer.getByRole('link',{name:'Documentation',exact:true});
   const source = footer.getByRole('link',{name:'Source code',exact:true});
-  assert.equal(await footer.locator('a').count(),1);
+  assert.equal(await footer.getByRole('navigation',{name:'Heritage resources'}).count(),1);
+  for (const link of [heritage, documentation]) {
+    assert.equal(await link.getAttribute('target'),'_blank');
+    assert.equal(await link.getAttribute('rel'),'noopener noreferrer');
+    assert.equal(await link.getAttribute('referrerpolicy'),'no-referrer');
+    assert.equal(await link.getAttribute('aria-description'),'Opens in a new tab');
+    assert.equal(await link.getAttribute('download'),null);
+  }
   assert.equal(await source.getAttribute('href'),'/heritage-source.tar.gz');
   assert.notEqual(await source.getAttribute('download'),null);
   assert.equal(await source.getAttribute('target'),null);
@@ -254,7 +268,7 @@ async function run(browser, label, width, height, colorScheme) {
   const errors=[];
   page.on('pageerror',err=>errors.push(err.message));
   await page.route('**/*',route=>mock(route,errors));
-  await page.addInitScript(()=>localStorage.setItem('heirloom-collapsed-sample','["children"]'));
+  await page.addInitScript(()=>localStorage.setItem('heritage-collapsed-sample','["children"]'));
   const btn=(name,root=page)=>root.getByRole('button',{name,exact:true});
   const navigate=async name=>{
     await btn(name).click();
@@ -486,7 +500,7 @@ async function run(browser, label, width, height, colorScheme) {
     });
   }), 'Tree controls clipped at '+label);
   await toolbarFits();
-  assert.equal(await page.evaluate(()=>localStorage.getItem('heirloom-collapsed-sample')),'["children"]');
+  assert.equal(await page.evaluate(()=>localStorage.getItem('heritage-collapsed-sample')),'["children"]');
   const card=page.locator('[data-person-id="c"]');
   const pos=await card.boundingBox();
   await page.mouse.move(pos.x+30,pos.y+30);
@@ -514,7 +528,7 @@ async function run(browser, label, width, height, colorScheme) {
     assert.equal(await collapse.innerText(),'+3');
     await btn('Center on person').click();
     await centered('c');
-    assert.equal(await page.evaluate(()=>localStorage.getItem('heirloom-collapsed-sample')),'["children"]');
+    assert.equal(await page.evaluate(()=>localStorage.getItem('heritage-collapsed-sample')),'["children"]');
     await card.press('Enter');
     await page.locator('aside h2').getByText('Ira Reed').waitFor();
     await page.goBack();
@@ -630,7 +644,7 @@ async function viewerTrial(browser,label,width,height) {
   page.on('pageerror',err=>errors.push(err.message));
   await page.route('**/*',route=>mock(route,errors,true));
   // Stop before React starts to verify the first paint under the tree CSP.
-  await page.addInitScript(()=>localStorage.setItem('heirloom-theme','dark'));
+  await page.addInitScript(()=>localStorage.setItem('heritage-theme','dark'));
   let resume;
   const ready=new Promise(resolve=>{resume=resolve});
   await page.route('**/assets/index-*.js',async route=>{await ready; await route.fallback()});

@@ -1,5 +1,6 @@
 // Heritage Family. AGPL-3.0-only. Only temporary, fictional working copies.
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import { once } from 'node:events';
 import { chmodSync, existsSync, linkSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync,
   renameSync, rmSync, symlinkSync, unlinkSync, writeFileSync } from 'node:fs';
@@ -7,16 +8,35 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
 import { Worker } from 'node:worker_threads';
+import { fingerprint } from './backup.mjs';
 import { QueryError } from './research.mjs';
-import { load } from './schema.mjs';
+import { load, validateWorking } from './schema.mjs';
 import { createWorkspace, openWorkspace, restoreBackup } from './storage.mjs';
 
-const baseline = 'revision-00000000.heirloom';
-const firstEdit = 'revision-00000001.heirloom';
-const secondEdit = 'revision-00000002.heirloom';
+const baseline = 'revision-00000000.heritage';
+const firstEdit = 'revision-00000001.heritage';
+const secondEdit = 'revision-00000002.heritage';
+const thirdEdit = 'revision-00000003.heritage';
+const legacyBaseline = 'revision-00000000.heirloom';
+const legacyFirst = 'revision-00000001.heirloom';
+
+function archiveMeta(bytes) {
+  const body = bytes.subarray(32);
+  return JSON.parse(body.subarray(0, body.indexOf(10)).toString('utf8'));
+}
+
+// Build an exact legacy archive from a current one without using private
+// helpers from backup.mjs. Only the header format and its digest change.
+function legacyArchive(bytes) {
+  const body = bytes.subarray(32);
+  const end = body.indexOf(10);
+  const meta = { ...JSON.parse(body.subarray(0, end).toString('utf8')), format: 'heirloom-backup/v1' };
+  const next = Buffer.concat([Buffer.from(JSON.stringify(meta) + '\n'), body.subarray(end + 1)]);
+  return Buffer.concat([createHash('sha256').update(next).digest(), next]);
+}
 
 function fixture(t) {
-  const root = mkdtempSync(join(tmpdir(), 'heirloom-history-'));
+  const root = mkdtempSync(join(tmpdir(), 'heritage-history-'));
   t.after(() => rmSync(root, { recursive: true, force: true }));
   const directory = join(root, 'meadow');
   const { mode, ...data } = load(['--demo']);
@@ -218,6 +238,7 @@ test('A separate copy of each revision survives database loss and restores into 
 
 test('A practice backup from before the Hints lesson restores without importing newer sources', async t => {
   const { directory, root, data, origin } = fixture(t);
+  data.format = 'heirloom-research/v1';
   data.sources = data.sources.filter(row => row.id !== 'index');
   const original = createWorkspace(directory, data, origin);
   const writer = openWorkspace(directory);
@@ -348,4 +369,158 @@ test('Damaged backup content, altered metadata and linked files never initialize
   linkSync(archive, alias);
   refuse(archive);
   refuse(alias);
+});
+
+test('Legacy .heirloom backups restore exactly and continue into new .heritage revisions', t => {
+  const { directory, root, data, origin } = fixture(t);
+  // Build the legacy fixture from actual legacy-format research data, including
+  // the seed derived from that data rather than from the current demo format.
+  const legacyData = { ...data, format: 'heirloom-research/v1' };
+  const legacySeed = fingerprint(validateWorking(legacyData));
+  const initial = createWorkspace(directory, legacyData, origin);
+  assert.equal(initial.data.format, 'heirloom-research/v1');
+  const folder = directory + '.backups';
+  const db = openWorkspace(directory);
+  t.after(() => db.close());
+  const draft = db.read().data;
+  assert.equal(draft.format, 'heirloom-research/v1');
+  draft.persons[0].nickname = 'Legacy-era edit';
+  const saved = db.commit(0, draft, 'Edit before the format change');
+  const baseBytes = readFileSync(join(folder, baseline));
+  const editBytes = readFileSync(join(folder, firstEdit));
+  assert.equal(archiveMeta(baseBytes).format, 'heritage-backup/v1');
+  assert.equal(archiveMeta(editBytes).format, 'heritage-backup/v1');
+  assert.equal(archiveMeta(baseBytes).seed, legacySeed);
+  assert.equal(archiveMeta(editBytes).seed, legacySeed);
+  const legacyBaseBytes = legacyArchive(baseBytes);
+  const legacyEditBytes = legacyArchive(editBytes);
+  writeFileSync(join(folder, legacyBaseline), legacyBaseBytes, { mode: 0o600 });
+  writeFileSync(join(folder, legacyFirst), legacyEditBytes, { mode: 0o600 });
+  unlinkSync(join(folder, baseline));
+  unlinkSync(join(folder, firstEdit));
+  assert.deepEqual(readdirSync(folder).sort(), [legacyBaseline, legacyFirst].sort());
+  assert.equal(db.backupVerified(0), true);
+  assert.equal(db.backupVerified(1), true);
+
+  const recovered = join(root, 'legacy-restored');
+  assert.deepEqual(restoreBackup(join(folder, legacyFirst), recovered), saved);
+  const recoveredFolder = recovered + '.backups';
+  assert.deepEqual(readdirSync(recoveredFolder).sort(), [baseline, firstEdit].sort());
+  assert.equal(archiveMeta(readFileSync(join(recoveredFolder, baseline))).format, 'heritage-backup/v1');
+  assert.equal(archiveMeta(readFileSync(join(recoveredFolder, firstEdit))).format, 'heritage-backup/v1');
+  assert.deepEqual(restoreBackup(join(folder, legacyBaseline), join(root, 'legacy-base')), initial);
+  assert.deepEqual(restoreBackup(join(folder, legacyFirst), join(root, 'legacy-edit')), saved);
+
+  const next = db.read().data;
+  next.persons[0].nickname = 'First new-format edit';
+  const continued = db.commit(1, next, 'Continue after the format change');
+  assert.equal(continued.revision, 2);
+  assert.deepEqual(readdirSync(folder).sort(), [legacyBaseline, legacyFirst, secondEdit].sort());
+  assert.deepEqual(readFileSync(join(folder, legacyBaseline)), legacyBaseBytes);
+  assert.deepEqual(readFileSync(join(folder, legacyFirst)), legacyEditBytes);
+  assert.equal(archiveMeta(readFileSync(join(folder, secondEdit))).format, 'heritage-backup/v1');
+  assert.equal(db.backupVerified(0), true);
+  assert.equal(db.backupVerified(1), true);
+  assert.equal(db.backupVerified(2), true);
+
+  const later = db.read().data;
+  later.persons[0].nickname = 'Second new-format edit';
+  assert.equal(db.commit(2, later, 'Keep editing').revision, 3);
+  assert.deepEqual(readdirSync(folder).sort(), [legacyBaseline, legacyFirst, secondEdit, thirdEdit].sort());
+  assert.equal(db.backupVerified(2), true);
+  assert.equal(db.backupVerified(3), true);
+  const restoredLater = restoreBackup(join(folder, secondEdit), join(root, 'continued-restore'));
+  assert.equal(restoredLater.revision, 1);
+  assert.deepEqual(restoredLater.data, continued.data);
+});
+
+test('Conflicting, mismatched or damaged legacy backups never publish or initialize a copy', t => {
+  const { directory, root, data, origin } = fixture(t);
+  const initial = createWorkspace(directory, data, origin);
+  const folder = directory + '.backups';
+  const db = openWorkspace(directory);
+  t.after(() => db.close());
+  const archive = join(folder, baseline);
+  const legacyArchivePath = join(folder, legacyBaseline);
+  const heritageBytes = readFileSync(archive);
+  const legacyBytes = legacyArchive(heritageBytes);
+  const draft = db.read().data;
+  draft.persons[0].nickname = 'Blocked legacy draft';
+  const refuse = path => {
+    const destination = join(root, 'unused');
+    assert.throws(() => restoreBackup(path, destination), QueryError);
+    assert(!existsSync(destination));
+    assert(!existsSync(destination + '.backups'));
+  };
+  const blocked = (occupied = []) => {
+    assert.throws(() => db.commit(0, draft, 'Not durable'), /backup/);
+    assert.deepEqual(db.read(), initial);
+    assert.equal(db.history().items.length, 1);
+    for (const file of [firstEdit, legacyFirst]) {
+      if (!occupied.includes(file)) assert(!existsSync(join(folder, file)));
+    }
+  };
+
+  // Two names for revision zero, even when both are valid, are a conflict.
+  writeFileSync(legacyArchivePath, legacyBytes, { mode: 0o600 });
+  assert.equal(db.backupVerified(0), false);
+  blocked();
+  unlinkSync(legacyArchivePath);
+
+  // A format and filename mismatch is rejected in both directions.
+  unlinkSync(archive);
+  writeFileSync(legacyArchivePath, heritageBytes, { mode: 0o600 });
+  assert.equal(db.backupVerified(0), false);
+  blocked();
+  refuse(legacyArchivePath);
+  unlinkSync(legacyArchivePath);
+
+  writeFileSync(archive, legacyBytes, { mode: 0o600 });
+  assert.equal(db.backupVerified(0), false);
+  blocked();
+  refuse(archive);
+  unlinkSync(archive);
+
+  // Damaged, truncated, shared or exposed legacy files never verify or restore.
+  const damaged = Buffer.from(legacyBytes);
+  damaged[damaged.length - 3] ^= 1;
+  writeFileSync(legacyArchivePath, damaged, { mode: 0o600 });
+  assert.equal(db.backupVerified(0), false);
+  blocked();
+  refuse(legacyArchivePath);
+
+  writeFileSync(legacyArchivePath, legacyBytes.subarray(0, 100), { mode: 0o600 });
+  blocked();
+  refuse(legacyArchivePath);
+
+  writeFileSync(legacyArchivePath, legacyBytes, { mode: 0o600 });
+  chmodSync(legacyArchivePath, 0o640);
+  blocked();
+  refuse(legacyArchivePath);
+  chmodSync(legacyArchivePath, 0o600);
+
+  const linked = join(root, 'legacy-source');
+  writeFileSync(linked, legacyBytes, { mode: 0o600 });
+  unlinkSync(legacyArchivePath);
+  symlinkSync(linked, legacyArchivePath);
+  blocked();
+  refuse(legacyArchivePath);
+  unlinkSync(legacyArchivePath);
+  linkSync(linked, legacyArchivePath);
+  blocked();
+  refuse(legacyArchivePath);
+  unlinkSync(legacyArchivePath);
+
+  // A legacy name already occupying the next revision blocks the new filename too.
+  writeFileSync(archive, heritageBytes, { mode: 0o600 });
+  writeFileSync(join(folder, legacyFirst), 'Intentionally occupied', { mode: 0o600 });
+  blocked([legacyFirst]);
+  assert.equal(readFileSync(join(folder, legacyFirst), 'utf8'), 'Intentionally occupied');
+  assert.deepEqual(readdirSync(folder).sort(), [baseline, legacyFirst].sort());
+  unlinkSync(join(folder, legacyFirst));
+
+  assert.equal(db.commit(0, draft, 'Now durable').revision, 1);
+  assert.deepEqual(readdirSync(folder).sort(), [baseline, firstEdit].sort());
+  assert.deepEqual(readFileSync(archive), heritageBytes);
+  assert.equal(archiveMeta(readFileSync(join(folder, firstEdit))).format, 'heritage-backup/v1');
 });

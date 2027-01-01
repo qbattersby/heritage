@@ -49,13 +49,13 @@ def main():
     build.mkdir(mode=0o700, exist_ok=True)
 
     with TemporaryDirectory(prefix='heritage-client-') as temp, TemporaryDirectory(dir=build) as output:
-        project = Path(temp).resolve() / 'heirloom'
+        project = Path(temp).resolve() / 'application'
         workspace(project, source_files, archive)
         # env uses execvp so npm's shebang-free pnpm shim works with --ignore-scripts on Linux.
         for args in [('install', '--ignore-scripts', '--frozen-lockfile'), ('build',)]:
-            subprocess.run(['env', 'pnpm', '--filter', 'heirloom-app', *args], cwd=project, env=env, check=True)
+            subprocess.run(['env', 'pnpm', '--filter', 'heritage-app', *args], cwd=project, env=env, check=True)
 
-        app = project / 'apps/heirloom-app'
+        app = project / 'apps/heritage-app'
         dist = app / 'dist'
         if not (dist / 'index.html').is_file() or not (dist / 'assets').is_dir():
             raise SystemExit('The client build did not produce its entry and assets')

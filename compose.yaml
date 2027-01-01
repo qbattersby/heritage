@@ -48,11 +48,14 @@ services:
       <<: *connection
       NODE_ENV: production
       NODE_OPTIONS: --max-old-space-size=2048
+      # New images prefer HERITAGE_*; keep both HEIRLOOM_* aliases for old images on rollback.
+      HERITAGE_MODE: standalone
       HEIRLOOM_MODE: standalone
       HERITAGE_BACKUP_TOKEN: ${HERITAGE_BACKUP_TOKEN:?}
       HERITAGE_INSTANCE: ${HERITAGE_INSTANCE:-main}
       HERITAGE_PASSKEYS: ${HERITAGE_PASSKEYS:?}
       HERITAGE_INVITES: ${HERITAGE_INVITES:?}
+      HERITAGE_SETUP_CODE: ${SETUP_CODE:?}
       HEIRLOOM_SETUP_CODE: ${SETUP_CODE:?}
       FRONTEND_URL: ${HERITAGE_ORIGIN:?}
       MAX_UPLOAD_MB: "64"

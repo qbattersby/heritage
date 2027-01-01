@@ -15,7 +15,7 @@ async function exercise(engine, width, fr) {
   try {
     const page = await browser.newPage({ viewport: { width, height: 850 }, hasTouch: width < 600,
       reducedMotion: 'reduce', locale: fr ? 'fr-CA' : 'en-CA', serviceWorkers: 'block' });
-    if (fr) await page.addInitScript(() => localStorage.setItem('heirloom-theme', 'dark'));
+    if (fr) await page.addInitScript(() => localStorage.setItem('heritage-theme', 'dark'));
     page.setDefaultTimeout(5000);
     const errors = [], loads = [], posts = [], searches = [];
     page.on('pageerror', e => errors.push(e.message));

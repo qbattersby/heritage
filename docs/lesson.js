@@ -2,7 +2,7 @@ const languages = document.getElementById('languages');
 const mark = document.getElementById('mark');
 const offline = location.protocol === 'file:';
 const icon = document.createElement('link');
-mark.src = offline ? '../heirloom/apps/heirloom-app/public/favicon.svg' : '/favicon.svg';
+mark.src = offline ? '../application/apps/heritage-app/public/favicon.svg' : '/favicon.svg';
 mark.hidden = false;
 icon.rel = 'icon';
 icon.href = mark.src;
@@ -11,7 +11,10 @@ document.head.append(icon);
 const system = matchMedia('(prefers-color-scheme: dark)');
 function palette() {
   let theme = 'system';
-  try { theme = localStorage.getItem('heirloom-theme') || 'system'; } catch { /* File URLs can block storage. */ }
+  try {
+    const stored = localStorage.getItem('heritage-theme');
+    theme = stored !== null ? stored || 'system' : localStorage.getItem('heirloom-theme') || 'system';
+  } catch { /* File URLs can block storage. */ }
   document.documentElement.classList.toggle('dark', theme === 'dark' || (theme === 'system' && system.matches));
 }
 palette();

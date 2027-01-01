@@ -11,7 +11,7 @@ FILES = "release-files.txt"
 ARCHIVE = "heritage-source.tar.gz"
 PRIVATE = {".env", ".git", ".build", ".local", "node_modules", "private", "backups", "data",
            "sessions", "credentials", ".ssh", ".aws", "dist", "coverage", "vault", "__pycache__"}
-SENSITIVE = re.compile(r"(?:\.env(?:\..*)?|.*\.(?:pem|p12|key|kdbx|sqlite\d*|db|log|ged|gedcom|dump|heirloom|tar|gz|zip|bak))$", re.I)
+SENSITIVE = re.compile(r"(?:\.env(?:\..*)?|.*\.(?:pem|p12|key|kdbx|sqlite\d*|db|log|ged|gedcom|dump|heirloom|heritage|tar|gz|zip|bak))$", re.I)
 
 
 def checked(name):
@@ -56,9 +56,9 @@ def workspace(folder, files, archive):
     # A Docker build never sees the checkout, .git, local configuration or backups.
     folder.mkdir(mode=0o700, parents=True, exist_ok=False)
     for name, data in files.items():
-        if not name.startswith('heirloom/'):
+        if not name.startswith('application/'):
             continue
-        path = folder / name[len('heirloom/'):]
+        path = folder / name[len('application/'):]
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_bytes(data)
         path.chmod(0o644)

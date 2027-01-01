@@ -14,7 +14,7 @@ import { confirmApproval, requestApproval } from './approval.mjs';
 import { QueryError } from './research.mjs';
 
 function fixture(t) {
-  const directory = mkdtempSync(join(tmpdir(), 'heirloom-approval-'));
+  const directory = mkdtempSync(join(tmpdir(), 'heritage-approval-'));
   t.after(() => rmSync(directory, { force: true, recursive: true }));
   const previewId = randomUUID();
   const preview = {
@@ -85,7 +85,7 @@ test('A pipe with the right phrase and an interactive yes both fail closed', asy
     { cwd: import.meta.dirname, input: phrase + '\n', encoding: 'utf8', timeout: 5000 });
   assert.equal(run.status, 1);
   assert.match(run.stdout, /interactive terminal/);
-  assert.doesNotMatch(run.stdout + run.stderr, /Montréal|heirloom-approval-/);
+  assert.doesNotMatch(run.stdout + run.stderr, /Montréal|heritage-approval-/);
   terminal(t, () => 'yes');
   await assert.rejects(confirmApproval(directory, previewId, 7), /cancelled/);
   assert.equal(review.approved(), false);

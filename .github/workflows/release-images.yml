@@ -1,0 +1,365 @@
+name: Release images
+
+on:
+  workflow_dispatch:
+    inputs:
+      release:
+        description: Publish images and the GitHub release
+        required: false
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-images
+  cancel-in-progress: false
+
+env:
+  RELEASE: ${{ inputs.release }}
+
+jobs:
+  guard:
+    name: Guard release and build source
+    if: github.repository == 'qbattersby/heritage' && github.ref_type == 'tag' && startsWith(github.ref, 'refs/tags/') && github.ref_protected == true
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Verify release guard
+        run: python3 scripts/release_publish.py guard
+      - name: Run Python tests
+        run: python3 -B -m unittest discover -s tests -p 'test_*.py'
+      - name: Build source archive
+        run: python3 scripts/release_build.py source
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: source
+          path: |
+            out/heritage-*.tar.gz
+            out/SHA256SUMS
+          retention-days: 2
+          if-no-files-found: error
+
+  build:
+    name: Build ${{ matrix.arch }} images
+    needs: guard
+    if: github.repository == 'qbattersby/heritage' && github.ref_type == 'tag' && startsWith(github.ref, 'refs/tags/') && github.ref_protected == true
+    strategy:
+      fail-fast: false
+      matrix: &arch-matrix
+        include:
+          - arch: amd64
+            runner: ubuntu-24.04
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - &checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: source
+          path: out
+      - name: Install Trivy
+        run: python3 scripts/release_scan.py trivy
+      - name: Build and scan images
+        env:
+          ARCH: ${{ matrix.arch }}
+        run: python3 scripts/release_build.py build "$ARCH"
+      - name: Smoke test local images
+        env:
+          ARCH: ${{ matrix.arch }}
+        run: python3 scripts/release_smoke.py local "$ARCH"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: ${{ matrix.arch }}
+          path: out/${{ matrix.arch }}
+          retention-days: 2
+          if-no-files-found: error
+          compression-level: 0
+
+  assemble:
+    name: Assemble OCI layout and lock
+    needs: [guard, build]
+    if: github.repository == 'qbattersby/heritage' && github.ref_type == 'tag' && startsWith(github.ref, 'refs/tags/') && github.ref_protected == true
+    runs-on: ubuntu-24.04
+    outputs:
+      matrix: ${{ steps.matrix.outputs.matrix }}
+    steps:
+      - *checkout
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: source
+          path: out
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: amd64
+          path: out/amd64
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: arm64
+          path: out/arm64
+      - name: Assemble OCI indexes and image lock
+        run: python3 scripts/release_oci.py
+      - name: Build attestation matrix
+        id: matrix
+        run: python3 scripts/release_attest.py matrix
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: oci
+          path: out/heritage-*-images.json
+          retention-days: 2
+          if-no-files-found: error
+
+  stage:
+    name: Stage images in GHCR
+    needs: assemble
+    if: inputs.release == true && github.repository == 'qbattersby/heritage' && github.ref_type == 'tag' && startsWith(github.ref, 'refs/tags/') && github.ref_protected == true
+    runs-on: ubuntu-24.04
+    environment: release
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - *checkout
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: source
+          path: out
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: amd64
+          path: out/amd64
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: arm64
+          path: out/arm64
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: oci
+          path: assemble
+      - name: Recompute OCI layout and lock
+        run: python3 scripts/release_oci.py
+      - name: Compare lock with assemble
+        env:
+          TAG: ${{ github.ref_name }}
+        run: cmp "assemble/heritage-$TAG-images.json" "out/heritage-$TAG-images.json"
+      - name: Install crane
+        run: python3 scripts/release_scan.py crane
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Stage images
+        run: python3 scripts/release_publish.py stage
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: evidence
+          path: |
+            out/heritage-*.tar.gz
+            out/SHA256SUMS
+            out/heritage-*-images.json
+            out/*/*.spdx.json
+          retention-days: 2
+          if-no-files-found: error
+
+  smoke:
+    name: Smoke test staged ${{ matrix.arch }} images
+    needs: stage
+    if: inputs.release == true && github.repository == 'qbattersby/heritage' && github.ref_type == 'tag' && startsWith(github.ref, 'refs/tags/') && github.ref_protected == true
+    strategy:
+      fail-fast: false
+      matrix: *arch-matrix
+    runs-on: ${{ matrix.runner }}
+    environment: release
+    permissions:
+      contents: read
+      packages: read
+    steps:
+      - *checkout
+      - &download-evidence
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: evidence
+          path: out
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Smoke test staged images
+        env:
+          ARCH: ${{ matrix.arch }}
+        run: python3 scripts/release_smoke.py staged "$ARCH"
+
+  anonymous:
+    name: Anonymous pull gate ${{ matrix.arch }}
+    needs: [stage, smoke]
+    if: inputs.release == true && github.repository == 'qbattersby/heritage' && github.ref_type == 'tag' && startsWith(github.ref, 'refs/tags/') && github.ref_protected == true
+    strategy:
+      fail-fast: false
+      matrix: *arch-matrix
+    runs-on: ${{ matrix.runner }}
+    environment: public-pulls
+    permissions:
+      contents: read
+    steps:
+      - *checkout
+      - *download-evidence
+      - name: Install crane
+        run: python3 scripts/release_scan.py crane
+      - name: Verify anonymous pulls
+        env:
+          ARCH: ${{ matrix.arch }}
+        run: python3 scripts/release_publish.py anonymous "$ARCH"
+
+  attest:
+    name: Attest ${{ matrix.id }}
+    needs: [assemble, smoke, anonymous]
+    if: inputs.release == true && github.repository == 'qbattersby/heritage' && github.ref_type == 'tag' && startsWith(github.ref, 'refs/tags/') && github.ref_protected == true
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.assemble.outputs.matrix) }}
+    runs-on: ubuntu-24.04
+    environment: release
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
+      packages: read
+    steps:
+      - *checkout
+      - *download-evidence
+      - name: Attest file
+        if: matrix.path != ''
+        id: attest-path
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6
+        with:
+          subject-path: ${{ matrix.path }}
+          sbom-path: ${{ matrix.sbom }}
+          create-storage-record: false
+      - name: Attest image
+        if: matrix.name != '' && matrix.digest != ''
+        id: attest-image
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6
+        with:
+          subject-name: ${{ matrix.name }}
+          subject-digest: ${{ matrix.digest }}
+          sbom-path: ${{ matrix.sbom }}
+          create-storage-record: false
+      - name: Verify attestation and save bundle
+        env:
+          ID: ${{ matrix.id }}
+          BUNDLE_PATH: ${{ steps.attest-path.outputs.bundle-path || steps.attest-image.outputs.bundle-path }}
+          GH_TOKEN: ${{ github.token }}
+        run: python3 scripts/release_attest.py verify "$ID" "$BUNDLE_PATH"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: bundle-${{ matrix.id }}
+          path: out/bundles/${{ matrix.id }}.jsonl
+          retention-days: 2
+          if-no-files-found: error
+
+  draft:
+    name: Draft GitHub release
+    needs: attest
+    if: inputs.release == true && github.repository == 'qbattersby/heritage' && github.ref_type == 'tag' && startsWith(github.ref, 'refs/tags/') && github.ref_protected == true
+    runs-on: ubuntu-24.04
+    environment: release
+    permissions:
+      contents: write
+    steps:
+      - *checkout
+      - *download-evidence
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          pattern: bundle-*
+          path: out/bundles
+          merge-multiple: true
+      - name: Draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 scripts/release_publish.py draft
+
+  version:
+    name: Tag version images
+    needs: draft
+    if: inputs.release == true && github.repository == 'qbattersby/heritage' && github.ref_type == 'tag' && startsWith(github.ref, 'refs/tags/') && github.ref_protected == true
+    runs-on: ubuntu-24.04
+    environment: release
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - *checkout
+      - *download-evidence
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Install crane
+        run: python3 scripts/release_scan.py crane
+      - name: Tag version images
+        run: python3 scripts/release_publish.py version
+
+  publish:
+    name: Publish GitHub release
+    needs: [draft, version]
+    if: inputs.release == true && github.repository == 'qbattersby/heritage' && github.ref_type == 'tag' && startsWith(github.ref, 'refs/tags/') && github.ref_protected == true
+    runs-on: ubuntu-24.04
+    environment: release
+    permissions:
+      contents: write
+    steps:
+      - *checkout
+      - *download-evidence
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          pattern: bundle-*
+          path: out/bundles
+          merge-multiple: true
+      - name: Install crane
+        run: python3 scripts/release_scan.py crane
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 scripts/release_publish.py publish
+
+  latest:
+    name: Tag latest images
+    needs: publish
+    if: inputs.release == true && github.repository == 'qbattersby/heritage' && github.ref_type == 'tag' && startsWith(github.ref, 'refs/tags/') && github.ref_protected == true
+    runs-on: ubuntu-24.04
+    environment: release
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - *checkout
+      - *download-evidence
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          pattern: bundle-*
+          path: out/bundles
+          merge-multiple: true
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Install crane
+        run: python3 scripts/release_scan.py crane
+      - name: Tag latest images
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 scripts/release_publish.py latest

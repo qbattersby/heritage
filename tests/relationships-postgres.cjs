@@ -1,5 +1,5 @@
 // Exercise the compiled Nest service on a dedicated local, migrated PostgreSQL database.
-// RELATION_TEST_DATABASE_URL=postgresql://...@127.0.0.1:PORT/relation_sandbox node tests/relationships-postgres.cjs /path/to/heirloom-api/dist
+// RELATION_TEST_DATABASE_URL=postgresql://...@127.0.0.1:PORT/relation_sandbox node tests/relationships-postgres.cjs /path/to/heritage-api/dist
 const assert = require('node:assert/strict');
 const { randomUUID } = require('node:crypto');
 const path = require('node:path');

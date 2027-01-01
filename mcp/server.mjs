@@ -22,7 +22,7 @@ function serverFor(initial, workspace, directory, registerEditor) {
       tools = research(current.data);
     }
   }
-  const server = new McpServer({ name: 'heirloom-research', version: '1.2.0', title: 'Heritage research' }, {
+  const server = new McpServer({ name: 'heritage-research', version: '1.2.0', title: 'Heritage research' }, {
     instructions: [
       workspace ? 'One editable local working copy. Read tree_summary for the origin and revision first.'
         : 'One read-only tree snapshot.',

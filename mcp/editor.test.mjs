@@ -30,7 +30,7 @@ const batch = [
 const proposal = { revision: 0, summary: 'Add Léa and the school register entry.', changes: batch };
 
 function fixture(t) {
-  const root = mkdtempSync(join(tmpdir(), 'heirloom-wire-'));
+  const root = mkdtempSync(join(tmpdir(), 'heritage-wire-'));
   const dir = join(root, 'Practice tree');
   const clients = [];
   let stderr = '';
@@ -298,7 +298,7 @@ test('An unavailable backup prevents publication and leaves reads on the origina
   const missing = { ...start, backupVerified: false };
   assert.deepEqual(await ask('tree_summary'), missing);
   assert.deepEqual(await (await connect()).ask('tree_summary'), missing);
-  assert.deepEqual(readdirSync(detached), ['revision-00000000.heirloom']);
+  assert.deepEqual(readdirSync(detached), ['revision-00000000.heritage']);
 });
 
 test('Working copy instructions and tools never leak into read-only modes', async t => {

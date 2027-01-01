@@ -15,16 +15,16 @@ def main():
     env = {key: os.environ[key] for key in ('HOME', 'PATH', 'TMPDIR', 'USER', 'LANG') if key in os.environ}
     env['CI'] = 'true'
     with TemporaryDirectory(prefix='heritage-api-') as directory:
-        project = Path(directory).resolve() / 'heirloom'
+        project = Path(directory).resolve() / 'application'
         workspace(project, files, source(files))
         # env uses execvp so npm's shebang-free pnpm shim works with --ignore-scripts on Linux.
-        pnpm = ['env', 'pnpm', '--filter', 'heirloom-api']
+        pnpm = ['env', 'pnpm', '--filter', 'heritage-api']
         subprocess.run([*pnpm, 'install', '--ignore-scripts', '--frozen-lockfile'],
                        cwd=project, env=env, check=True)
         subprocess.run([*pnpm, 'exec', 'prisma', 'generate'], cwd=project, check=True,
                        env={**env, 'DATABASE_URL': 'postgresql://localhost:1/unused'})
         subprocess.run([*pnpm, 'build'], cwd=project, env=env, check=True)
-        api = project / 'apps/heirloom-api'
+        api = project / 'apps/heritage-api'
         shutil.copyfile(api / 'tree-read.cjs', api / 'dist/tree-read.cjs')
         tests = [ROOT / 'tests' / f'{name}.test.cjs' for name in ('auth-races', 'record-access', 'person-revisions', 'gedcom', 'research-tasks')]
         subprocess.run(['node', '--test', *tests], cwd=api, env=env, check=True)

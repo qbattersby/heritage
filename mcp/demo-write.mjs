@@ -19,7 +19,7 @@ async function run(directory) {
   try {
     assert.deepEqual(copy.read(), { revision: 0, data: validateWorking(fixture), origin: mode });
   } finally { copy.close(); }
-  const client = new Client({ name: 'heirloom-practice-editor', version: '1.1.0' });
+  const client = new Client({ name: 'heritage-practice-editor', version: '1.1.0' });
   const transport = new StdioClientTransport({ command: process.execPath, args: [
     fileURLToPath(new URL('./server.mjs', import.meta.url)), '--workspace', directory,
   ] });

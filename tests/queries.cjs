@@ -1,7 +1,7 @@
 // Verify the exact five viewer operations from the Heritage client.
 // Run from repo root after reviewing any future upstream UI changes.
 const fs=require('node:fs');
-const app=require('node:path').resolve(__dirname,'../heirloom/apps/heirloom-app');
+const app=require('node:path').resolve(__dirname,'../application/apps/heritage-app');
 const {parse,print,visit,stripIgnoredCharacters}=require('../.build/graphql');
 const queries={};
 for (const file of ['pages/Trees.tsx','components/tree-edit/operations.ts']) {
@@ -19,5 +19,5 @@ for (const file of ['pages/Trees.tsx','components/tree-edit/operations.ts']) {
 }
 if (Object.keys(queries).join(',')!=='Trees,TreeCanvas,PersonDetail,UnionDetail,TreeSources') throw Error();
 if(process.argv.length!==3 || process.argv[2]!=='--check') throw Error('Run with --check to compare the viewer operations');
-require('node:assert/strict').deepEqual(queries,require('../heirloom/apps/heirloom-api/src/auth/viewer-queries.json'));
+require('node:assert/strict').deepEqual(queries,require('../application/apps/heritage-api/src/auth/viewer-queries.json'));
 console.log('All five viewer operations matched.');

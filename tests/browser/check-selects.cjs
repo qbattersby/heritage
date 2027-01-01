@@ -44,7 +44,7 @@ async function check(engine, base, fr) {
         /^\s*query\b/.test(request.postDataJSON().query);
       return url.origin === base && (request.method() === 'GET' || query) ? route.continue() : route.abort();
     });
-    if (fr) await page.addInitScript(() => localStorage.setItem('heirloom-theme', 'dark'));
+    if (fr) await page.addInitScript(() => localStorage.setItem('heritage-theme', 'dark'));
     await page.goto(base + '/trees/sample');
     await page.locator('.family-close').waitFor();
     await button(page, fr ? 'Rechercher' : 'Find person').click();

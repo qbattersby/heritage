@@ -32,7 +32,7 @@ async function check(browser, width, fr, guest) {
     return route.continue();
   });
   const page = await context.newPage();
-  if (fr) await page.addInitScript(() => localStorage.setItem('heirloom-theme', 'dark'));
+  if (fr) await page.addInitScript(() => localStorage.setItem('heritage-theme', 'dark'));
   const capture = async tag => {
     if (process.env.DESK_SHOTS) await page.screenshot({ path: process.env.DESK_SHOTS + '/' + width + '-' + tag + '.png' });
   };

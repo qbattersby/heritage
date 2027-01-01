@@ -1,0 +1,11 @@
+services:
+  db:
+    image: ${HERITAGE_IMAGE_DB:?}
+  backup:
+    image: ${HERITAGE_IMAGE_BACKUP:?}
+  api:
+    image: ${HERITAGE_IMAGE_API:?}
+  migrate:
+    image: ${HERITAGE_IMAGE_MIGRATE:?}
+  app:
+    image: ${HERITAGE_IMAGE_APP:?}

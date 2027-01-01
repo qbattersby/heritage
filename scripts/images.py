@@ -12,14 +12,24 @@ from subprocess import DEVNULL, check_output, run
 import tarfile
 import tempfile
 
-from release import ROOT, workspace
+from release import ARCHIVE, ROOT, workspace
 
 COMPONENTS = {
     "db": ("Dockerfile", None),
     "backup": ("backup.Dockerfile", None),
-    "api": ("apps/heirloom-api/Dockerfile", "runtime"),
-    "migrate": ("apps/heirloom-api/Dockerfile", "migrate"),
-    "app": ("apps/heirloom-app/Dockerfile", "runtime"),
+    "api": ("apps/heritage-api/Dockerfile", "runtime"),
+    "migrate": ("apps/heritage-api/Dockerfile", "migrate"),
+    "app": ("apps/heritage-app/Dockerfile", "runtime"),
+}
+
+CONTEXT_FILES = {
+    "db": frozenset(("Dockerfile", "init-db.sh")),
+    "backup": frozenset(("backup.Dockerfile", "backup_service.py", "archives.py", "release.py", ARCHIVE)),
+}
+OCI_LABELS = {
+    "source": "org.opencontainers.image.source",
+    "revision": "org.opencontainers.image.revision",
+    "version": "org.opencontainers.image.version",
 }
 
 
@@ -101,6 +111,69 @@ def installation_builder(command):
             print(f'Could not remove the temporary builder {name}. Check Docker Buildx.', file=sys.stderr)
 
 
+def _oci_arguments(metadata):
+    if metadata is None:
+        return []
+    if not isinstance(metadata, dict):
+        raise ValueError("OCI metadata must be a mapping.")
+    if set(metadata) - set(OCI_LABELS):
+        raise ValueError("Supported OCI metadata is source, revision and version.")
+    args = []
+    for key, label in OCI_LABELS.items():
+        value = metadata.get(key)
+        if value is None:
+            continue
+        if not isinstance(value, str) or not value or any(ch in value for ch in '\r\n\0'):
+            raise ValueError(f"Invalid OCI {key} metadata.")
+        args += ["--label", f"{label}={value}"]
+    return args
+
+
+def build_arguments(part, version, *, rebuild='', oci=None):
+    """Return the Buildx arguments for one component recipe and receipt."""
+    if part not in COMPONENTS:
+        raise ValueError(f"Unknown Heritage component: {part}")
+    recipe, stage = COMPONENTS[part]
+    args = ["--file", recipe, "--tag", tag(part, version, rebuild),
+            "--label", f"org.heritage.source={version}",
+            "--label", f"org.heritage.component={part}"]
+    if rebuild:
+        # A fresh tag and label bind this receipt to this build, even
+        # when another instance uses the same source on this host.
+        args += ["--no-cache", "--label", f"org.heritage.rebuild={rebuild}"]
+    args += _oci_arguments(oci)
+    if stage:
+        args += ["--target", stage]
+    return args
+
+
+@contextmanager
+def context_stream(folder, part):
+    """Yield a gzipped tar of the approved workspace filtered for one component."""
+    if part not in COMPONENTS:
+        raise ValueError(f"Unknown Heritage component: {part}")
+    allowed = CONTEXT_FILES.get(part)
+    root = Path(folder)
+    with tempfile.TemporaryFile() as stream:
+        with tarfile.open(fileobj=stream, mode="w:gz", compresslevel=1) as tar:
+            for f in sorted(root.rglob('*')):
+                if not f.is_file() or f.is_symlink():
+                    continue
+                name = f.relative_to(root).as_posix()
+                if allowed is not None and name not in allowed:
+                    continue
+                tar.add(f, arcname=name, recursive=False)
+        stream.seek(0)
+        yield stream
+
+
+def build_component(command, folder, part, version, *, rebuild='', oci=None):
+    """Send one filtered component context to a Buildx build command."""
+    args = command + build_arguments(part, version, rebuild=rebuild, oci=oci)
+    with context_stream(folder, part) as stream:
+        run(args + ["-"], stdin=stream, check=True)
+
+
 def build(files, archive, *, rebuild=''):
     version = sha256(archive).hexdigest()
     command = builder()
@@ -113,32 +186,10 @@ def build(files, archive, *, rebuild=''):
         work = root / 'context'
         workspace(work, files, archive)
         ids = {}
-        for part, (recipe, stage) in COMPONENTS.items():
+        for part in COMPONENTS:
             if rebuild or not inspect(part, version):
                 print(f"Building Heritage {part} locally…", flush=True)
-                args = command + ["--file", recipe, "--tag", tag(part, version, rebuild),
-                                  "--label", f"org.heritage.source={version}",
-                                  "--label", f"org.heritage.component={part}"]
-                if rebuild:
-                    # A fresh tag and label bind this receipt to this build, even
-                    # when another instance uses the same source on this host.
-                    args += ["--no-cache", "--label", f"org.heritage.rebuild={rebuild}"]
-                if stage:
-                    args += ["--target", stage]
-                with tempfile.TemporaryFile() as stream:
-                    with tarfile.open(fileobj=stream, mode="w:gz", compresslevel=1) as tar:
-                        for f in sorted(work.rglob('*')):
-                            if not f.is_file():
-                                continue
-                            name = f.relative_to(work).as_posix()
-                            if part == 'db' and name not in ('Dockerfile', 'init-db.sh'):
-                                continue
-                            if part == 'backup' and name not in ('backup.Dockerfile', 'backup_service.py',
-                                                                   'archives.py', 'release.py', 'heritage-source.tar.gz'):
-                                continue
-                            tar.add(f, arcname=name, recursive=False)
-                    stream.seek(0)
-                    run(args + ["-"], stdin=stream, check=True)
+                build_component(command, work, part, version, rebuild=rebuild)
             ids[part] = inspect(part, version, rebuild)
             if not ids[part]:
                 raise SystemExit(f"Image is missing after building {part}")

@@ -7,7 +7,7 @@ import subprocess
 import tempfile
 import unittest
 
-APP = Path(__file__).resolve().parents[1] / 'heirloom/apps/heirloom-app'
+APP = Path(__file__).resolve().parents[1] / 'application/apps/heritage-app'
 
 
 class StaticDelivery(unittest.TestCase):
@@ -40,7 +40,7 @@ class StaticDelivery(unittest.TestCase):
         others = {'ocr-core.js', 'ocr-worker.js', 'ocr-eng.bin', 'photo-12345678.webp', 'index.js'}
         content = b'const example = "Hello";\n' * 100
         with tempfile.TemporaryDirectory() as folder:
-            assets = Path(folder) / 'apps/heirloom-app/dist/assets'
+            assets = Path(folder) / 'apps/heritage-app/dist/assets'
             assets.mkdir(parents=True)
             for name in bundles | others:
                 (assets / name).write_bytes(content)

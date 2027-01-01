@@ -292,7 +292,7 @@ async function exercise(browser, id, width, height, { guest=false, fr=false, dar
     ...person(id),treeId:tree.id,
   });
   let rejectNext=false, failSource=fault, failRead=false;
-  if (dark) await page.addInitScript(()=>localStorage.setItem('heirloom-theme','dark'));
+  if (dark) await page.addInitScript(()=>localStorage.setItem('heritage-theme','dark'));
   page.on('pageerror', e => errors.push(e.message));
   page.on('crash',()=>errors.push('page crash'));
   page.context().on('page',()=>errors.push('Unexpected new tab'));

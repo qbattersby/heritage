@@ -19,7 +19,7 @@ The database, original uploads and quick backup occupy separate Docker volumes. 
 
 ### Why the first visit takes longer
 
-When you open a tree, Heritage loads the people and links needed to draw it. **Find person** can then match a name in the browser. Opening a detailed profile, viewing a photo or reading printed text requires additional data. The server checks access to the tree before sending the initial records. The [web configuration](https://github.com/qbattersby/heritage/blob/main/heirloom/apps/heirloom-app/nginx.conf) marks that response private and tells caches not to store it.
+When you open a tree, Heritage loads the people and links needed to draw it. **Find person** can then match a name in the browser. Opening a detailed profile, viewing a photo or reading printed text requires additional data. The server checks access to the tree before sending the initial records. The [web configuration](https://github.com/qbattersby/heritage/blob/main/application/apps/heritage-app/nginx.conf) marks that response private and tells caches not to store it.
 
 In a test with a fictional tree, gzip compression and a dedicated tree request reduced the data transferred from opening the tree through the first matching name.
 
@@ -30,6 +30,13 @@ In a test with a fictional tree, gzip compression and a dedicated tree request r
 | Median time at a simulated 10 Mbps and 40 ms latency | 5.16 s | 1.51 s |
 
 The test used 13,419 fictional people in many small families without photos. The server was running and the user was signed in. Each trial used a fresh browser context. There were eight local trials and four with network throttling. The timings exclude a fixed 600 ms pause before typing. To investigate a slow site, measure opening the tree, looking up a second name and loading an original image separately.
+
+### Compatibility with earlier names
+
+- `HERITAGE_MODE` and `HERITAGE_SETUP_CODE` take precedence when present; `HEIRLOOM_MODE` and `HEIRLOOM_SETUP_CODE` remain accepted when the new names are absent.
+- Browser preferences use the new `heritage-theme`, `heritage-lang` and `heritage-collapsed-<tree>` keys.
+- Backups use `.heritage`; existing `.heirloom` backups remain supported. The release source check rejects both suffixes.
+- Research snapshots accept both `heritage-research/v1` and legacy `heirloom-research/v1`; research books continue to use `heritage-research-book/v1`.
 
 ## Local research with MCP
 
@@ -56,7 +63,7 @@ node mcp/demo-write.mjs "$HOME/Heritage Practice"
 node mcp/workspace.mjs status "$HOME/Heritage Practice"
 ```
 
-Look for revision 1, 29 people and `backupVerified: true`. To check an existing copy again, run only the last command. Its compressed `.heirloom` backups are stored beside the working directory by default. They contain research data and are unencrypted. They cannot restore the website.
+Look for revision 1, 29 people and `backupVerified: true`. To check an existing copy again, run only the last command. Its compressed `.heritage` backups are stored beside the working directory by default. They contain research data and are unencrypted. They cannot restore the website.
 
 ### Choose what a client can see
 

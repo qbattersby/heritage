@@ -4,8 +4,8 @@ const { once } = require('node:events');
 const { readFileSync } = require('node:fs');
 const { chromium, webkit } = require('playwright');
 const { createPreview, previewDist } = require('../preview/server.cjs');
-const { exactDate } = require('../../heirloom/apps/heirloom-app/src/components/tree2d/timeline/years.ts');
-const { review } = require('../../heirloom/apps/heirloom-app/src/components/tree2d/review.ts');
+const { exactDate } = require('../../application/apps/heritage-app/src/components/tree2d/timeline/years.ts');
+const { review } = require('../../application/apps/heritage-app/src/components/tree2d/review.ts');
 const dist = previewDist(process.argv[2]);
 const button = (host, name) => host.getByRole('button', { name, exact: true });
 function logic() {
@@ -97,7 +97,7 @@ async function check(engine, width, fr, guest = false) {
     const page = await browser.newPage({ viewport: { width, height: width >= 1000 ? 1000 : 840 }, locale: fr ? 'fr-CA' : 'en-CA',
       reducedMotion: 'reduce', serviceWorkers: 'block', hasTouch: width < 600 });
     page.setDefaultTimeout(5000);
-    if (fr) await page.addInitScript(() => localStorage.setItem('heirloom-theme', 'dark'));
+    if (fr) await page.addInitScript(() => localStorage.setItem('heritage-theme', 'dark'));
     const errors = [], calls = [];
     page.on('pageerror', error => errors.push(error.message));
     await page.route('**/*', async route => {

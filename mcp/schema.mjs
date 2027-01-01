@@ -34,8 +34,10 @@ const events = fields => z.array(z.union([
 ])).max(150000);
 
 // Every object is closed. The adapter never accepts a full profile or an API response.
+// Keep accepting the original format name so stored revisions and older files
+// retain their exact tree shape and seed fingerprints.
 export const snapshot = z.strictObject({
-  format: z.literal('heirloom-research/v1'),
+  format: z.enum(['heritage-research/v1', 'heirloom-research/v1']),
   tree: z.strictObject({ id, name: text(100), asOf: z.iso.date() }),
   persons: z.array(z.strictObject({ id, firstName: name, lastName: name, birthName: name, nickname: name }))
     .min(1).max(50000),

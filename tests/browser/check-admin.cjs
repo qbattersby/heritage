@@ -8,7 +8,7 @@ const assert = require('node:assert/strict');
 const { randomUUID } = require('node:crypto');
 const { setTimeout: delay } = require('node:timers/promises');
 const { chromium } = require('playwright');
-const { Trees } = require('../../heirloom/apps/heirloom-api/src/auth/viewer-queries.json');
+const { Trees } = require('../../application/apps/heritage-api/src/auth/viewer-queries.json');
 
 const base = process.env.HERITAGE_URL || process.argv[2];
 const ownerEmail = process.env.HERITAGE_TEST_EMAIL;

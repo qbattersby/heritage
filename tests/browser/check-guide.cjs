@@ -22,7 +22,7 @@ async function exercise(browser, { width, height, fr = false, guest = false, edi
     }
     return mock(route, errors, guest);
   });
-  await page.addInitScript(() => localStorage.setItem('heirloom-theme', 'system'));
+  await page.addInitScript(() => localStorage.setItem('heritage-theme', 'system'));
   const name = fr ? 'Guide de l’arbre' : 'Tree guide';
   const guide = page.getByRole('dialog', { name, exact: true });
   const open = button(page, name);

@@ -36,7 +36,7 @@ An agent is optional. Heritage runs on its own. It comes with a practice exercis
 
 ## Install it yourself
 
-Use a local Docker Engine 28 or newer with Linux containers, Compose v2.24 or newer and Buildx, plus Python 3.11 or newer and a POSIX shell. Run inside Linux, macOS or a Linux environment such as WSL2. Keep the project on a filesystem with Unix file permissions. The first build needs internet access for base images and packages. Buildx must support the Docker container driver. Heritage creates a temporary builder, then removes it and its cache once the images are loaded. Allow additional disk space during the build. Existing Docker caches stay untouched.
+Use a local Docker Engine 28 or newer with Linux containers, Compose v2.24 or newer and Python 3.11 or newer with a POSIX shell. Run inside Linux, macOS or a Linux environment such as WSL2. Keep the project on a filesystem with Unix file permissions. By default, Heritage builds its five images from this checkout. Plain `./heritage check` and building need Buildx with the Docker container driver; building also needs internet access for base images and packages. When building images, Heritage generates the source archive internally from `release-files.txt`; do not create a tarball. Backups copy the source archive from the running release instead of regenerating it. Heritage creates a temporary builder, then removes it and its cache once the images are loaded. Allow additional disk space during the build. Existing Docker caches stay untouched.
 
 From the extracted project folder, run these commands.
 
@@ -44,6 +44,8 @@ From the extracted project folder, run these commands.
 ./heritage check
 ./heritage start
 ```
+
+No prebuilt release is available yet. See the [publication block](docs/releasing-images.md#current-publication-block). Build locally unless a later release provides images and you have verified a lock and digest yourself on a trusted workstation ([releasing images](docs/releasing-images.md#verify-on-a-trusted-workstation), [hosting](docs/hosting.md#optional-verified-prebuilt-images)). Pulling is opt-in: `check --images pull` takes the verified lock pair; only a new `start`, `restore`, `upgrade` or `migrate-database` in pull mode and stopped `repull` may download missing locked images.
 
 Open the setup address printed by `start`, normally [http://localhost:4387/signup](http://localhost:4387/signup). If the host has no browser, [open an SSH tunnel](docs/hosting.md#start-on-one-computer) and use that same `localhost` address on your computer. In a private terminal on the host, run `./heritage setup-code`. Enter the code on the setup screen, choose your email and a unique password, then select **Create account**. The first account is an administrator. The code stops working once the account exists.
 
@@ -79,7 +81,9 @@ The command line can also create a separate backup directly.
 ./heritage start
 ```
 
-The database and original uploads live in Docker volumes. The private `.local/` directory connects this checkout to those volumes. Keep both. A Git clone alone cannot recover a tree. Backups also include accounts, passkey registrations, access levels and the exact application source. [Test a restore, upgrade the software or recover an account](docs/hosting.md).
+The database and original uploads live in Docker volumes. The private `.local/` directory connects this checkout to those volumes. Keep both. A Git clone alone cannot recover a tree. Backups also include accounts, passkey registrations, access levels and the exact application source. [Test a restore, upgrade the software or recover an account](docs/hosting.md). Before upgrading, keep the reviewed source and local images you trust; upgrade saves a pre-upgrade backup with an image receipt for [rollback](docs/hosting.md#roll-back-to-the-retained-release). Do not use upgrade to downgrade; rollback restores a backup to a fresh instance.
+
+Installations using the earlier Debian PostgreSQL 18 database image are legacy: ordinary `./heritage upgrade` refuses them. Back up first, then migrate explicitly to a fresh Alpine installation with `./heritage migrate-database --instance OLD --to NEW` ([legacy database migration](docs/hosting.md#migrate-a-legacy-debian-database)). Keep the original installation, images and volumes for [rollback](docs/hosting.md#migrate-a-legacy-debian-database): stop the new instance and start the original on its unchanged release. Do not run both or point users at both.
 
 [![A fictional profile with a citation and links to relatives](docs/screenshots/person.jpg)](docs/guide.md#read-a-profile)
 
