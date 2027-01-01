@@ -83,6 +83,7 @@ export class AuthService {
         if (currentPassword === newPassword) throw new BadRequestException('Choose a different password');
         await tx.user.update({ where: { id: userId }, data: { passwordHash: hashPassword(newPassword) } });
       }
+      await tx.archiveGrant.deleteMany({ where: { userId } });
       await tx.session.deleteMany({ where: { userId } });
       await tx.passkeyChallenge.deleteMany({ where: { accountId: userId } });
     });

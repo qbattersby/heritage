@@ -137,6 +137,7 @@ export class AdminService {
       }
       if (update) await tx.user.update({ where: { id: userId }, data: update });
       if (action !== 'reactivate') {
+        await tx.archiveGrant.deleteMany({ where: { userId } });
         await tx.session.deleteMany({ where: { userId } });
         await tx.passkeyChallenge.deleteMany({ where: { accountId: userId } });
       }
@@ -152,6 +153,7 @@ export class AdminService {
       if (!user) throw new NotFoundException('Account not found');
       const tree = await tx.tree.findUnique({ where: { id: treeId }, select: { id: true } });
       if (!tree) throw new NotFoundException('Tree not found');
+      if (role !== 'CONTRIBUTOR') await tx.archiveGrant.deleteMany({ where: { userId, treeId } });
       await tx.treeMembership.upsert({
         where: { userId_treeId: { userId, treeId } },
         create: { userId, treeId, role },

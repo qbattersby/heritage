@@ -15,6 +15,8 @@ import { RelationshipsModule } from './relationships/relationships.module';
 import { SourcesModule } from './sources/sources.module';
 import { TreesModule } from './trees/trees.module';
 import { ResearchTasksController } from './research/tasks.controller';
+import { ArchiveController } from './research/archive.controller';
+import { ArchiveService } from './research/archive.service';
 import { RecordsController } from './research/records.controller';
 import { TreeSearchController } from './research/search.controller';
 import { TreeSearchService } from './research/search.service';
@@ -24,13 +26,14 @@ import './graphql/enums';
 
 @Module({
   controllers: [
+    ArchiveController,
     ResearchTasksController,
     RecordsController,
     TreeSearchController,
     EvidenceClaimsController,
     SearchLogsController,
   ],
-  providers: [TreeSearchService],
+  providers: [TreeSearchService, ArchiveService],
   imports: [
     ConfigModule.forRoot({
       isGlobal: true,

@@ -40,7 +40,7 @@ const MONTHS = [
 
 // Approximate sortable date from a fuzzy GEDCOM date string (year precision
 // is enough for ordering; the verbatim string stays in dateValue).
-function toDateSort(value: string | null | undefined): Date | null {
+export function toDateSort(value: string | null | undefined): Date | null {
   if (!value) return null;
   const year = value.match(/\d{4}/)?.[0];
   if (!year) return null;

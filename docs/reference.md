@@ -42,6 +42,8 @@ The test used 13,419 fictional people in many small families without photos. The
 
 The optional Model Context Protocol (MCP) server lets a compatible client inspect a research file or edit a separate working copy. It has no automatic connection to your hosted database. The fictional exercise below runs without a model or a Heritage account.
 
+The separate [hosted archive connector](../mcp/README.md#hosted-archive-upserts) can publish reviewed person and evidence changes to one existing tree. It requires an HTTPS site, a dedicated Editor grant and independent owner approval for each change.
+
 ### Check the example without editing
 
 Use Node.js 22.23.1 or later. From the project root in a development copy, install the MCP dependencies and validate the bundled Meadow Family example.

@@ -57,6 +57,9 @@ class ConsistencyTests(unittest.TestCase):
             if args[:4] == ('exec', '-T', 'app', 'cat'):
                 stdout.write(SOURCE)
             elif args[:4] == ('exec', '-T', 'db', 'pg_dump'):
+                self.assertIn('--exclude-table-data=public."ArchiveGrant"', args)
+                self.assertIn('--exclude-table-data=public."ArchivePreview"', args)
+                self.assertNotIn('--exclude-table-data=public."ArchiveKey"', args)
                 stdout.write(b'PGDMP fixture')
             elif args[0] == 'run':
                 site.resume.assert_not_called()

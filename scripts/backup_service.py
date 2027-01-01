@@ -78,6 +78,8 @@ def capture(work):
                             '--snapshot', snapshot, '--lock-wait-timeout=15s',
                             '--exclude-table-data=public."Session"',
                             '--exclude-table-data=public."PasskeyChallenge"',
+                            '--exclude-table-data=public."ArchiveGrant"',
+                            '--exclude-table-data=public."ArchivePreview"',
                             '--exclude-table-data=public."Invitation"'],
                            stdout=output, stderr=subprocess.DEVNULL, check=True, timeout=3600)
     with (work / 'database.dump').open('rb') as db:

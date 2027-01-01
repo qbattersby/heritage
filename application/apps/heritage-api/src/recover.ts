@@ -2,6 +2,7 @@
 // Input is piped by the local CLI. There is no HTTP recovery endpoint.
 import { readFileSync } from 'node:fs';
 import { ConfigService } from '@nestjs/config';
+import { lockAccess } from './auth/admin-lock';
 import { hashPassword } from './auth/password';
 import { PrismaService } from './prisma/prisma.service';
 
@@ -15,11 +16,13 @@ async function main() {
   try {
     const passwordHash = hashPassword(input.password);
     await db.$transaction(async (tx) => {
+      await lockAccess(tx);
       const account = await tx.user.update({
         where: { email: input.email.trim().toLowerCase() },
         data: { passwordHash },
         select: { id: true },
       });
+      await tx.archiveGrant.deleteMany({ where: { userId: account.id } });
       await tx.session.deleteMany({ where: { userId: account.id } });
       await tx.passkeyChallenge.deleteMany({ where: { accountId: account.id } });
       if (input.removePasskeys) await tx.passkey.deleteMany({ where: { userId: account.id } });

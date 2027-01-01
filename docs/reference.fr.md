@@ -42,6 +42,8 @@ L’essai portait sur 13 419 personnes fictives réparties en de nombreuses peti
 
 Le serveur facultatif MCP (Model Context Protocol) permet à un logiciel compatible de consulter un fichier de recherche ou de modifier une copie de travail distincte. Il ne se connecte pas automatiquement à la base de données du site. L’exercice fictif ci-dessous fonctionne sans modèle d’intelligence artificielle ni compte Heritage.
 
+Le [connecteur d’archives pour les sites hébergés](../mcp/README.md#hosted-archive-upserts) (guide en anglais) permet de publier des modifications vérifiées sur les personnes et leurs sources dans un arbre existant. Il nécessite un site HTTPS, une autorisation distincte pour un compte éditeur et la confirmation de chaque modification par le propriétaire sur le serveur.
+
 ### Vérifier l’exemple sans le modifier
 
 Utilisez Node.js 22.23.1 ou une version ultérieure. À la racine d’une copie de développement du projet, installez les dépendances de MCP et validez l’exemple fourni, Meadow Family.
