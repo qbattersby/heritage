@@ -52,6 +52,15 @@ class ImageInstallationTests(unittest.TestCase):
         self.lock_sha = sha256(self.lock_data).hexdigest()
         self.docker_fixture = test_installer.Docker()
         self.pulled = test_pulled_images.FakeDocker(self.lock)
+        expected = self.pulled.expected
+
+        def expected_with_runtime(part, platform=None):
+            reference, info = expected(part, platform)
+            if part == 'db':
+                info['Config']['Labels'][heritage.DATABASE_RUNTIME_LABEL] = heritage.DATABASE_RUNTIME
+            return reference, info
+
+        self.pulled.expected = expected_with_runtime
         self.docker_calls = []
         self.image_calls = []
         self.local_images = {}
@@ -95,6 +104,8 @@ class ImageInstallationTests(unittest.TestCase):
         if args[:4] == ['exec', '-T', 'api', 'node']:
             return sp.CompletedProcess(command, 0, stdout=json.dumps(
                 {'setupRequired': False, 'passkeysEnabled': True, 'invitationsEnabled': True}))
+        if args[:4] == ['exec', '-T', 'db', 'cat']:
+            return sp.CompletedProcess(command, 0, stdout='ID=alpine\nVERSION_ID=3.24\n')
         if 'psql' in args:
             statement = args[args.index('-c') + 1]
             stdout = '0' if 'pg_tables' in statement else '[]' if 'json_agg' in statement else ''
@@ -131,9 +142,11 @@ class ImageInstallationTests(unittest.TestCase):
         }
         for part in images.COMPONENTS:
             tag = images.tag(part, version, receipt['rebuild'])
-            self.local_images[tag] = {'Id': receipt['images'][part], 'Config': {'Labels': {
-                'org.heritage.source': version, 'org.heritage.component': part,
-                'org.heritage.rebuild': receipt['rebuild']}}}
+            labels = {'org.heritage.source': version, 'org.heritage.component': part,
+                      'org.heritage.rebuild': receipt['rebuild']}
+            if part == 'db':
+                labels[heritage.DATABASE_RUNTIME_LABEL] = heritage.DATABASE_RUNTIME
+            self.local_images[tag] = {'Id': receipt['images'][part], 'Config': {'Labels': labels}}
         return receipt
 
     def create_site(self, name, receipt):

@@ -19,6 +19,8 @@ import heritage
 import test_image_lock
 
 SOURCE = b'Synthetic source archive'
+NEW_SOURCE = b'New synthetic source archive'
+NEW_FILES = {'fixture': b'new fixture'}
 RECEIPT = {
     'version': sha256(SOURCE).hexdigest(),
     'images': {part: 'sha256:' + sha256(('fixture-' + part).encode()).hexdigest()
@@ -33,12 +35,15 @@ class Docker:
         self.engine = 'fixture-engine'
         self.volumes = {}
         self.active = {}
+        self.container_images = {}
 
     def __call__(self, *args):
         if args[0] == 'info':
             return self.engine
         if args[:2] == ('ps', '-q'):
             return self.active.get(args[-1], '')
+        if args[:1] == ('inspect',) and len(args) == 4 and args[1:3] == ('--format', '{{.Image}}'):
+            return self.container_images.get(args[3], '')
         if args[:2] == ('volume', 'create'):
             self.volumes[args[-1]] = dict(value.split('=', 1) for flag, value in zip(args, args[1:]) if flag == '--label')
             return args[-1]
@@ -69,8 +74,34 @@ class InstallerTests(unittest.TestCase):
         self.enterContext(patch.object(heritage, 'STATE', state))
         self.docker = Docker()
         self.run_docker = self.enterContext(patch.object(heritage.images, 'docker', side_effect=self.docker))
+        self.image_labels = {}
+        self.enterContext(patch.object(heritage.images, 'run', side_effect=self.image_run))
+        self.live_runtime = 'alpine'
+        real_live = heritage.live_database_os_id
+
+        def live(site):
+            if self.live_runtime == 'REAL':
+                return real_live(site)
+            return self.live_runtime
+
+        self.enterContext(patch.object(heritage, 'live_database_os_id', side_effect=live))
         self.enterContext(redirect_stdout(io.StringIO()))
         self.site = heritage.Installation('fixture')
+
+    def image_run(self, args, **kwargs):
+        self.assertEqual(args[:3], ['docker', 'image', 'inspect'])
+        self.assertEqual(len(args), 4)
+        self.assertEqual(kwargs, {'capture_output': True, 'text': True})
+        reference = args[3]
+        if reference in self.image_labels:
+            labels = self.image_labels[reference]
+        elif 'heritage-db' in reference or reference.startswith('sha256:'):
+            labels = {heritage.DATABASE_RUNTIME_LABEL: heritage.DATABASE_RUNTIME}
+        else:
+            labels = {}
+        info = {'Id': 'sha256:' + sha256(reference.encode()).hexdigest(),
+                'Config': {'Labels': labels}}
+        return sp.CompletedProcess(args, 0, stdout=json.dumps([info]))
 
     def create_site(self, restoring=False):
         self.site.create(OPTIONS, RECEIPT, restoring=restoring)
@@ -99,6 +130,50 @@ class InstallerTests(unittest.TestCase):
             'images': {part: 'sha256:' + sha256(('pull-' + part).encode()).hexdigest()
                        for part in heritage.images.COMPONENTS},
         }
+
+    def new_receipt(self):
+        version = sha256(NEW_SOURCE).hexdigest()
+        return {
+            'version': version,
+            'images': {part: 'sha256:' + sha256(('new-' + part + version).encode()).hexdigest()
+                       for part in heritage.images.COMPONENTS},
+        }
+
+    def new_pull_receipt(self, version=None):
+        lock = test_image_lock.make_lock()
+        version = version or sha256(NEW_SOURCE).hexdigest()
+        lock['archive']['sha256'] = version
+        data = test_image_lock.encode(lock)
+        return {
+            'mode': 'pull', 'version': version, 'platform': 'linux/amd64',
+            'lock': data.decode('utf-8'), 'lock_sha256': sha256(data).hexdigest(),
+            'images': {part: 'sha256:' + sha256(('new-pull-' + part).encode()).hexdigest()
+                       for part in heritage.images.COMPONENTS},
+        }
+
+    def prepare_migration_source(self, os_output='ID=debian\nVERSION_ID=13\n', live='debian',
+                                 name='fixture', receipt=None):
+        if name == 'fixture' and receipt is None:
+            site = self.create_site()
+        else:
+            base = heritage.Installation(name)
+            base.create(OPTIONS, receipt or RECEIPT)
+            site = heritage.Installation(name)
+        site.running = Mock(return_value=SERVICES)
+        site.ready = Mock(return_value=dict(setupRequired=False, passkeysEnabled=True, invitationsEnabled=True))
+        site.sql = Mock(return_value='1')
+        self.docker.container_images['db-container'] = site.cfg['release']['images']['db']
+
+        def compose(*args, **kwargs):
+            if args[:3] == ('ps', '-q', 'db'):
+                return sp.CompletedProcess(args, 0, stdout='db-container\n')
+            if args[:4] == ('exec', '-T', 'db', 'cat'):
+                return sp.CompletedProcess(args, 0, stdout=os_output)
+            raise AssertionError(args)
+
+        site.compose = Mock(side_effect=compose)
+        self.live_runtime = live
+        return site
 
     def prepare_rebuild(self, restoring=False):
         site = self.create_site(restoring)
@@ -140,6 +215,8 @@ class InstallerTests(unittest.TestCase):
             self.assertIn(args[args.index('--file') + 1], context.getnames())
             if labels['org.heritage.component'] in ('app', 'backup'):
                 self.assertEqual(context.extractfile(archives.ARCHIVE).read(), SOURCE)
+        if labels['org.heritage.component'] == 'db':
+            labels[heritage.DATABASE_RUNTIME_LABEL] = heritage.DATABASE_RUNTIME
         self.built.append(tag)
         self.registry[tag] = {'Id': 'sha256:' + sha256(tag.encode()).hexdigest(), 'Config': {'Labels': labels}}
         return sp.CompletedProcess(args, 0)
@@ -554,8 +631,10 @@ class InstallerTests(unittest.TestCase):
         with patch.object(heritage.pulled_images, 'validate', return_value={'tag': 'v1.2.3'}):
             self.site.create(OPTIONS, receipt)
             site = heritage.Installation('fixture')
-        with self.assertRaisesRegex(SystemExit, 'requires both'):
-            heritage.upgrade(site, SimpleNamespace(images=None, image_lock=None, lock_sha256=None))
+        with patch.object(heritage.pulled_images, 'references',
+                          return_value={'db': 'ghcr.io/qbattersby/heritage-db@sha256:' + 'a' * 64}):
+            with self.assertRaisesRegex(SystemExit, 'requires both'):
+                heritage.upgrade(site, SimpleNamespace(images=None, image_lock=None, lock_sha256=None))
 
     def test_upgrade_build_to_pull_same_source_saves_previous_then_switches(self):
         site = self.create_site()
@@ -579,6 +658,8 @@ class InstallerTests(unittest.TestCase):
                 patch.object(heritage, 'source', return_value=SOURCE), \
                 patch.object(heritage.pulled_images, 'plan', return_value={'mode': 'pull'}) as plan, \
                 patch.object(heritage.pulled_images, 'acquire', return_value=receipt), \
+                patch.object(heritage.pulled_images, 'references',
+                             return_value={'db': 'ghcr.io/qbattersby/heritage-db@sha256:' + 'a' * 64}), \
                 patch.object(heritage, 'verify_images') as verify_images, \
                 patch.object(archives, 'backup', side_effect=backup), \
                 patch.object(heritage.previous_release, 'save_previous', side_effect=save_previous) as save, \
@@ -608,6 +689,8 @@ class InstallerTests(unittest.TestCase):
         with patch.object(heritage, 'snapshot', return_value=files), \
                 patch.object(heritage, 'source', return_value=SOURCE), \
                 patch.object(heritage.pulled_images, 'validate', return_value={'tag': 'v1.2.3'}), \
+                patch.object(heritage.pulled_images, 'references',
+                             return_value={'db': 'ghcr.io/qbattersby/heritage-db@sha256:' + 'a' * 64}), \
                 patch.object(heritage.images, 'build', return_value=built) as build, \
                 patch.object(heritage, 'verify_images'), \
                 patch.object(archives, 'backup', side_effect=backup), \
@@ -949,6 +1032,8 @@ class InstallerTests(unittest.TestCase):
                         patch.object(heritage, 'source', return_value=SOURCE), \
                         patch.object(heritage.pulled_images, 'plan', return_value={'mode': 'pull'}), \
                         patch.object(heritage.pulled_images, 'acquire', side_effect=acquire_value), \
+                        patch.object(heritage.pulled_images, 'references',
+                                     return_value={'db': 'ghcr.io/qbattersby/heritage-db@sha256:' + 'a' * 64}), \
                         patch.object(heritage, 'verify_images', side_effect=verify_value), \
                         patch.object(archives, 'backup', side_effect=backup) as backup_mock, \
                         patch.object(heritage.previous_release, 'save_previous') as save, \
@@ -964,6 +1049,341 @@ class InstallerTests(unittest.TestCase):
                 self.assertEqual(json.loads(site.path.read_text())['release'], RECEIPT)
                 if fail_at is not None:
                     self.assertGreaterEqual(len(calls), fail_at)
+
+    def test_migrate_database_build_uses_fresh_target_and_preverifies_images(self):
+        site = self.prepare_migration_source()
+        before = site.cfg
+        new = self.new_receipt()
+        self.assertNotEqual(new['images']['db'], before['release']['images']['db'])
+        calls = []
+
+        def migrate(source, target, receipt):
+            calls.append((source, target, receipt))
+            self.assertIs(source, site)
+            self.assertIsInstance(target, heritage.Installation)
+            self.assertEqual(target.name, 'migrated')
+            self.assertIsNone(target.cfg)
+            self.assertFalse(target.folder.exists())
+            self.assertEqual(target.expected_engine, 'fixture-engine')
+
+        with patch.object(heritage, 'snapshot', return_value=NEW_FILES), \
+                patch.object(heritage, 'source', return_value=NEW_SOURCE), \
+                patch.object(heritage.images, 'build', return_value=new) as build, \
+                patch.object(heritage, 'verify_images') as verify_images, \
+                patch.object(archives, 'migrate_database', create=True, side_effect=migrate) as migrate_mock:
+            heritage.migrate_database(site, SimpleNamespace(to='migrated', images=None,
+                                                            image_lock=None, lock_sha256=None))
+        build.assert_called_once_with(NEW_FILES, NEW_SOURCE)
+        migrate_mock.assert_called_once()
+        self.assertEqual(calls, [(site, calls[0][1], new)])
+        verify_images.assert_any_call(before['release'])
+        verify_images.assert_any_call(new)
+        self.assertEqual(json.loads(site.path.read_text()), before)
+        self.assertEqual(len(self.docker.volumes), 3)
+        self.assertFalse((self.root / 'state' / 'migrated').exists())
+
+    def test_migrate_database_pull_is_explicit_and_default_build_ignores_source_mode(self):
+        site = self.prepare_migration_source()
+        new = self.new_pull_receipt()
+        lock, _, digest = self.lock_file()
+        args = SimpleNamespace(to='migrated', images='pull', image_lock=lock, lock_sha256=digest)
+        with patch.object(heritage, 'snapshot', return_value=NEW_FILES), \
+                patch.object(heritage, 'source', return_value=NEW_SOURCE), \
+                patch.object(heritage, 'pull_images', return_value=new) as pull_images, \
+                patch.object(heritage.images, 'build') as build, \
+                patch.object(heritage, 'verify_images'), \
+                patch.object(archives, 'migrate_database', create=True) as migrate:
+            heritage.migrate_database(site, args)
+        pull_images.assert_called_once_with(NEW_SOURCE, lock, digest)
+        build.assert_not_called()
+        migrate.assert_called_once()
+        self.assertIs(migrate.call_args.args[2], new)
+
+        lock_doc = test_image_lock.make_lock()
+        lock_doc['archive']['sha256'] = before_version = site.cfg['release']['version']
+        data = test_image_lock.encode(lock_doc)
+        old_pull = {
+            'mode': 'pull', 'version': before_version, 'platform': 'linux/amd64',
+            'lock': data.decode('utf-8'), 'lock_sha256': sha256(data).hexdigest(),
+            'images': {part: 'sha256:' + sha256(('old-pull-' + part).encode()).hexdigest()
+                       for part in heritage.images.COMPONENTS},
+        }
+        site = self.prepare_migration_source(name='pullsource', receipt=old_pull)
+        self.docker.container_images['db-container'] = old_pull['images']['db']
+        new_build = self.new_receipt()
+        with patch.object(heritage, 'snapshot', return_value=NEW_FILES), \
+                patch.object(heritage, 'source', return_value=NEW_SOURCE), \
+                patch.object(heritage, 'pull_images') as pull_images, \
+                patch.object(heritage.images, 'build', return_value=new_build) as build, \
+                patch.object(heritage, 'verify_images'), \
+                patch.object(archives, 'migrate_database', create=True) as migrate:
+            heritage.migrate_database(site, SimpleNamespace(to='migrated-pull', images=None,
+                                                            image_lock=None, lock_sha256=None))
+        pull_images.assert_not_called()
+        build.assert_called_once_with(NEW_FILES, NEW_SOURCE)
+        migrate.assert_called_once()
+
+    def test_migrate_database_requires_fresh_target(self):
+        site = self.prepare_migration_source()
+        (self.root / 'state' / 'taken').mkdir(mode=0o700)
+        with patch.object(heritage.images, 'build') as build, \
+                patch.object(heritage, 'pull_images') as pull, \
+                patch.object(archives, 'migrate_database', create=True) as migrate:
+            for target in ('taken', 'fixture'):
+                with self.subTest(target=target):
+                    with self.assertRaisesRegex(SystemExit, 'fresh --to'):
+                        heritage.migrate_database(site, SimpleNamespace(
+                            to=target, images=None, image_lock=None, lock_sha256=None))
+        build.assert_not_called()
+        pull.assert_not_called()
+        migrate.assert_not_called()
+
+    def test_migrate_database_requires_verified_live_legacy_runtime(self):
+        cases = (
+            ('alpine', 'debian fixture', False, 'already uses the current database runtime'),
+            ('REAL', '', False, 'Could not verify'),
+            ('REAL', 'NAME="Unknown"\nID=unknown\n', False, 'Unrecognized database runtime'),
+            ('REAL', '', True, 'Could not verify'),
+        )
+        for index, (live, output, fail, fragment) in enumerate(cases):
+            with self.subTest(index=index):
+                site = self.prepare_migration_source(os_output=output, live=live,
+                                                     name=f'runtime-case-{index}')
+                if fail:
+                    fallback = site.compose.side_effect
+
+                    def compose(*args, _fallback=fallback, **kwargs):
+                        if args[:4] == ('exec', '-T', 'db', 'cat'):
+                            raise sp.CalledProcessError(1, args)
+                        return _fallback(*args, **kwargs)
+
+                    site.compose = Mock(side_effect=compose)
+                with patch.object(heritage, 'snapshot') as snapshot, \
+                        patch.object(heritage, 'source') as source, \
+                        patch.object(heritage.images, 'build') as build, \
+                        patch.object(heritage, 'pull_images') as pull, \
+                        patch.object(heritage, 'verify_images'), \
+                        patch.object(archives, 'migrate_database', create=True) as migrate:
+                    with self.assertRaisesRegex(SystemExit, fragment):
+                        heritage.migrate_database(site, SimpleNamespace(
+                            to='migrated', images=None, image_lock=None, lock_sha256=None))
+                snapshot.assert_not_called()
+                source.assert_not_called()
+                build.assert_not_called()
+                pull.assert_not_called()
+                migrate.assert_not_called()
+
+    def test_migrate_database_requires_healthy_matching_source(self):
+        site = self.prepare_migration_source()
+        args = SimpleNamespace(to='migrated', images=None, image_lock=None, lock_sha256=None)
+        self.docker.container_images['db-container'] = 'sha256:' + 'f' * 64
+        with patch.object(heritage, 'snapshot') as snapshot, \
+                patch.object(heritage.images, 'build') as build, \
+                patch.object(heritage, 'verify_images'), \
+                patch.object(archives, 'migrate_database', create=True) as migrate:
+            with self.assertRaisesRegex(SystemExit, 'does not match the saved image receipt'):
+                heritage.migrate_database(site, args)
+        snapshot.assert_not_called()
+        build.assert_not_called()
+        migrate.assert_not_called()
+        self.docker.container_images['db-container'] = site.cfg['release']['images']['db']
+        checks = (
+            (lambda target: setattr(target, 'running', Mock(return_value={'api', 'app', 'db'})),
+             'Start this installation'),
+            (lambda target: setattr(target, 'ready', Mock(side_effect=sp.CalledProcessError(1, ['ready']))),
+             'not healthy'),
+            (lambda target: setattr(target, 'ready', Mock(return_value=None)), 'not healthy'),
+            (lambda target: setattr(target, 'sql', Mock(return_value='')), 'database is not healthy'),
+        )
+        for index, (mutate, fragment) in enumerate(checks):
+            with self.subTest(index=index):
+                fresh = self.prepare_migration_source(name=f'health-{index}')
+                fresh.running = Mock(return_value=SERVICES)
+                fresh.ready = Mock(return_value=dict(setupRequired=False))
+                fresh.sql = Mock(return_value='1')
+                mutate(fresh)
+                with patch.object(heritage, 'snapshot') as snapshot, \
+                        patch.object(heritage.images, 'build') as build, \
+                        patch.object(heritage, 'verify_images'), \
+                        patch.object(archives, 'migrate_database', create=True) as migrate:
+                    with self.assertRaisesRegex(SystemExit, fragment):
+                        heritage.migrate_database(fresh, SimpleNamespace(
+                            to='migrated', images=None, image_lock=None, lock_sha256=None))
+                snapshot.assert_not_called()
+                build.assert_not_called()
+                migrate.assert_not_called()
+        with patch.object(heritage, 'verify_images', side_effect=SystemExit('missing or different')), \
+                patch.object(heritage, 'snapshot') as snapshot, \
+                patch.object(heritage.images, 'build') as build, \
+                patch.object(archives, 'migrate_database', create=True) as migrate:
+            with self.assertRaisesRegex(SystemExit, 'missing or different'):
+                heritage.migrate_database(site, args)
+        snapshot.assert_not_called()
+        build.assert_not_called()
+        migrate.assert_not_called()
+
+    def test_migrate_database_rejects_bad_destination_runtime_or_unchanged_db_image(self):
+        site = self.prepare_migration_source()
+        args = SimpleNamespace(to='migrated', images=None, image_lock=None, lock_sha256=None)
+        new = self.new_receipt()
+        tag = heritage.images.tag('db', new['version'], new.get('rebuild', ''))
+        for labels in ({}, {heritage.DATABASE_RUNTIME_LABEL: 'legacy'}, None):
+            with self.subTest(labels=labels):
+                if labels is None:
+                    self.image_labels.pop(tag, None)
+                    replacement = {**new, 'images': {**new['images'],
+                                                     'db': site.cfg['release']['images']['db']}}
+                    fragment = 'does not change the database runtime'
+                else:
+                    self.image_labels[tag] = labels
+                    replacement = new
+                    fragment = 'database image is not the verified'
+                with patch.object(heritage, 'snapshot', return_value=NEW_FILES), \
+                        patch.object(heritage, 'source', return_value=NEW_SOURCE), \
+                        patch.object(heritage.images, 'build', return_value=replacement), \
+                        patch.object(heritage, 'verify_images'), \
+                        patch.object(archives, 'migrate_database', create=True) as migrate:
+                    with self.assertRaisesRegex(SystemExit, fragment):
+                        heritage.migrate_database(site, args)
+                migrate.assert_not_called()
+                self.assertFalse((self.root / 'state' / 'migrated').exists())
+        self.assertEqual(json.loads(site.path.read_text()), site.cfg)
+
+    def test_migrate_database_rejects_missing_or_mismatching_locks(self):
+        site = self.prepare_migration_source()
+        lock, _, _ = self.lock_file()
+        with patch.object(heritage, 'snapshot', return_value=NEW_FILES), \
+                patch.object(heritage, 'source', return_value=NEW_SOURCE), \
+                patch.object(heritage, 'verify_images'), \
+                patch.object(heritage.images, 'build') as build, \
+                patch.object(archives, 'migrate_database', create=True) as migrate:
+            with self.assertRaisesRegex(SystemExit, 'SHA-256'):
+                heritage.migrate_database(site, SimpleNamespace(
+                    to='migrated', images='pull', image_lock=lock, lock_sha256='0' * 64))
+            with self.assertRaisesRegex(SystemExit, 'requires both'):
+                heritage.migrate_database(site, SimpleNamespace(
+                    to='migrated', images='pull', image_lock=lock, lock_sha256=None))
+        build.assert_not_called()
+        migrate.assert_not_called()
+        data = test_image_lock.encode(test_image_lock.make_lock())
+        other = self.root / 'other.lock'
+        other.write_bytes(data)
+        with patch.object(heritage, 'snapshot', return_value=NEW_FILES), \
+                patch.object(heritage, 'source', return_value=NEW_SOURCE), \
+                patch.object(heritage, 'verify_images'), \
+                patch.object(heritage.images, 'build') as build, \
+                patch.object(archives, 'migrate_database', create=True) as migrate:
+            with self.assertRaisesRegex(SystemExit, 'current source'):
+                heritage.migrate_database(site, SimpleNamespace(
+                    to='migrated', images='pull', image_lock=other,
+                    lock_sha256=sha256(data).hexdigest()))
+        build.assert_not_called()
+        migrate.assert_not_called()
+
+    def test_upgrade_routes_live_legacy_to_migration_before_any_work(self):
+        site = self.create_site()
+        before = site.cfg
+        self.live_runtime = 'debian'
+        args = SimpleNamespace(images='pull', image_lock=Path('unused'), lock_sha256='a' * 64)
+        with patch.object(heritage, 'snapshot') as snapshot, \
+                patch.object(heritage, 'source') as source, \
+                patch.object(heritage.images, 'build') as build, \
+                patch.object(heritage.pulled_images, 'plan') as plan, \
+                patch.object(heritage.pulled_images, 'acquire') as acquire, \
+                patch.object(archives, 'backup') as backup, \
+                patch.object(site, 'up') as up, redirect_stdout(io.StringIO()):
+            with self.assertRaisesRegex(SystemExit, 'migrate-database --instance fixture --to NEW'):
+                heritage.upgrade(site, args)
+        for untouched in (snapshot, source, build, plan, acquire, backup, up):
+            untouched.assert_not_called()
+        self.assertEqual(site.cfg, before)
+        self.assertEqual(json.loads(site.path.read_text()), before)
+
+    def test_upgrade_requires_live_alpine_os_and_current_runtime_label(self):
+        cases = (
+            ('REAL', '', None, 'Could not verify'),
+            ('REAL', 'ID=debian\n', None, 'migrate-database'),
+            ('REAL', 'ID=unknown\n', None, 'Unrecognized database runtime'),
+            ('REAL', 'ID=alpine\n', {}, 'current database image is not the verified'),
+            ('REAL', 'ID=alpine\n', {heritage.DATABASE_RUNTIME_LABEL: 'other'},
+             'current database image is not the verified'),
+        )
+        for index, (live, output, labels, fragment) in enumerate(cases):
+            with self.subTest(index=index):
+                name = f'upgrade-runtime-{index}'
+                base = heritage.Installation(name)
+                base.create(OPTIONS, RECEIPT)
+                site = heritage.Installation(name)
+                site.compose = Mock(return_value=sp.CompletedProcess([], 0, stdout=output))
+                self.live_runtime = live
+                tag = heritage.images.tag('db', RECEIPT['version'])
+                if labels is None:
+                    self.image_labels.pop(tag, None)
+                else:
+                    self.image_labels[tag] = labels
+                with patch.object(heritage, 'snapshot') as snapshot, \
+                        patch.object(heritage, 'source') as source, \
+                        patch.object(heritage.images, 'build') as build, \
+                        patch.object(archives, 'backup') as backup, \
+                        patch.object(site, 'up') as up:
+                    with self.assertRaisesRegex(SystemExit, fragment):
+                        heritage.upgrade(site, SimpleNamespace(images=None, image_lock=None,
+                                                               lock_sha256=None))
+                snapshot.assert_not_called()
+                source.assert_not_called()
+                build.assert_not_called()
+                backup.assert_not_called()
+                up.assert_not_called()
+
+    def test_upgrade_same_runtime_allows_ordinary_verified_switch(self):
+        site = self.create_site()
+        old = site.cfg['release']
+        new = self.new_receipt()
+        published = self.root / 'backup.tar'
+        published.write_bytes(b'backup')
+        self.live_runtime = 'REAL'
+        site.compose = Mock(return_value=sp.CompletedProcess([], 0, stdout='ID=alpine\n'))
+
+        def backup(target, *, handoff):
+            self.assertIs(target, site)
+            handoff(published)
+            return published
+
+        with patch.object(heritage, 'snapshot', return_value=NEW_FILES), \
+                patch.object(heritage, 'source', return_value=NEW_SOURCE), \
+                patch.object(heritage.images, 'build', return_value=new) as build, \
+                patch.object(heritage, 'verify_images'), \
+                patch.object(archives, 'backup', side_effect=backup) as backup_mock, \
+                patch.object(heritage.previous_release, 'save_previous') as save, \
+                patch.object(site, 'up') as up:
+            heritage.upgrade(site, SimpleNamespace(images=None, image_lock=None, lock_sha256=None))
+        build.assert_called_once_with(NEW_FILES, NEW_SOURCE)
+        backup_mock.assert_called_once()
+        save.assert_called_once_with(published, old)
+        up.assert_called_once_with()
+        self.assertEqual(site.cfg['release'], new)
+        self.assertEqual(site.cfg['settings'], OPTIONS)
+
+    def test_upgrade_rejects_missing_destination_runtime_label_before_backup(self):
+        site = self.create_site()
+        before = site.cfg
+        new = self.new_receipt()
+        self.live_runtime = 'alpine'
+        self.image_labels[heritage.images.tag('db', new['version'], new.get('rebuild', ''))] = {}
+        with patch.object(heritage, 'snapshot', return_value=NEW_FILES), \
+                patch.object(heritage, 'source', return_value=NEW_SOURCE), \
+                patch.object(heritage.images, 'build', return_value=new), \
+                patch.object(heritage, 'verify_images'), \
+                patch.object(archives, 'backup') as backup, \
+                patch.object(heritage.previous_release, 'save_previous') as save, \
+                patch.object(site, 'up') as up:
+            with self.assertRaisesRegex(SystemExit, 'database image is not the verified'):
+                heritage.upgrade(site, SimpleNamespace(images=None, image_lock=None, lock_sha256=None))
+        backup.assert_not_called()
+        save.assert_not_called()
+        up.assert_not_called()
+        self.assertEqual(site.cfg, before)
+        self.assertEqual(json.loads(site.path.read_text()), before)
 
 
 if __name__ == '__main__':

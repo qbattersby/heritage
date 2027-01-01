@@ -317,22 +317,93 @@ class ImageContextTests(unittest.TestCase):
 
 class DockerfileHardeningTests(unittest.TestCase):
     def test_database_and_backup_drop_gosu_with_runtime_tools(self):
-        db = (Path(__file__).resolve().parents[1] / 'deploy/Dockerfile').read_text()
-        self.assertIn('FROM postgres:18.7-trixie@sha256:', db)
-        self.assertIn('exec setpriv --reuid=postgres --regid=postgres --init-groups -- '
-                      '"$BASH_SOURCE" "$@"', db)
-        self.assertIn('/usr/local/bin/gosu', db)
-        self.assertIn('apt-get purge -y --auto-remove gnupg dirmngr', db)
-        for text in ('dpkg --purge', 'apt-get update'):
+        root = Path(__file__).resolve().parents[1]
+        alpine_postgres = ('postgres:18.7-alpine3.24@'
+                           'sha256:35e905948140421ac0f2eb620a4c387d3d9de12d20e6654f14917dbd2851e0df')
+        db = (root / 'deploy/Dockerfile').read_text()
+        self.assertIn('FROM ' + alpine_postgres, db)
+        self.assertIn('LABEL org.heritage.database-runtime="alpine-pg18-v1"', db)
+        for text in (
+            'ENV PGDATA=/var/lib/postgresql/18/docker',
+            'apk upgrade --no-cache && apk add --no-cache su-exec || exit 1',
+            'test "$(id -u postgres)" = 70',
+            'test "$(id -g postgres)" = 70',
+            'test "$PGDATA" = /var/lib/postgresql/18/docker',
+            "test \"$(head -n 1 \"$entry\")\" = '#!/usr/bin/env bash'",
+            'exec su-exec postgres "$BASH_SOURCE" "$@"',
+            'test -e /usr/local/bin/gosu',
+            'rm -f /usr/local/bin/gosu',
+            'test ! -e /usr/local/bin/gosu',
+            'if command -v gosu >/dev/null; then exit 1; fi',
+            'COPY --chmod=755 init-db.sh /docker-entrypoint-initdb.d/01-heritage.sh',
+            'bash -n "$entry"',
+            'postgres --version',
+        ):
+            self.assertIn(text, db)
+        for text in ('postgres:18.7-trixie', 'setpriv', 'apt-get', 'dpkg',
+                     '--allow-untrusted', 'USER ', 'ENTRYPOINT ', 'CMD ', 'STOPSIGNAL'):
             self.assertNotIn(text, db)
-        backup = (Path(__file__).resolve().parents[1] / 'deploy/backup.Dockerfile').read_text()
-        self.assertIn('postgres:18.7-alpine3.24@sha256:', backup)
+        backup = (root / 'deploy/backup.Dockerfile').read_text()
+        self.assertIn('FROM ' + alpine_postgres, backup)
         for text in ('apk upgrade --no-cache', 'apk add --no-cache python3 py3-psycopg', 'rm ',
                      'test ! -e /usr/local/bin/gosu', 'USER 1000:1000', 'import psycopg',
                      '/backups', '0700'):
             self.assertIn(text, backup)
         for text in ('apt-get', 'dpkg'):
             self.assertNotIn(text, backup)
+
+    def test_database_guard_fails_closed_before_upstream_chown(self):
+        db = (Path(__file__).resolve().parents[1] / 'deploy/Dockerfile').read_text()
+        for text in (
+            'pgdata="${PGDATA:-/var/lib/postgresql/18/docker}"',
+            'if [ "$pgdata" != "/var/lib/postgresql/18/docker" ] || '
+            '[ -L /var/lib/postgresql ] || [ -L /var/lib/postgresql/18 ] || '
+            '[ -L "$pgdata" ]; then',
+            'refuses unexpected or linked PGDATA',
+            'stat -c %u:%g "$pgdata"',
+            '"70:70"',
+            'nonempty="$(find "$pgdata" -mindepth 1 -maxdepth 1 -print)"',
+            r'find "$pgdata" \( ! -user postgres -o ! -group postgres \) -print',
+            'if [ -L "$pgdata/.heritage-database-runtime" ] || '
+            '[ ! -f "$pgdata/.heritage-database-runtime" ] || '
+            '[ -L "$pgdata/PG_VERSION" ] || [ ! -f "$pgdata/PG_VERSION" ]; then',
+            'refuses linked, missing or non-regular cluster marker or PG_VERSION',
+            'if ! printf "%s\\n" "alpine-pg18-v1" | cmp -s - '
+            '"$pgdata/.heritage-database-runtime" || ! printf "%s\\n" "18" | '
+            'cmp -s - "$pgdata/PG_VERSION"; then',
+            'refuses existing PGDATA not owned 70:70; not converting existing cluster',
+            'refuses existing files not owned 70:70; not converting existing cluster',
+            'refuses existing cluster without exact runtime marker and PG_VERSION 18; '
+            'not converting existing cluster',
+            'exec /usr/local/bin/docker-entrypoint.upstream.sh "$@"',
+            'marker=/docker-entrypoint-initdb.d/02-heritage-runtime-marker.sh',
+            "'chgrp postgres \"$PGDATA\"'",
+            "'umask 077'",
+            'sh -n "$marker"',
+            'sh -n "$entry"',
+            'stat -c %u:%g /usr/local/bin >/dev/null',
+            'find /usr/local/bin -mindepth 1 -maxdepth 1 -print >/dev/null',
+            r'find /usr/local/bin \( ! -user postgres -o ! -group postgres \) -print >/dev/null',
+            "printf '%s\\n' 'alpine-pg18-v1' | cmp -s - \"$check\"",
+            "printf '%s\\n' '18' | cmp -s - \"$check\"",
+        ):
+            self.assertIn(text, db)
+        for text in ('marker=false', '[ "$marker" != true ]', 'cat "$pgdata',
+                     '|| :', 'ls -A', '-print -quit'):
+            self.assertNotIn(text, db)
+        self.assertEqual(db.count('> "$PGDATA/.heritage-database-runtime"'), 1)
+        self.assertEqual(db.count('chgrp postgres "$PGDATA"'), 1)
+        chgrp = db.index("'chgrp postgres \"$PGDATA\"'")
+        write = db.index('> "$PGDATA/.heritage-database-runtime"')
+        self.assertLess(chgrp, write)
+        guard = db.index('pgdata="${PGDATA:-/var/lib/postgresql/18/docker}"')
+        upstream = db.index('exec /usr/local/bin/docker-entrypoint.upstream.sh "$@"')
+        marker = db.index('marker=/docker-entrypoint-initdb.d/02-heritage-runtime-marker.sh')
+        self.assertLess(guard, upstream)
+        self.assertLess(upstream, marker)
+        wrapper = db[db.index("'#!/usr/bin/env bash' \\"):upstream]
+        for text in ('chown', 'chmod', 'chgrp'):
+            self.assertNotIn(text, wrapper)
 
     def test_api_alpine_npm_removal_and_musl_runtime(self):
         api = (Path(__file__).resolve().parents[1] /

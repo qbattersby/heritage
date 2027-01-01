@@ -1,4 +1,5 @@
 """Consistent local backups. Never execute code from the backup on this host."""
+import copy
 from datetime import datetime, timezone
 from hashlib import sha256
 import json
@@ -7,6 +8,7 @@ from pathlib import Path, PurePosixPath
 import re
 import shutil
 import subprocess as sp
+import sys
 import tarfile
 import tempfile
 
@@ -15,6 +17,8 @@ from release import ARCHIVE
 PAYLOAD = ('database.dump', 'media.tar', ARCHIVE)
 FORMAT = 'heritage-backup-v1'
 MEDIA_PATH = re.compile(r'[0-9a-f-]{36}/[0-9a-f-]{36}(?:\.[a-z0-9]{1,10})?')
+# The backup worker image copies only this module, release.py and its own worker.
+# Any previous_release import stays lazy inside migrate_database.
 
 
 def check(value, message):
@@ -73,6 +77,59 @@ def media_references(site):
 
 def check_references(required, files):
     check(required <= files.keys(), 'The backup is missing media referenced by the database.')
+
+
+TABLE_NAMES = """
+SELECT COALESCE(json_agg(tablename), '[]'::json)
+FROM pg_tables
+WHERE schemaname = 'public'
+  AND tablename NOT IN ('Session', 'PasskeyChallenge', 'Invitation')
+"""
+
+
+def table_counts(site):
+    # The backup omits these tables, so they cannot be compared after restore.
+    result = site.sql(TABLE_NAMES)
+    try:
+        tables = json.loads(result)
+    except (ValueError, TypeError):
+        raise SystemExit('Could not read the database table counts.') from None
+    check(isinstance(tables, list) and tables and all(
+        isinstance(name, str) and name and '\x00' not in name for name in tables)
+        and len(set(tables)) == len(tables), 'The database table counts are invalid.')
+    parts = []
+    for index, table in enumerate(tables):
+        quoted = '"' + table.replace('"', '""') + '"'
+        parts.append(f'SELECT {index} AS i, count(*) AS c FROM public.{quoted}')
+    rows = site.sql(' UNION ALL '.join(parts)).splitlines()
+    counts = {}
+    seen = set()
+    for row in rows:
+        try:
+            index_text, count_text = row.split('|')
+            index, count = int(index_text), int(count_text)
+        except (ValueError, TypeError):
+            raise SystemExit('The database table counts are invalid.') from None
+        if (not 0 <= index < len(tables) or index in seen or count < 0
+                or str(index) != index_text.strip() or str(count) != count_text.strip()):
+            raise SystemExit('The database table counts are invalid.')
+        seen.add(index)
+        counts[tables[index]] = count
+    check(len(seen) == len(tables), 'The database table counts are invalid.')
+    return counts
+
+
+ROLE_CHECK = """
+SELECT current_user, rolcanlogin, rolsuper, rolcreatedb, rolcreaterole
+FROM pg_roles
+WHERE rolname = current_user
+"""
+
+
+def check_restored_role(site):
+    result = site.sql(ROLE_CHECK)
+    check(isinstance(result, str) and result.strip() == 'heritage|t|f|f|f',
+          'The restored database role is not a safe heritage login role.')
 
 
 # Run only this fixed code from the reviewed checkout, as the API user.
@@ -142,6 +199,7 @@ def backup(site, *, handoff=None):
         services = ('app', 'api')
         if handoff:
             services += ('backup',)
+        handed_off = False
         try:
             site.compose('stop', *services)
             with (work / 'database.dump').open('xb') as output:
@@ -162,8 +220,9 @@ def backup(site, *, handoff=None):
                 pack(work, name, date)
                 report(name)
                 handoff(name)
+                handed_off = True
         finally:
-            if site.cfg is previous:
+            if not handed_off and site.cfg is previous:
                 site.resume(tuple(service for service in services if service in running))
         if not handoff:
             pack(work, name, date)
@@ -215,7 +274,8 @@ def unpack(path, work):
         raise SystemExit('The backup is damaged or unsupported.') from None
 
 
-def restore(site, options, path, release, *, exact_source=None):
+def restore(site, options, path, release, *, exact_source=None, archive_source=None,
+            after_create=None, before_start=None):
     check(not site.cfg and not site.folder.exists(), 'Restore requires a new installation name.')
     with tempfile.TemporaryDirectory(prefix='heritage-restore-') as folder:
         work = Path(folder)
@@ -223,6 +283,9 @@ def restore(site, options, path, release, *, exact_source=None):
         if exact_source is not None:
             check(digest(work / ARCHIVE) == exact_source,
                   'The backup source does not match the selected release.')
+        if archive_source is not None:
+            check(digest(work / ARCHIVE) == archive_source,
+                  'The backup source does not match the original release.')
         # Use the current, reviewed application. Do not run the backed-up sources.
         receipt = release()
         if exact_source is not None:
@@ -230,6 +293,8 @@ def restore(site, options, path, release, *, exact_source=None):
                   'The current source does not match the backup.')
         site.create(options, receipt, restoring=True)
         with site.stop_on_failure():
+            if after_create is not None:
+                after_create(site)
             site.compose('up', '-d', '--wait', '--wait-timeout', '120', 'db')
             check(site.sql("SELECT count(*) FROM pg_tables WHERE schemaname = 'public'") == '0',
                   'Restore requires a fresh, empty database.')
@@ -250,6 +315,177 @@ def restore(site, options, path, release, *, exact_source=None):
                 except sp.CalledProcessError:
                     raise SystemExit('Could not verify the restored media files.') from None
             site.sql('TRUNCATE "Session", "PasskeyChallenge", "Invitation"')
+            if before_start is not None:
+                before_start(site)
             site.up(restoring=True)
             site.update(restoring=False)
         print('Restored into an isolated installation. Sign in again to review your records and photos.')
+
+
+def _old_storage(cfg):
+    storage = cfg.get('storage')
+    check(isinstance(cfg.get('project'), str) and cfg['project'] and isinstance(storage, dict)
+          and isinstance(storage.get('engine'), str) and storage['engine']
+          and isinstance(storage.get('volumes'), dict) and storage['volumes']
+          and all(isinstance(token, str) and token for token in storage['volumes'].values())
+          and len(set(storage['volumes'].values())) == len(storage['volumes']),
+          'The original installation has incomplete storage settings.')
+    return storage
+
+
+def _verify_distinct(old_cfg, old_storage, target):
+    cfg = target.cfg
+    check(isinstance(cfg, dict), 'The destination installation was not created.')
+    storage = cfg.get('storage')
+    check(isinstance(cfg.get('project'), str) and cfg['project'] and isinstance(storage, dict)
+          and isinstance(storage.get('volumes'), dict),
+          'The destination installation has incomplete storage settings.')
+    check(cfg['project'] != old_cfg['project'] and storage.get('engine') == old_storage['engine'],
+          'The destination installation must use distinct storage on the same Docker engine.')
+    old_volumes = old_storage['volumes']
+    new_volumes = storage['volumes']
+    check(set(new_volumes) == set(old_volumes)
+          and all(isinstance(token, str) and token for token in new_volumes.values())
+          and len(set(new_volumes.values())) == len(new_volumes)
+          and set(old_volumes.values()).isdisjoint(new_volumes.values()),
+          'The destination installation must use distinct storage volumes.')
+    old_names = {f"{old_cfg['project']}_{role}" for role in old_volumes}
+    new_names = {f"{cfg['project']}_{role}" for role in new_volumes}
+    check(old_names.isdisjoint(new_names),
+          'The destination installation must use distinct storage volumes.')
+
+
+def _rollback_instructions(site, target, archive, old_stopped, target_created, target_stopped):
+    print('Migration did not finish after the completed backup.')
+    if old_stopped:
+        print(f'The original installation {site.name} is stopped with its storage and settings unchanged.')
+    else:
+        print(f'The original installation {site.name} could not be confirmed stopped. Stop it first:')
+        print(f'  ./heritage stop --instance {site.name}')
+    print(f'Backup: {archive}')
+    sidecar = Path(str(archive) + '.receipt.json')
+    receipt_sha256 = None
+    try:
+        if archive is not None and sidecar.is_file() and not sidecar.is_symlink():
+            receipt_sha256 = digest(sidecar)
+            print(f'Previous image receipt: {sidecar}')
+            print(f'Image receipt SHA-256: {receipt_sha256}')
+        else:
+            print('The previous image receipt could not be read. Check the original installation privately.')
+    except OSError:
+        print('The previous image receipt could not be read. Check the original installation privately.')
+    if target_created:
+        if target_stopped:
+            print(f'The destination installation {target.name} is stopped.')
+        else:
+            print(f'The destination installation {target.name} could not be confirmed stopped. '
+                  f'Stop it before rollback:')
+            print(f'  ./heritage stop --instance {target.name}')
+    print('Rollback:')
+    if target_stopped or not target_created:
+        if old_stopped:
+            if target_created:
+                print(f'  ./heritage stop --instance {target.name}')
+            print(f'  ./heritage start --instance {site.name}')
+            if receipt_sha256 is not None:
+                print('Or restore the backup into a fresh instance:')
+                print(f'  ./heritage restore {archive} --instance <fresh-name> '
+                      f'--previous-receipt {sidecar} --receipt-sha256 {receipt_sha256}')
+        else:
+            print('Do not start the original installation until its stop is confirmed.')
+    else:
+        print(f'Do not start the original installation while {target.name} may be running.')
+
+
+def migrate_database(site, target, receipt):
+    """Copy a verified running legacy database into a fresh current installation."""
+    import previous_release
+
+    check(isinstance(getattr(site, 'cfg', None), dict) and isinstance(site.cfg.get('release'), dict)
+          and isinstance(site.cfg['release'].get('version'), str),
+          'Start the original installation before migrating.')
+    check(not getattr(target, 'cfg', None)
+          and not getattr(target, 'folder', Path('.')).exists(),
+          'Migration requires a fresh destination installation.')
+    old = site.cfg['release']
+    old_cfg = copy.deepcopy(site.cfg)
+    old_storage = _old_storage(old_cfg)
+    options = old_cfg.get('settings')
+    check(isinstance(options, dict), 'The original installation settings are incomplete.')
+    archive = None
+
+    def handoff(path):
+        nonlocal archive
+        check(site.cfg == old_cfg, 'The original installation changed during the migration.')
+        previous_release.save_previous(path, old)
+        archive = path
+
+    returned = backup(site, handoff=handoff)
+    if returned is not None:
+        archive = returned
+    check(archive is not None, 'The migration backup was not published.')
+    old_stop_ok = old_stopped = target_created = target_stopped = False
+    restore_completed = False
+    try:
+        old_counts = table_counts(site)
+        check(site.cfg == old_cfg, 'The original installation changed during the migration.')
+        site.verify_engine()
+        site.verify_storage()
+        site.stop()
+        old_stop_ok = True
+        site.check_stopped()
+        old_stopped = True
+        check(site.cfg == old_cfg, 'The original installation changed during the migration.')
+        target.expected_engine = old_storage['engine']
+
+        def verify_destination(created):
+            nonlocal target_created
+            target_created = True
+            _verify_distinct(old_cfg, old_storage, created)
+
+        def verify_restored(created):
+            check(table_counts(created) == old_counts,
+                  'The restored database does not match the original data.')
+            check_restored_role(created)
+
+        restore(target, options, archive, lambda: receipt, archive_source=old['version'],
+                after_create=verify_destination, before_start=verify_restored)
+        restore_completed = True
+        print(f'The original installation {site.name} remains stopped with its storage and settings.')
+        return archive
+    except BaseException:
+        if not old_stop_ok:
+            try:
+                site.stop()
+                old_stop_ok = True
+            except (Exception, SystemExit, KeyboardInterrupt):
+                print('Could not stop all original services after the failure. '
+                      'Run ./heritage stop on the original Docker engine.', file=sys.stderr)
+        if old_stop_ok and not old_stopped:
+            try:
+                site.check_stopped()
+                old_stopped = True
+            except (Exception, SystemExit, KeyboardInterrupt):
+                old_stopped = False
+        if target_created or isinstance(getattr(target, 'cfg', None), dict):
+            target_created = True
+            if restore_completed:
+                try:
+                    target.stop()
+                except (Exception, SystemExit, KeyboardInterrupt):
+                    print(f'Could not stop the destination installation {target.name}. '
+                          f'Run ./heritage stop --instance {target.name} before rollback.', file=sys.stderr)
+            try:
+                target.check_stopped()
+                target_stopped = True
+            except (Exception, SystemExit, KeyboardInterrupt):
+                try:
+                    target.stop()
+                    target.check_stopped()
+                    target_stopped = True
+                except (Exception, SystemExit, KeyboardInterrupt):
+                    target_stopped = False
+                    print(f'Could not confirm the destination installation {target.name} is stopped. '
+                          f'Run ./heritage stop --instance {target.name} before rollback.', file=sys.stderr)
+        _rollback_instructions(site, target, archive, old_stopped, target_created, target_stopped)
+        raise

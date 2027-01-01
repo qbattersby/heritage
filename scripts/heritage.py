@@ -31,6 +31,8 @@ VOLUMES = ('database', 'media', 'backups')
 PROJECT_LABEL = 'com.docker.compose.project'
 VOLUME_LABEL = 'com.docker.compose.volume'
 STORAGE_LABEL = 'org.heritage.storage'
+DATABASE_RUNTIME_LABEL = 'org.heritage.database-runtime'
+DATABASE_RUNTIME = 'alpine-pg18-v1'
 
 
 def require(condition, explanation):
@@ -210,6 +212,127 @@ def pull_images(archive, lock_path, lock_sha256):
             and receipt.get('version') == source_sha256, 'Unexpected pulled image receipt.')
     verify_images(receipt)
     return receipt
+
+
+def image_labels(reference):
+    try:
+        result = images.run(['docker', 'image', 'inspect', reference], capture_output=True, text=True)
+    except (OSError, ValueError, sp.SubprocessError):
+        raise SystemExit('Could not inspect the Heritage database image.') from None
+    if result.returncode:
+        raise SystemExit('Could not inspect the Heritage database image.')
+    try:
+        info = json.loads(result.stdout)
+    except (TypeError, ValueError):
+        raise SystemExit('Could not read the Heritage database image.') from None
+    require(isinstance(info, list) and len(info) == 1 and isinstance(info[0], dict),
+            'Could not read the Heritage database image.')
+    config = info[0].get('Config')
+    labels = config.get('Labels') if isinstance(config, dict) else None
+    return labels if isinstance(labels, dict) else {}
+
+
+def database_image_reference(receipt):
+    if receipt_mode(receipt) == 'pull':
+        return pulled_images.references(receipt)['db']
+    return images.tag('db', receipt['version'], receipt.get('rebuild', ''))
+
+
+def verify_database_image(receipt):
+    labels = image_labels(database_image_reference(receipt))
+    require(labels.get(DATABASE_RUNTIME_LABEL) == DATABASE_RUNTIME,
+            f'The database image is not the verified {DATABASE_RUNTIME} runtime.')
+
+
+def parse_os_release(text):
+    require(isinstance(text, str) and text.strip(),
+            'Could not verify the database runtime from /etc/os-release.')
+    values = {}
+    for raw in text.splitlines():
+        line = raw.strip()
+        if not line or line.startswith('#'):
+            continue
+        require('=' in line, 'Could not verify the database runtime from /etc/os-release.')
+        key, value = line.split('=', 1)
+        key, value = key.strip(), value.strip()
+        require(re.fullmatch(r'[A-Z0-9_]+', key),
+                'Could not verify the database runtime from /etc/os-release.')
+        if len(value) >= 2 and value[0] == value[-1] and value[0] in '"\'':
+            value = value[1:-1]
+        require(key not in values, 'Could not verify the database runtime from /etc/os-release.')
+        values[key] = value
+    require('ID' in values and re.fullmatch(r'[a-z0-9][a-z0-9._-]*', values['ID']),
+            'Could not verify the database runtime from /etc/os-release.')
+    return values['ID']
+
+
+def live_database_os_id(site):
+    try:
+        result = site.compose('exec', '-T', 'db', 'cat', '/etc/os-release',
+                              stdout=sp.PIPE, stderr=sp.DEVNULL, text=True)
+    except (OSError, sp.SubprocessError):
+        raise SystemExit('Could not verify the running database runtime from /etc/os-release.') from None
+    output = getattr(result, 'stdout', None)
+    return parse_os_release(output)
+
+
+def legacy_database_message(site):
+    return (f'This installation uses the legacy database runtime. Migrate it with '
+            f'./heritage migrate-database --instance {site.name} --to NEW. '
+            'The existing database volume and settings are not changed.')
+
+
+def upgrade_database_runtime(site):
+    live = live_database_os_id(site)
+    if live == 'debian':
+        raise SystemExit(legacy_database_message(site))
+    require(live == 'alpine', f'Unrecognized database runtime {live}. Do not reuse this database volume.')
+    label = image_labels(database_image_reference(site.cfg['release'])).get(DATABASE_RUNTIME_LABEL)
+    require(label == DATABASE_RUNTIME,
+            f'The current database image is not the verified {DATABASE_RUNTIME} runtime.')
+    return DATABASE_RUNTIME
+
+
+def require_legacy_runtime(site):
+    live = live_database_os_id(site)
+    if live == 'debian':
+        return
+    if live == 'alpine':
+        raise SystemExit('This installation already uses the current database runtime. Use ./heritage upgrade.')
+    raise SystemExit(f'Unrecognized database runtime {live}.')
+
+
+def require_healthy_running(site):
+    running = set(site.running())
+    require({'api', 'app', 'db', 'backup'} <= running,
+            f'Start this installation and check ./heritage status --instance {site.name} before migrating its database.')
+    try:
+        ready = site.ready()
+    except (OSError, sp.SubprocessError, TypeError, ValueError):
+        raise SystemExit('The running installation is not healthy. Check ./heritage status before migrating its database.') from None
+    require(isinstance(ready, dict),
+            'The running installation is not healthy. Check ./heritage status before migrating its database.')
+    try:
+        require(site.sql('SELECT 1') == '1',
+                'The running database is not healthy. Check ./heritage status before migrating its database.')
+    except (OSError, sp.SubprocessError):
+        raise SystemExit('The running database is not healthy. Check ./heritage status before migrating its database.') from None
+
+
+def verify_live_database(site):
+    try:
+        result = site.compose('ps', '-q', 'db', stdout=sp.PIPE, text=True)
+    except (OSError, sp.SubprocessError):
+        raise SystemExit('Could not verify the running database container.') from None
+    output = getattr(result, 'stdout', None)
+    containers = [line.strip() for line in output.splitlines() if line.strip()] if isinstance(output, str) else []
+    require(len(containers) == 1, 'Could not verify the running database container.')
+    try:
+        image = images.docker('inspect', '--format', '{{.Image}}', containers[0])
+    except (OSError, ValueError, sp.SubprocessError):
+        raise SystemExit('Could not verify the running database image.') from None
+    require(image == site.cfg['release']['images']['db'],
+            'The running database does not match the saved image receipt. Check ./heritage status and rebuild if needed.')
 
 
 class Installation:
@@ -474,6 +597,7 @@ def release(current=None):
 
 
 def upgrade(site, args):
+    upgrade_database_runtime(site)
     old = site.cfg['release']
     old_mode = receipt_mode(old)
     mode = requested_mode(args, old_mode)
@@ -488,6 +612,7 @@ def upgrade(site, args):
     if same_selection(old, new):
         print('Already on this release.')
         return
+    verify_database_image(new)
 
     def check_switch():
         site.verify_storage()
@@ -509,6 +634,52 @@ def upgrade(site, args):
     backup(site, handoff=handoff)
     with site.stop_on_failure():
         site.up()
+
+
+def migrate_database(site, args):
+    target = Installation(args.to)
+    require(not target.cfg and not target.folder.exists() and not target.folder.is_symlink(),
+            'Choose a fresh --to installation name with no existing folder. No data has been changed.')
+    old = site.cfg['release']
+    site.verify_storage()
+    verify_images(old)
+    require_healthy_running(site)
+    verify_live_database(site)
+    require_legacy_runtime(site)
+    mode = requested_mode(args)
+    lock_path, lock_sha256 = lock_arguments(args, mode)
+    files = snapshot()
+    archive = source(files)
+    source_sha256 = sha256(archive).hexdigest()
+    if mode == 'pull':
+        receipt = pull_images(archive, lock_path, lock_sha256)
+    else:
+        receipt = build_images(files, archive)
+    require(isinstance(receipt, dict) and receipt.get('version') == source_sha256,
+            'Migration images do not match the current source.')
+    verify_images(receipt)
+    verify_database_image(receipt)
+    require(receipt['images']['db'] != old['images']['db'],
+            'The destination database image does not change the database runtime.')
+
+    def check_migration():
+        require(not target.cfg and not target.folder.exists() and not target.folder.is_symlink(),
+                'The destination installation changed during the migration. No data has been changed.')
+        site.verify_storage()
+        require(Installation(site.name).cfg == site.cfg,
+                'Settings changed during the migration. No data has been changed.')
+        require(snapshot() == files,
+                'Source changed during the migration. No data has been changed.')
+        verify_images(old)
+        verify_images(receipt)
+        verify_database_image(receipt)
+        verify_live_database(site)
+        require_legacy_runtime(site)
+
+    check_migration()
+    target.expected_engine = site.cfg['storage']['engine']
+    from archives import migrate_database as run_migration
+    run_migration(site, target, receipt)
 
 
 def options(parser):
@@ -538,6 +709,7 @@ def parser():
         ('collect', 'Collect the latest backup started by an administrator in Heritage'),
         ('restore', 'Restore a trusted backup to a new, isolated installation'),
         ('upgrade', 'Back up, then install the current checkout'),
+        ('migrate-database', 'Migrate a legacy database into a fresh installation with the current runtime'),
         ('configure', 'Change this installation’s address or security options'),
         ('recover', 'Reset an existing account password from this host and revoke sessions'),
         ('build', 'Verify or build the current source for this local Docker engine'),
@@ -550,8 +722,10 @@ def parser():
             p.description = ('Check the original Docker engine and release, then run ./heritage stop for this instance. '
                              'Rebuild verifies the source and volumes, builds fresh images and replaces only this '
                              'installation’s image receipt. Run ./heritage start separately when ready.')
-        if name in ('check', 'start', 'restore', 'upgrade'):
+        if name in ('check', 'start', 'restore', 'upgrade', 'migrate-database'):
             selection_options(p)
+        if name == 'migrate-database':
+            p.add_argument('--to', required=True, help='New isolated installation name for the migrated database')
         if name in ('start', 'restore', 'configure'):
             options(p)
         if name == 'restore':
@@ -668,6 +842,8 @@ def main():
                 site.up()
         elif command == 'recover':
             recover(site, args.remove_passkeys)
+        elif command == 'migrate-database':
+            migrate_database(site, args)
         else:
             from archives import backup
             if command == 'backup':
