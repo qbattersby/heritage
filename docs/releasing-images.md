@@ -4,9 +4,13 @@ Operator runbook for the manual `.github/workflows/release-images.yml` workflow 
 
 Dispatch the workflow on the exact protected stable tag ref `vMAJOR.MINOR.PATCH` on `main`. The operator selects the ref; the GitHub ref event supplies the full 40-character commit SHA (`GITHUB_SHA`). The workflow does not accept a separate SHA, select or bump a next version, or accept prereleases or version build metadata.
 
-## Current publication block
+## Publication status
 
-No prebuilt release is available yet; publication remains blocked. Earlier local rehearsal evidence (Linux ARM64 and emulated AMD64, Trivy 0.77.0 database dated 2026-12-31) recorded the four non-database images without High/Critical findings or secrets on both architectures. For the earlier Debian database image, that rehearsal recorded 79 High and 1 Critical package findings across 27 unique advisories, with no fixed versions listed and libxml2 CVE-2026-6653 as the Critical finding. Those Debian database results are historical only: the database recipe now targets Alpine PG18, and no clean scan or native rehearsal of the current image set has been recorded here. This is point-in-time local evidence, not a release pass or a clean-scan claim; the strict gate remains, with no waivers, exclusions, ignore files, allowlists or severity suppression. Fix findings, rescan clean and rerun the actual native rehearsal on both architectures before relying on it.
+Use prebuilt images only from a release after verifying the image lock and digest on a trusted workstation. A release with prebuilt images includes `heritage-vX.Y.Z-images.json` and its signed attestation `image-lock.jsonl` on the [releases page](https://github.com/qbattersby/heritage/releases). For `v0.7.1`, verify every SPDX bundle with the exact versioned predicate `https://spdx.dev/Document/v2.3`.
+
+Earlier local rehearsal evidence (Linux ARM64 and emulated AMD64, Trivy 0.77.0 database dated 2026-12-31) recorded the four non-database images without High/Critical findings or secrets on both architectures. For the earlier Debian database image, that rehearsal recorded 79 High and 1 Critical package findings across 27 unique advisories, with no fixed versions listed and libxml2 CVE-2026-6653 as the Critical finding.
+
+Those findings apply to the earlier Debian image. The database recipe now targets Alpine PG18. Every release still requires clean scans and native rehearsals on both architectures, with no waivers, exclusions, ignore files, allowlists or severity suppression.
 
 ## Image hardening in the recipes
 
@@ -97,13 +101,13 @@ gh attestation verify "oci://ghcr.io/qbattersby/heritage-api@sha256:CHILD_DIGEST
 gh attestation verify "oci://ghcr.io/qbattersby/heritage-api@sha256:CHILD_DIGEST" \
   --repo qbattersby/heritage \
   --bundle ./api-amd64-sbom.jsonl \
-  --predicate-type https://spdx.dev/Document \
+  --predicate-type https://spdx.dev/Document/v2.3 \
   --signer-workflow qbattersby/heritage/.github/workflows/release-images.yml \
   --source-ref refs/tags/vX.Y.Z \
   --source-digest FULL_COMMIT_SHA
 ```
 
-Replace `FULL_COMMIT_SHA` with the full 40-character release commit SHA and the digest placeholders with the lock values. Confirm all five indexes, ten children and 27 bundles. Stop on any unexpected signer, source, ref, digest, predicate or bundle count.
+Replace `FULL_COMMIT_SHA` with the full 40-character release commit SHA and the digest placeholders with the lock values. Confirm all five indexes, ten children and 27 bundles. For `v0.7.1`, use `v0.7.1` for `vX.Y.Z`, `710d408c2d2ef729f3ddefc6847567e480362957` for `FULL_COMMIT_SHA` and the exact predicate `https://spdx.dev/Document/v2.3` for all ten SPDX bundles. Stop on any unexpected signer, source, ref, digest, predicate or bundle count.
 
 ## Image lock and installer use
 

@@ -116,9 +116,13 @@ You can close the SSH tunnel with Ctrl+C when you finish. Keep Docker and the ho
 
 ### Optional: verified prebuilt images
 
-Building from source is the default. No prebuilt release is available yet. See the [publication block](releasing-images.md#current-publication-block). Prebuilt images are optional: pull mode uses `--images pull --image-lock PATH --lock-sha256 HEX` for `check`, a new `start`, `restore`, `upgrade` and `migrate-database`. Plain `check` requires Buildx; `check --images pull` takes the verified lock pair. Pulling needs Docker Engine 28 or newer and Compose 2.24 or newer, not Buildx.
+Building from source is the default. Prebuilt images are optional. Use them only from a release after you have verified the image lock and its digest. A release with prebuilt images includes `heritage-vX.Y.Z-images.json` and its signed attestation `image-lock.jsonl` on the [releases page](https://github.com/qbattersby/heritage/releases).
 
-A lock file and its digest are untrusted until you verify them yourself. Follow [Verify on a trusted workstation](releasing-images.md#verify-on-a-trusted-workstation), passing the SHA-256 you verified, not one copied from the lock or an example. The CLI never fetches a lock or verifies attestations; it checks only the SHA-256 you supply.
+Pull mode uses `--images pull --image-lock PATH --lock-sha256 HEX` for `check`, a new `start`, `restore`, `upgrade` and `migrate-database`. Plain `check` requires Buildx. `check --images pull` takes the verified lock pair. Pulling needs Docker Engine 28 or newer and Compose 2.24 or newer, not Buildx.
+
+A lock file and its digest are untrusted until you verify them yourself. Follow [Verify on a trusted workstation](releasing-images.md#verify-on-a-trusted-workstation), passing the SHA-256 you verified, not one copied from the lock or an example.
+
+For `v0.7.1`, verify SPDX bundles with the exact versioned predicate `https://spdx.dev/Document/v2.3`. The CLI never fetches a lock or verifies attestations. It checks only the SHA-256 you supply.
 
 For a new site, give both commands the same verified lock and digest:
 

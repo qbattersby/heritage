@@ -13,7 +13,7 @@ import release_oci
 REPO = "qbattersby/heritage"
 SIGNER_WORKFLOW = "qbattersby/heritage/.github/workflows/release-images.yml"
 PROVENANCE_PREDICATE = "https://slsa.dev/provenance/v1"
-SBOM_PREDICATE = "https://spdx.dev/Document"
+SBOM_PREDICATE = "https://spdx.dev/Document/v2.3"
 
 
 def subjects(lock):
@@ -47,8 +47,7 @@ def spdx(path):
         document = json.loads(Path(path).read_bytes())
     except (OSError, ValueError):
         raise SystemExit(f"Invalid SPDX SBOM: {path}") from None
-    if not (type(document) is dict and type(document.get("spdxVersion")) is str
-            and document["spdxVersion"].startswith("SPDX-")
+    if not (type(document) is dict and document.get("spdxVersion") == "SPDX-2.3"
             and type(document.get("packages")) is list and document["packages"]):
         raise SystemExit(f"Invalid SPDX SBOM: {path}")
     return document
@@ -139,7 +138,10 @@ def _statement(data):
 
 
 def verify(identifier, bundle_path):
-    lock = release_oci.load_lock()
+    verify_subject(release_oci.load_lock(), identifier, bundle_path)
+
+
+def verify_subject(lock, identifier, bundle_path):
     entry = next((item for item in subjects(lock) if item["id"] == identifier), None)
     if entry is None:
         raise SystemExit(f"Unknown subject: {identifier}")

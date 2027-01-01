@@ -116,9 +116,13 @@ Une fois la visite terminée, vous pouvez fermer le tunnel SSH avec Ctrl+C. Gard
 
 ### Facultatif : images précompilées vérifiées
 
-La compilation depuis les sources est le mode par défaut. Le mode pull est facultatif pour `check`, un nouveau `start`, `restore`, `upgrade` et `migrate-database` avec `--images pull --image-lock PATH --lock-sha256 HEX` ; il exige Docker Engine 28 ou plus récent et Compose 2.24 ou plus récent, sans Buildx. Aucune version précompilée n’est encore disponible. La publication reste bloquée ; voir le [guide de publication des images](releasing-images.md).
+La compilation depuis les sources est le mode par défaut. Les images précompilées sont facultatives. N’utilisez que celles d’une version après avoir vérifié le verrou et son empreinte. Une version qui fournit des images précompilées comprend `heritage-vX.Y.Z-images.json` et son attestation signée `image-lock.jsonl` sur la [page des versions](https://github.com/qbattersby/heritage/releases).
 
-Un verrou et son empreinte ne sont fiables qu’après votre vérification. Sur un poste de confiance, contrôlez hors bande l’empreinte SHA-256 des octets exacts du verrou, le workflow, le dépôt, la référence, le commit et les sujets des attestations, ainsi que l’attestation de l’archive source, avec des outils de confiance. Fournissez l’empreinte vérifiée, jamais une valeur recopiée du verrou ou d’un exemple. La CLI ne récupère aucun verrou et ne confirme pas sa provenance.
+Le mode pull est facultatif pour `check`, un nouveau `start`, `restore`, `upgrade` et `migrate-database` avec `--images pull --image-lock PATH --lock-sha256 HEX`. Il exige Docker Engine 28 ou plus récent et Compose 2.24 ou plus récent, sans Buildx.
+
+Un verrou et son empreinte ne sont fiables qu’après votre vérification. Sur un poste de confiance, contrôlez hors bande l’empreinte SHA-256 des octets exacts du verrou, le workflow, le dépôt, la référence, le commit et les sujets des attestations, ainsi que l’attestation de l’archive source, avec des outils de confiance. Fournissez l’empreinte vérifiée, jamais une valeur recopiée du verrou ou d’un exemple.
+
+Pour `v0.7.1`, vérifiez les attestations SPDX avec le prédicat versionné exact `https://spdx.dev/Document/v2.3`. La CLI ne récupère aucun verrou et ne confirme pas sa provenance.
 
 Pour un nouveau site, utilisez le même verrou et la même empreinte vérifiés :
 
