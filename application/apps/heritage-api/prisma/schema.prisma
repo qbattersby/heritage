@@ -116,6 +116,7 @@ model Tree {
   researchTasks ResearchTask[]
   evidenceClaims EvidenceClaim[]
   searchLogs  SearchLog[]
+  archiveKeys ArchiveKey[]
 }
 
 model User {
@@ -150,11 +151,50 @@ model TreeMembership {
   // with its kinship relative to the viewer. Cleared if that person is deleted.
   selfPersonId String?
   selfPerson   Person? @relation("MembershipSelf", fields: [selfPersonId], references: [id], onDelete: SetNull)
+  archiveGrant ArchiveGrant?
   createdAt DateTime @default(now())
 
   @@id([userId, treeId])
   @@index([treeId])
   @@index([selfPersonId])
+}
+
+// A deleted target leaves its key reserved. Never silently recreate it on replay.
+model ArchiveKey {
+  treeId    String
+  tree      Tree   @relation(fields: [treeId], references: [id], onDelete: Cascade)
+  archive   String
+  kind      String
+  key       String
+  recordId  String
+
+  @@id([treeId, archive, kind, key])
+}
+
+model ArchiveGrant {
+  id          String @id @default(uuid())
+  digest      String @unique
+  userId      String
+  treeId      String
+  membership  TreeMembership @relation(fields: [userId, treeId], references: [userId, treeId], onDelete: Cascade)
+  expiresAt   DateTime
+  previews    ArchivePreview[]
+
+  @@unique([userId, treeId])
+}
+
+model ArchivePreview {
+  id          String @id @default(uuid())
+  grantId     String
+  grant       ArchiveGrant @relation(fields: [grantId], references: [id], onDelete: Cascade)
+  proposal    String?
+  fingerprint String
+  expiresAt   DateTime
+  approvedAt  DateTime?
+  appliedAt   DateTime?
+  receipt     String?
+
+  @@index([grantId, appliedAt])
 }
 
 // Single-use invite link granting access to one tree

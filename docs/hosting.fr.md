@@ -122,7 +122,7 @@ Le mode pull est facultatif pour `check`, un nouveau `start`, `restore`, `upgrad
 
 Un verrou et son empreinte ne sont fiables qu’après votre vérification. Sur un poste de confiance, contrôlez hors bande l’empreinte SHA-256 des octets exacts du verrou, le workflow, le dépôt, la référence, le commit et les sujets des attestations, ainsi que l’attestation de l’archive source, avec des outils de confiance. Fournissez l’empreinte vérifiée, jamais une valeur recopiée du verrou ou d’un exemple.
 
-Pour `v0.7.1`, vérifiez les attestations SPDX avec le prédicat versionné exact `https://spdx.dev/Document/v2.3`. La CLI ne récupère aucun verrou et ne confirme pas sa provenance.
+Vérifiez les attestations SPDX avec le prédicat versionné exact `https://spdx.dev/Document/v2.3`. La CLI ne récupère aucun verrou et ne confirme pas sa provenance.
 
 Pour un nouveau site, utilisez le même verrou et la même empreinte vérifiés :
 

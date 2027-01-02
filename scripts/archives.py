@@ -206,6 +206,7 @@ def backup(site, *, handoff=None):
                 site.compose('exec', '-T', 'db', 'pg_dump', '-U', 'heritage', '-d', 'heritage',
                              '--format=custom', '--no-owner', '--no-acl', '--exclude-table-data=public."Session"',
                              '--exclude-table-data=public."PasskeyChallenge"', '--exclude-table-data=public."Invitation"',
+                             '--exclude-table-data=public."ArchiveGrant"', '--exclude-table-data=public."ArchivePreview"',
                              stdout=output)
             required = media_references(site)
             with (work / 'media.tar').open('xb') as output:

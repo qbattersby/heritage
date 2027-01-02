@@ -116,6 +116,12 @@ Administrators and Editors can open **Hints** for the tree or **Person hints** f
 
 Editors and administrators can open **Research** from a profile or the **Tree menu**. In **Suggestions**, pick an event and check the date and place against the archive’s coverage. **Directory** searches the collections. Links open the provider in a new tab without adding the person’s details. Some archives require an account or payment. Check the original page before citing it.
 
+### Bring archive research into an existing tree
+
+Give your agent the [Heritage setup guide](../mcp/SETUP.md). It can prepare the connection and check access without sending a family record. You choose the tree, keep the connection secret private and approve each change on the server.
+
+For example, if a register lists two sisters on one page, ask the agent to preview just one. Keep a separate identifier for each sister and reuse the same source identifier for the register. Check the name, date, place and page before approving. Repeating the same entry returns `unchanged`. A correction needs a new review. [See a worked example](../mcp/README.md#research-and-review).
+
 ### Keep a private log
 
 On a collection, open the **Private log** menu and choose a status such as **Checked**. In **Private note**, record the page, dates, spellings and gaps you checked. In the **Private log** tab, search **This person** or **Whole tree**. These notes stay in this tab. The separate **Search log** shares entries with the tree’s editors and administrators.

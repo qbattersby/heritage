@@ -1,5 +1,5 @@
 """Installer recovery checks with a mocked Docker engine and temporary files."""
-from contextlib import redirect_stdout
+from contextlib import contextmanager, redirect_stdout
 from hashlib import sha256
 import io
 import json
@@ -116,6 +116,12 @@ class InstallerTests(unittest.TestCase):
         with patch.object(sys, 'argv', ['./heritage', *args]), \
                 patch.object(heritage.images, 'local_engine'), patch.object(heritage.os, 'umask'):
             heritage.main()
+
+    @contextmanager
+    def interactive(self, enabled=True):
+        with patch.object(sys, 'stdin', SimpleNamespace(isatty=lambda: enabled)), \
+                patch.object(sys, 'stdout', SimpleNamespace(isatty=lambda: enabled)):
+            yield
 
     def lock_file(self, name='image-lock.json', data=b'{"fixture":"lock"}'):
         path = self.root / name
@@ -1384,6 +1390,56 @@ class InstallerTests(unittest.TestCase):
         up.assert_not_called()
         self.assertEqual(site.cfg, before)
         self.assertEqual(json.loads(site.path.read_text()), before)
+
+    def test_archive_commands_route_to_the_existing_installation(self):
+        self.create_site()
+        preview = '11111111-1111-4111-8111-111111111111'
+        cases = (
+            (('setup',), ('exec', 'api', 'node', 'dist/archive-owner.js', 'setup')),
+            (('find',), ('exec', 'api', 'node', 'dist/archive-owner.js', 'find')),
+            (('revoke',), ('exec', 'api', 'node', 'dist/archive-owner.js', 'revoke')),
+            (('approve', preview), ('exec', 'api', 'node', 'dist/archive-owner.js', 'approve', preview)),
+        )
+        for args, expected in cases:
+            with self.subTest(action=args[0]):
+                with patch.object(heritage, 'verify_images'), \
+                        patch.object(heritage.Installation, 'compose') as compose, \
+                        self.interactive():
+                    self.invoke('archive', *args, '--instance', 'fixture')
+                compose.assert_called_once_with(*expected)
+                self.assertNotIn('-T', compose.call_args.args)
+
+    def test_archive_commands_guard_installation_terminal_and_preview_id(self):
+        with self.assertRaisesRegex(SystemExit, 'No installation'):
+            self.invoke('archive', 'setup', '--instance', 'missing')
+        site = self.create_site()
+        with patch.object(heritage, 'verify_images'), \
+                patch.object(heritage.Installation, 'compose') as compose:
+            with self.interactive(False):
+                with self.assertRaisesRegex(SystemExit, 'private interactive terminal'):
+                    self.invoke('archive', 'setup', '--instance', 'fixture')
+            with self.interactive():
+                for bad in ('', 'has space', '../not-a-preview'):
+                    with self.subTest(preview=bad):
+                        with self.assertRaisesRegex(SystemExit, 'preview ID'):
+                            self.invoke('archive', 'approve', bad, '--instance', 'fixture')
+            compose.assert_not_called()
+        site.update(restoring=True)
+        with patch.object(heritage, 'verify_images'), \
+                patch.object(heritage.Installation, 'compose') as compose, \
+                self.interactive():
+            with self.assertRaisesRegex(SystemExit, 'Restore did not finish'):
+                self.invoke('archive', 'find', '--instance', 'fixture')
+        compose.assert_not_called()
+
+    def test_archive_reports_declined_interactive_process_without_docker_detail(self):
+        self.create_site()
+        with patch.object(heritage, 'verify_images'), \
+                patch.object(heritage.Installation, 'compose',
+                             side_effect=sp.CalledProcessError(1, ['docker'])), \
+                self.interactive():
+            with self.assertRaisesRegex(SystemExit, 'Archive command did not complete'):
+                self.invoke('archive', 'revoke', '--instance', 'fixture')
 
 
 if __name__ == '__main__':

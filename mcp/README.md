@@ -2,6 +2,8 @@
 
 Add a relative, check the evidence and recover a backup. These **fictional exercises** run without an AI model or family login. Your changes stay in a local working copy, separate from the live family site.
 
+To publish reviewed research to an existing tree, see [Hosted archive upserts](#hosted-archive-upserts). This uses a separate connector.
+
 [Instructions for agents](AGENT-GUIDE.md) · [Compare places](#compare-place-names) · [Confirm a correction](#confirm-a-correction-or-undo) · [Recover a backup](#recover-a-backup) · [Read-only walkthrough](#which-august-reed)
 
 ## Add Clara Reed
@@ -91,6 +93,60 @@ node mcp/workspace.mjs init "$HOME/Heritage Second Practice" --demo --backups "/
 ```
 
 For a hosted Heritage site, see [Back up and test a restore](../docs/hosting.md#back-up-and-test-a-restore).
+
+## Hosted archive upserts
+
+**Start here:** [Give your agent the setup guide](SETUP.md). The client can also open the built-in `archive_research` prompt after connecting.
+
+`hosted.mjs` can change **one live tree**. The existing `server.mjs` modes stay offline. The hosted connector has no tree browser, account management, delete, merge or relationship tools. It handles one person, one source locator and optionally one birth or death per preview. Only submit evidence approved for this host and AI client. Keep living people, sensitive places and private records out. The server cannot infer who is living.
+
+### Owner setup
+
+Use a migrated HTTPS installation with a tested backup, a dedicated non-admin Editor and an approved client. Keep the agent away from the Docker socket, owner terminal and connector file. On the trusted host, run this yourself from the installation folder:
+
+```sh
+./heritage archive setup
+```
+
+Choose the intended tree and Editor. Issuing a grant replaces this Editor's previous grant for that tree. The terminal displays a private JSON object containing `origin`, `treeId` and `token` once. After installing the [MCP dependencies](../docs/reference.md#local-research-with-mcp), run `node mcp/connect.mjs` yourself in a private terminal on the client computer. Paste the object only at the hidden prompt. It saves `~/.heritage-mcp/connector.json` with private permissions. Never paste it into chat or pass it as a command argument. The grant expires after seven days. Protect terminal scrollback and disable sensitive header and body logging at proxies.
+
+`node mcp/config.mjs --hosted` prints the client entry without opening the private file. Register that stdio server, restart it after credential changes, and call `get_archive_connection` with `{}` to verify the tree ID and expiry without reading family records. The connector uses HTTPS with redirects disabled. Tool arguments cannot change the destination. The API checks the grant and Editor membership on each request. To locate existing person and source IDs privately, use `./heritage archive find`.
+
+### Research and review
+
+Call `preview_archive_upsert` with a stable archive namespace, a person key **within** that archive and a source key. Use the same keys on every run. Include a row or individual identifier when one archive document names several people. Never derive identity from a name. For the first association, supply a verified hosted `personId` or explicitly allow creation with `create: true`. Supply `source.sourceId` to bind an existing source; otherwise an unbound source key creates a source. Check the hosted tree for existing people and sources first. Example using fictional evidence:
+
+```json
+{
+  "archive": "fiction",
+  "personKey": "house-7-row-2",
+  "create": true,
+  "names": { "firstName": "Ada", "lastName": "Lane" },
+  "event": { "type": "BIRTH", "dateValue": "ABT 1851", "place": "Meadow" },
+  "source": { "key": "register", "title": "Synthetic Register", "page": "7" }
+}
+```
+
+Omit unknown fields. `names` supports `firstName`, `lastName`, `birthName` and `nickname`; send `{}` for an event-only patch. Dates retain their wording. The citation goes on the event if supplied, otherwise on the person. New people receive a birth event even when the birth date is unknown. Multiple candidate events of the requested type, mismatched source titles and conflicting IDs require manual review. Reusing a bound key targets its existing record, even with `create: true`. Changing a key can create a duplicate.
+
+1. An identical submission returns `unchanged` and the existing IDs, leaving any other approval intact. Otherwise `pending` lists the affected fields and a `previewId`. A new pending preview replaces this grant's previous uncommitted preview. The live tree is unchanged.
+2. Within 15 minutes the **owner** inspects the actual prior values, proposed edits, evidence and target on the API host:
+
+   ```sh
+   ./heritage archive approve PREVIEW_ID
+   ```
+
+   Only type the requested phrase if the entire change is correct. Decline by exiting. A pending preview can be replaced or allowed to expire. The owner command authorizes the change; the connector still has to apply it.
+3. Call `apply_archive_upsert` with only `{"previewId":"…"}`. The server rechecks access and the reviewed records under lock, then saves all changes together. A stale preview requires another review. Ordinary profile and event corrections appear in revision history. Creating people, sources and citations has no automatic undo.
+4. If delivery is uncertain, call `get_archive_upsert_status` with the same ID. `applied` includes the original receipt; replaying the same approved ID returns that receipt. Receipts describe the original transaction, even after later human edits. A fresh preview checks current values.
+
+Revoke promptly when finished or if the file may have leaked:
+
+```sh
+./heritage archive revoke
+```
+
+Revocation or rotation removes the grant, pending proposal and receipts. Expiry blocks use but does not erase stored rows. Applying removes the proposal text. Hosted backups retain the tree and its archive key mappings; they exclude grants, previews and receipts. Issue a new grant after restoring. Deleted targets keep their archive keys reserved.
 
 ## Which August Reed?
 

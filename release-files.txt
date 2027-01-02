@@ -39,10 +39,12 @@ application/apps/heritage-api/prisma/migrations/20261230110000_research_tasks/mi
 application/apps/heritage-api/prisma/migrations/20261230133000_record_tools/migration.sql
 application/apps/heritage-api/prisma/migrations/20261230150000_task_due_dates/migration.sql
 application/apps/heritage-api/prisma/migrations/20261231010000_evidence_claims_and_search_log/migration.sql
+application/apps/heritage-api/prisma/migrations/20270101010000_archive_upserts/migration.sql
 application/apps/heritage-api/prisma/migrations/migration_lock.toml
 application/apps/heritage-api/prisma/schema.prisma
 application/apps/heritage-api/schema.gql
 application/apps/heritage-api/src/app.module.ts
+application/apps/heritage-api/src/archive-owner.ts
 application/apps/heritage-api/src/auth/admin-lock.ts
 application/apps/heritage-api/src/auth/admin.controller.ts
 application/apps/heritage-api/src/auth/admin.service.ts
@@ -102,6 +104,9 @@ application/apps/heritage-api/src/relationships/models/union.model.ts
 application/apps/heritage-api/src/relationships/relationships.module.ts
 application/apps/heritage-api/src/relationships/relationships.resolver.ts
 application/apps/heritage-api/src/relationships/relationships.service.ts
+application/apps/heritage-api/src/research/archive-plan.ts
+application/apps/heritage-api/src/research/archive.controller.ts
+application/apps/heritage-api/src/research/archive.service.ts
 application/apps/heritage-api/src/research/claims.controller.ts
 application/apps/heritage-api/src/research/records.controller.ts
 application/apps/heritage-api/src/research/search-logs.controller.ts
@@ -322,12 +327,15 @@ heritage
 mcp/.gitignore
 mcp/AGENT-GUIDE.md
 mcp/README.md
+mcp/SETUP.md
 mcp/approval.mjs
 mcp/approval.test.mjs
 mcp/backup.mjs
 mcp/changes.mjs
 mcp/changes.test.mjs
 mcp/config.mjs
+mcp/connect.mjs
+mcp/connect.test.mjs
 mcp/context.mjs
 mcp/context.test.mjs
 mcp/demo-write.mjs
@@ -336,6 +344,8 @@ mcp/editor.mjs
 mcp/editor.test.mjs
 mcp/export-snapshot.mjs
 mcp/export-snapshot.test.mjs
+mcp/hosted.mjs
+mcp/hosted.test.mjs
 mcp/meadow-family.json
 mcp/package-lock.json
 mcp/package.json

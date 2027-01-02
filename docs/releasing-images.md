@@ -6,7 +6,7 @@ Dispatch the workflow on the exact protected stable tag ref `vMAJOR.MINOR.PATCH`
 
 ## Publication status
 
-Use prebuilt images only from a release after verifying the image lock and digest on a trusted workstation. A release with prebuilt images includes `heritage-vX.Y.Z-images.json` and its signed attestation `image-lock.jsonl` on the [releases page](https://github.com/qbattersby/heritage/releases). For `v0.7.1`, verify every SPDX bundle with the exact versioned predicate `https://spdx.dev/Document/v2.3`.
+Use prebuilt images only from a release after verifying the image lock and digest on a trusted workstation. A release with prebuilt images includes `heritage-vX.Y.Z-images.json` and its signed attestation `image-lock.jsonl` on the [releases page](https://github.com/qbattersby/heritage/releases). Verify every SPDX bundle with the exact versioned predicate `https://spdx.dev/Document/v2.3`.
 
 Earlier local rehearsal evidence (Linux ARM64 and emulated AMD64, Trivy 0.77.0 database dated 2026-12-31) recorded the four non-database images without High/Critical findings or secrets on both architectures. For the earlier Debian database image, that rehearsal recorded 79 High and 1 Critical package findings across 27 unique advisories, with no fixed versions listed and libxml2 CVE-2026-6653 as the Critical finding.
 
